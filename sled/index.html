@@ -375,8 +375,8 @@ function startHost() {
   $('#stage').appendChild(renderer.domElement);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x8fcdf2);
-  scene.fog = new THREE.Fog(0xcfe6f5, 90, 260);
-  const camera = new THREE.PerspectiveCamera(50, 1, 0.5, 600);
+  scene.fog = new THREE.Fog(0xcfe6f5, 110, 340);
+  const camera = new THREE.PerspectiveCamera(50, 1, 0.5, 750);
   const world = new THREE.Group(); world.rotation.x = -0.16; scene.add(world);
   scene.add(new THREE.HemisphereLight(0xeaf6ff, 0x9fb6c8, 0.75));
   const sun = new THREE.DirectionalLight(0xffffff, 0.75);
@@ -699,11 +699,11 @@ function startHost() {
     x.font = '70px Jua, "Malgun Gothic", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 10; x.strokeStyle = '#14456b';
     x.strokeText(text, 128, 50); x.fillStyle = fill; x.fillText(text, 128, 50); return new THREE.CanvasTexture(c);
   }
-  let bonk, boost, jumpT, bigT;
-  const makeWords = () => { bonk = wordTex('꽈당!', '#ffd23f'); boost = wordTex('쌩~!', '#5ec8ff'); jumpT = wordTex('점프!', '#7CFC9a'); bigT = wordTex('슈퍼 점프!', '#ff9ff3'); };
+  let bonk, boost, jumpT, bigT, catchT;
+  const makeWords = () => { bonk = wordTex('꽈당!', '#ffd23f'); boost = wordTex('쌩~!', '#5ec8ff'); jumpT = wordTex('점프!', '#7CFC9a'); bigT = wordTex('슈퍼 점프!', '#ff9ff3'); catchT = wordTex('따라잡기!', '#ffd23f'); };
   makeWords(); setTimeout(makeWords, 1500);
   function popText(p, tex) {
-    const k = tex === bonk ? 'crash' : tex === boost ? 'boost' : tex === bigT ? 'big' : 'jump';
+    const k = tex === bonk ? 'crash' : tex === boost || tex === catchT ? 'boost' : tex === bigT ? 'big' : 'jump';
     SND.play(k); tell(p, {t:'fx', k});
     if (p.pop) p.mesh.remove(p.pop);
     const s = new THREE.Sprite(new THREE.SpriteMaterial({map:tex, depthTest:false, transparent:true}));
@@ -981,7 +981,7 @@ function startHost() {
     return clamp((target - p.x) / 4, -1, 1) * (0.6 + p.skill * 0.4);
   }
 
-  let rankTimer = 0, hudTimer = 0, focusZ = 0, camH = 0, stageIdx = -1;
+  let rankTimer = 0, hudTimer = 0, focusZ = 0, camH = 0, camZoom = 1, stageIdx = -1;
   const camPos = new THREE.Vector3(0, 9, -16), camLook = new THREE.Vector3(0, 1.5, 12);
   function step(dt, t) {
     const list = racers();
@@ -994,7 +994,11 @@ function startHost() {
         let steer = p.bot ? botTilt(p, dt) : p.kb ? kb.r - kb.l : p.tilt;
         if (p.fin) steer = 0;
         p.crashT = Math.max(0, p.crashT - dt); p.boostT = Math.max(0, p.boostT - dt);
-        const catchUp = 1 + Math.min(Math.max(p.z - leadZ, 0) / 140, 0.22);
+        // 뒤처지면 조금 더 빨라지고, 너무 멀어지면 무리 끝으로 쌩 따라잡아요
+        if (!p.fin && p.z - leadZ > 95) {
+          p.z = leadZ + 82; p.y = H(p.x, p.z); p.vy = 0; p.air = false; p.crashT = 0; p.speed = VMAX; popText(p, catchT);
+        }
+        const catchUp = 1 + Math.min(Math.max(p.z - leadZ, 0) / 110, 0.4);
         let vmax = VMAX * catchUp * (p.boostT > 0 ? 1.45 : 1);
         if (p.fin) vmax = 0;
         if (p.crashT > 0) { steer = 0; vmax *= 0.3; }
@@ -1058,13 +1062,18 @@ function startHost() {
     if (phase === 'lobby') { pos = new THREE.Vector3(-7, 17, -15); look = new THREE.Vector3(-7, 0, 15); focusZ = 10; }
     else {
       const r = list.filter(p => !p.fin).sort((a, b) => a.z - b.z);
-      if (r.length) { const lead = r[0].z, mid = r[Math.floor((r.length - 1) / 2)].z; focusZ = Math.min(lead * 0.6 + mid * 0.4, lead + 50); }
-      else focusZ += (-L - 20 - focusZ) * Math.min(1, dt);
-      if (phase === 'count') focusZ = 8;
+      // 1등부터 꼴등까지 모두 화면에 들어오게: 무리가 길어지면 카메라가 뒤로 물러나요
+      // 꼴등이 화면 맨 아래에 걸리도록 카메라를 놓고, 무리가 길어지면 높이 올라가 1등까지 보여요
+      let span = 0, tailZ = 18;
+      if (r.length) { const lead = r[0].z; tailZ = r[r.length - 1].z; span = tailZ - lead; focusZ = (lead + tailZ) / 2; }
+      else { focusZ += (-L - 20 - focusZ) * Math.min(1, dt); tailZ = focusZ + 10; }
+      if (phase === 'count') { focusZ = 8; tailZ = 22; span = 18; }
+      const wantZ = clamp(0.9 + span / 70, 1, 2.1); camZoom += (wantZ - camZoom) * Math.min(1, dt * (wantZ > camZoom ? 5 : 1));
       camH += (Hg(0, focusZ) - camH) * Math.min(1, dt * 2);
-      pos = new THREE.Vector3(0, 21 + camH, focusZ + 32); look = new THREE.Vector3(0, camH, focusZ - 28);
+      const zf = camZoom, cz = tailZ + 5 + 14.4 * zf;
+      pos = new THREE.Vector3(0, 19 * zf + camH, cz); look = new THREE.Vector3(0, camH, cz - 36 * zf - 4);
     }
-    camPos.lerp(pos, Math.min(1, dt * (phase === 'count' ? 1.6 : 3))); camLook.lerp(look, Math.min(1, dt * 3));
+    camPos.lerp(pos, Math.min(1, dt * (phase === 'count' ? 1.6 : 5))); camLook.lerp(look, Math.min(1, dt * 5));
     camera.position.copy(loc(camPos.x, camPos.y, camPos.z)); camera.lookAt(loc(camLook.x, camLook.y, camLook.z));
     sun.position.set(30, 60, focusZ + 20); sun.target.position.set(0, 0, focusZ - 10);
     const sp = snowGeo.attributes.position.array;
