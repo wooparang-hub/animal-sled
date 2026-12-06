@@ -284,6 +284,37 @@ const LOOK = {
   pig:{fur:'#ffb3c1', sub:'#ff8fa3'}, chick:{fur:'#ffd93b', sub:'#fff3b0'}, fox:{fur:'#e8702a', sub:'#ffffff'},
   panda:{fur:'#f8f8f6', sub:'#ffffff', limb:'#2b2b30'}};
 const DARK = '#1d1d24';
+// 표정: smile(웃음) / happy(눈웃음, 입 크게) / shock(깜짝) / sad(눈물)
+const ARC = new THREE.TorusGeometry(1, .26, 6, 16, Math.PI);
+function makeFace(head, a) {
+  const frog = a === 'frog', ex = frog ? .3 : .24, ey = frog ? .58 : .08, ez = frog ? .36 : .6;
+  const ec = a === 'panda' ? '#ffffff' : DARK;
+  const muz = ['bear', 'dog', 'fox', 'cat', 'panda'].includes(a);
+  const my = frog ? -.24 : (muz || a === 'penguin' || a === 'chick' || a === 'pig') ? -.38 : -.26;
+  const mz = muz || a === 'penguin' ? .62 : a === 'pig' || a === 'chick' ? .54 : .6;
+  const G = () => { const g = new THREE.Group(); head.add(g); return g; };
+  const eOpen = G(), eHappy = G(), eBig = G(), tears = G(), mSmile = G(), mLaugh = G(), mO = G(), mSad = G();
+  const blinkers = [];
+  for (const s of [-1, 1]) {
+    const e = S(eOpen, ec, s * ex, ey, ez, .1, 1, 1.2, .7); blinkers.push([e, e.scale.y]);
+    S(eOpen, a === 'panda' ? DARK : '#ffffff', s * ex + .035, ey + .05, ez + .065, .035);
+    mesh(ARC, ec, eHappy, s * ex, ey - .04, ez + .02, .1, .1, .1);
+    S(eBig, '#ffffff', s * ex, ey + .02, ez - .03, .17, 1, 1.15, .6); S(eBig, DARK, s * ex, ey + .02, ez + .06, .075); S(eBig, '#ffffff', s * ex + .03, ey + .06, ez + .11, .025);
+    S(tears, '#4dabf7', s * (ex + .05), ey - .2, ez - .02, .06, 1, 1.6, .8);
+  }
+  mesh(ARC, DARK, mSmile, 0, my + .09, mz, .13, .12, .13).rotation.z = Math.PI;
+  S(mLaugh, '#b3204f', 0, my, mz - .05, .18, 1.1, .8, .5); S(mLaugh, '#ff8fab', 0, my - .07, mz, .09, 1.1, .5, .4);
+  S(mO, '#7a1f3d', 0, my - .02, mz - .03, .1, .85, 1.2, .5);
+  mesh(ARC, DARK, mSad, 0, my - .07, mz, .12, .1, .12);
+  const all = [eOpen, eHappy, eBig, tears, mSmile, mLaugh, mO, mSad];
+  const SETS = {smile:[eOpen, mSmile], happy:[eHappy, mLaugh], shock:[eBig, mO], sad:[eOpen, tears, mSad]};
+  let cur = '', bl = false;
+  const api = {set(e, blink) {
+    if (e !== cur) { cur = e; const on = SETS[e] || SETS.smile; for (const g of all) g.visible = on.includes(g); }
+    if (blink !== bl) { bl = blink; for (const [m, y] of blinkers) m.scale.y = blink ? y * .12 : y; }
+  }};
+  api.set('smile', false); return api;
+}
 // 앞쪽이 +z. 발바닥이 y=0
 function makeChar(p) {
   const L = LOOK[p.animal] || LOOK.rabbit, fur = L.fur, limb = L.limb || fur, a = p.animal;
@@ -304,8 +335,7 @@ function makeChar(p) {
   if (a === 'rabbit' || a === 'bear' || a === 'pig') S(body, fur, 0, 1.0, -.55, .15);
   const head = new THREE.Group(); head.position.y = 2.5; body.add(head);
   S(head, fur, 0, 0, 0, .68, 1, .95, .95);
-  const eyes = a !== 'frog';
-  if (a === 'rabbit') { for (const s of [-1, 1]) { S(head, fur, s * .24, .92, -.05, .16, 1, 3.1, .7); S(head, '#ffc2d1', s * .24, .9, .03, .09, 1, 2.6, .5); } S(head, '#ff8fa3', 0, -.08, .64, .07); }
+    if (a === 'rabbit') { for (const s of [-1, 1]) { S(head, fur, s * .24, .92, -.05, .16, 1, 3.1, .7); S(head, '#ffc2d1', s * .24, .9, .03, .09, 1, 2.6, .5); } S(head, '#ff8fa3', 0, -.08, .64, .07); }
   if (a === 'bear' || a === 'panda') { for (const s of [-1, 1]) S(head, a === 'panda' ? DARK : fur, s * .46, .52, 0, .21, 1, 1, .6);
     S(head, L.sub, 0, -.18, .52, .27, 1.15, .82, .7); S(head, DARK, 0, -.08, .72, .08, 1.2, .9, 1);
     if (a === 'panda') for (const s of [-1, 1]) S(head, DARK, s * .25, .06, .5, .17, .9, 1.2, .6); }
@@ -319,9 +349,8 @@ function makeChar(p) {
   if (a === 'penguin') { S(head, '#ffffff', 0, -.04, .28, .54, 1, .92, .82); const bk = mesh(CONE, '#ff9f1c', head, 0, -.12, .72, .12, .3, .12); bk.rotation.x = Math.PI / 2; }
   if (a === 'chick') { for (const [x, r] of [[-.1, -.4], [.08, .3]]) { const t = mesh(CONE, fur, head, x, .74, 0, .1, .32, .1); t.rotation.z = r; }
     const bk = mesh(CONE, '#ff9f1c', head, 0, -.12, .72, .12, .26, .12); bk.rotation.x = Math.PI / 2; }
-  if (a === 'frog') { for (const s of [-1, 1]) { S(head, fur, s * .3, .52, .1, .24); S(head, '#ffffff', s * .3, .56, .26, .16); S(head, DARK, s * .3, .58, .39, .08); }
-    S(head, '#e85d75', 0, -.24, .56, .2, 1.6, .3, .5); }
-  if (eyes) for (const s of [-1, 1]) { S(head, DARK, s * .24, .08, .6, .09, 1, 1.15, .7); S(head, '#ffffff', s * .24 + .03, .13, .66, .03); }
+  if (a === 'frog') { for (const s of [-1, 1]) S(head, fur, s * .3, .52, .1, .24); }
+  const face = makeFace(head, a);
   for (const s of [-1, 1]) S(head, '#ff8fa3', s * .44, -.14, .48, .11, 1, .6, .5);
   const acc = p.acc;
   if (acc === 'cap') { S(head, '#3d7be0', 0, .3, 0, .69, 1, .55, 1); mesh(BOX, '#2a5db0', head, 0, .3, .62, .72, .06, .42); }
@@ -331,7 +360,7 @@ function makeChar(p) {
   if (acc === 'glasses') { for (const s of [-1, 1]) mesh(TOR, DARK, head, s * .24, .08, .66, .17, .17, .17); mesh(BOX, DARK, head, 0, .1, .68, .14, .04, .04); }
   if (acc === 'flower') { for (let i = 0; i < 5; i++) { const an = i * Math.PI * 2 / 5; S(head, '#ffffff', -.46 + Math.cos(an) * .13, .5 + Math.sin(an) * .13, .3, .09); } S(head, '#ffd43b', -.46, .5, .34, .08); }
   if (acc === 'bowtie') { for (const s of [-1, 1]) { const c = mesh(CONE, '#ff4d6d', body, s * .14, 1.98, .5, .12, .26, .08); c.rotation.z = s * Math.PI / 2; } S(body, '#c9184a', 0, 1.98, .52, .07); }
-  return {root, body, head, legs, arms, shadow:sh};
+  return {root, body, head, legs, arms, shadow:sh, face};
 }
 // 몸짓: mode = walk / idle / sit / cheer / win, dance = 남은 시간(0~1), kind = 춤 종류
 function pose(ch, o, t) {
@@ -341,7 +370,7 @@ function pose(ch, o, t) {
   arms.forEach((g, i) => g.rotation.set(0, 0, (i ? 1 : -1) * .22));
   const sgn = i => i ? 1 : -1;
   if (o.mode === 'walk') {
-    const ph = t * 8.5;
+    const ph = o.wph != null ? o.wph : t * 8.5;
     legs.forEach((l, i) => l.rotation.x = Math.sin(ph + i * Math.PI) * .7);
     arms.forEach((g, i) => g.rotation.x = -Math.sin(ph + i * Math.PI) * .6);
     body.position.y = Math.abs(Math.sin(ph)) * .14;
@@ -381,6 +410,7 @@ function pose(ch, o, t) {
     }
   }
   if (o.pen) body.rotation.z += Math.sin(t * 40) * .06;
+  if (ch.face) ch.face.set(o.face || (o.dance > 0 ? 'happy' : 'smile'), (t % 3.3) < .13 && (o.face || 'smile') !== 'happy');
 }
 function labelSprite(text, bg, fg) {
   const c = document.createElement('canvas'); c.width = 320; c.height = 84;
@@ -437,36 +467,64 @@ function noise(t, dur, vol, out, type, freq, q) {
   const g = AX.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
   s.connect(f); f.connect(g); g.connect(out); s.start(t, Math.random() * .5); s.stop(t + dur + .02);
 }
-// 신나는 8마디 노래 (C - G - Am - F)
+// 웃긴 붕짝 노래: 튜바(붕) + 작은북·화음(짝) + 뿡뿡 피리. 느렸다 빨랐다를 되풀이해요
 const C5 = 523.25, C4 = 261.63, C2 = 65.41;
-const CH = [[0, 4, 7], [-5, -1, 2], [-3, 0, 4], [-7, -3, 0]], ROOT = [0, 7, 9, 5];
+const ROOTS = [0, 7, 0, 7, 0, 5, 7, 0];
+const CHORD = {0:[0, 4, 7], 7:[-1, 2, 5], 5:[0, 5, 9]};
 const MEL = [
-  [[0,4],[2,7],[4,12],[6,7],[8,9],[10,7],[12,4],[14,2]],
-  [[0,2],[2,7],[4,11],[6,14],[8,11],[10,7],[12,9],[14,11]],
-  [[0,12],[2,9],[4,4],[6,9],[8,12],[10,16],[12,14],[14,12]],
-  [[0,9],[2,12],[4,5],[6,9],[8,7],[10,5],[12,4],[13,2],[14,0]],
-  [[0,12],[3,12],[6,11],[8,12],[11,14],[14,12]],
-  [[0,11],[3,11],[6,9],[8,11],[11,12],[14,11]],
-  [[0,9],[3,9],[6,7],[8,9],[11,12],[14,16]],
-  [[0,14],[2,12],[4,9],[6,5],[8,7],[10,9],[12,12]]];
-const STEP = 60 / 128 / 4;
-function playStep(i, t) {
-  const bar = Math.floor(i / 16) % 8, s = i % 16, ci = bar % 4, out = musicGain;
-  if (s % 4 === 0) osc('sine', 150, t, .32, .9, out, {to:42, toT:.18});
-  if (s === 4 || s === 12) { noise(t, .16, .5, out, 'bandpass', 1800, .7); osc('triangle', 190, t, .1, .3, out); }
-  if (s % 2 === 0) noise(t, .04, s % 4 === 2 ? .22 : .1, out, 'highpass', 7000);
-  if (bar === 7 && s >= 12) noise(t, .1, .35, out, 'bandpass', 1500, .8);
-  const bassPat = {0:0, 3:0, 6:12, 8:0, 10:7, 12:0, 14:12};
-  if (s in bassPat) osc('sawtooth', C2 * 2 ** ((ROOT[ci] + bassPat[s]) / 12), t, .2, .32, out, {lp:600});
-  if (s % 4 === 2) for (const n of CH[ci]) osc('square', C4 * 2 ** (n / 12), t, .14, .045, out, {lp:2200});
-  for (const [st, n] of MEL[bar]) if (st === s) {
-    const f = C5 * 2 ** (n / 12);
-    osc('sine', f, t, .32, .3, out); osc('sine', f * 4, t, .08, .06, out); osc('triangle', f, t, .2, .1, out);
-  }
+  [[0,7],[1,6],[2,7],[4,4],[6,0]],
+  [[0,5],[1,4],[2,5],[4,2],[6,-1]],
+  [[0,0],[2,4],[4,7],[6,12]],
+  [[0,11],[1,12],[2,11],[3,10],[4,9],[5,8],[6,7]],
+  [[0,4],[1,3],[2,4],[4,7],[6,4]],
+  [[0,5],[2,9],[4,12],[6,9]],
+  [[0,7],[2,11],[3,14],[4,17],[6,14]],
+  [[0,12],[2,7],[4,0]]];
+const SLOW = 92, FAST = 172;
+// 12마디마다: 느리게 4 → 빨라짐 2 → 빠르게 4 → 느려짐 2
+function bpmAt(barF) { const c = barF % 12; return c < 4 ? SLOW : c < 6 ? SLOW + (c - 4) / 2 * (FAST - SLOW) : c < 10 ? FAST : FAST - (c - 10) / 2 * (FAST - SLOW); }
+function tempoWord(barF) { const c = barF % 12; return c < 4 ? 'slow' : c < 6 ? 'up' : c < 10 ? 'fast' : 'down'; }
+function kazoo(f, t, len) {
+  const o = AX.createOscillator(), lfo = AX.createOscillator(), lg = AX.createGain(), fl = AX.createBiquadFilter(), g = AX.createGain();
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(f * .93, t); o.frequency.exponentialRampToValueAtTime(f, t + .04);
+  lfo.frequency.value = 6.5; lg.gain.value = f * .012; lfo.connect(lg); lg.connect(o.frequency);
+  fl.type = 'bandpass'; fl.frequency.value = Math.min(2600, f * 2.2); fl.Q.value = 1.4;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.22, t + .02); g.gain.setValueAtTime(.2, t + Math.max(.03, len - .04)); g.gain.linearRampToValueAtTime(0, t + len);
+  o.connect(fl); fl.connect(g); g.connect(musicGain); o.start(t); lfo.start(t); o.stop(t + len + .02); lfo.stop(t + len + .02);
 }
-function sched() { while (mNext < AX.currentTime + .15) { playStep(mStep, mNext); mNext += STEP; mStep++; } }
-function musicOn() { if (!AX) return; if (AX.state === 'suspended') AX.resume(); mOn = true;
-  musicGain.gain.cancelScheduledValues(AX.currentTime); musicGain.gain.setValueAtTime(.55, AX.currentTime);
+function boing(t, out) {
+  const o = AX.createOscillator(), lfo = AX.createOscillator(), lg = AX.createGain(), g = AX.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(170, t); o.frequency.exponentialRampToValueAtTime(330, t + .5);
+  lfo.frequency.value = 16; lg.gain.setValueAtTime(70, t); lg.gain.exponentialRampToValueAtTime(2, t + .55); lfo.connect(lg); lg.connect(o.frequency);
+  g.gain.setValueAtTime(.5, t); g.gain.exponentialRampToValueAtTime(.001, t + .6);
+  o.connect(g); g.connect(out); o.start(t); lfo.start(t); o.stop(t + .65); lfo.stop(t + .65);
+}
+function slide(t, up, out) {
+  const o = AX.createOscillator(), g = AX.createGain(); o.type = 'sine';
+  o.frequency.setValueAtTime(up ? 480 : 1700, t); o.frequency.exponentialRampToValueAtTime(up ? 1700 : 480, t + .9);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.22, t + .05); g.gain.setValueAtTime(.22, t + .8); g.gain.linearRampToValueAtTime(0, t + .95);
+  o.connect(g); g.connect(out); o.start(t); o.stop(t + 1);
+}
+function playStep(i, t, d) {
+  const barG = Math.floor(i / 8), bar = barG % 8, s = i % 8, r = ROOTS[bar], out = musicGain, fast = bpmAt(barG) > 140;
+  // 붕
+  if (s === 0 || s === 4) { const n = s === 0 ? r : (r + 7 >= 12 ? r - 5 : r + 7), f = C2 * 2 ** (n / 12);
+    osc('sawtooth', f, t, d * 1.5, .55, out, {lp:420, to:f * .96, toT:d * 1.4}); osc('sine', f, t, d * 1.6, .5, out); }
+  // 짝
+  if (s === 2 || s === 6) { noise(t, .09, .5, out, 'bandpass', 2200, .8); for (const n of CHORD[r]) osc('square', C4 * 2 ** (n / 12), t, d * .55, .05, out, {lp:1800}); }
+  // 딱딱 (빠를 때 더 많이)
+  if (s % 2 === 1 && (fast || s === 7)) osc('sine', 1500, t, .035, .18, out);
+  if (s === 3 && fast) osc('triangle', 820, t, .05, .15, out);
+  // 뿡뿡 피리 멜로디
+  const mel = MEL[bar];
+  mel.forEach(([st, n], k) => { if (st !== s) return; const nx = k + 1 < mel.length ? mel[k + 1][0] : 8; kazoo(C5 * 2 ** (n / 12), t, (nx - st) * d * .88); });
+  if (bar === 7 && s === 6) boing(t, out);
+  if (barG % 12 === 4 && s === 0) slide(t, true, out);
+  if (barG % 12 === 10 && s === 0) slide(t, false, out);
+}
+function sched() { while (mNext < AX.currentTime + .15) { const d = 60 / bpmAt(mStep / 8) / 2; playStep(mStep, mNext, d); mNext += d; mStep++; } }
+function musicOn() { if (!AX) return; if (AX.state === 'suspended') AX.resume(); mOn = true; mStep = 0;
+  musicGain.gain.cancelScheduledValues(AX.currentTime); musicGain.gain.setValueAtTime(.6, AX.currentTime);
   mNext = AX.currentTime + .06; clearInterval(mTimer); mTimer = setInterval(sched, 25); }
 function musicOff() { if (!AX) return; mOn = false; clearInterval(mTimer);
   musicGain.gain.cancelScheduledValues(AX.currentTime); musicGain.gain.setValueAtTime(0, AX.currentTime); }
@@ -508,7 +566,7 @@ let H = null;
 function startHost() {
   show('host'); initAudio();
   const code = String(Math.floor(1000 + Math.random() * 9000));
-  H = {players:new Map(), byConn:new Map(), order:0, phase:'lobby', chairs:[], theta:0, round:0, auto:true, winner:null,
+  H = {players:new Map(), byConn:new Map(), order:0, phase:'lobby', chairs:[], theta:0, round:0, barF:0, wph:0, tw:'', winner:null,
     timers:[], t:0, R:5, ringN:4, fx:[], botN:0, code};
   $('#bigCode').textContent = code; $('#codeTag').textContent = code;
   const base = location.href.split('#')[0].split('?')[0];
@@ -632,19 +690,10 @@ function nextRound() {
   H.chairs.forEach(c => H.scene.remove(c.obj));
   H.chairs = Array.from({length:al.length - 1}, () => { const obj = makeChair(); H.scene.add(obj); return {obj, taken:null}; });
   setPhase('ready', `${H.round}라운드 · 의자 ${H.chairs.length}개`);
-  if (H.auto) later(2600, startMusic);
 }
 function startMusic() {
   if (H.phase !== 'ready') return;
-  musicOn(); setPhase('music', '노래에 맞춰 춤추며 빙글빙글~');
-  const stopAt = rnd(7000, 15000);
-  if (Math.random() < .45) later(rnd(2500, stopAt - 2500), fakeStop);
-  later(stopAt, callStop);
-}
-function fakeStop() {
-  if (H.phase !== 'music') return;
-  musicOff(); H.phase = 'fake'; renderCtrl(); syncAll();
-  setTimeout(() => { if (H.phase !== 'fake') return; musicOn(); H.phase = 'music'; renderCtrl(); syncAll(); }, rnd(700, 1000));
+  initAudio(); musicOn(); H.barF = 0; H.tw = ''; setPhase('music', '');
 }
 function callStop() {
   if (H.phase !== 'music' && H.phase !== 'fake') return;
@@ -667,12 +716,12 @@ function trySit(p) {
 function endRound() {
   if (H.phase !== 'stop') return;
   const al = alive(), seated = al.filter(p => p.seat >= 0);
-  if (!seated.length) { for (const p of al) p.seat = -1; setPhase('ready', '아무도 안 앉았어요! 다시 해요'); if (H.auto) later(2600, startMusic); return; }
+  if (!seated.length) { for (const p of al) p.seat = -1; setPhase('ready', '아무도 안 앉았어요! 다시 해요'); return; }
   const out = al.filter(p => p.seat < 0);
-  for (const p of out) p.alive = false;
+  for (const p of out) { p.alive = false; p.sadUntil = now() + 3400; }
   if (out.length) sfxOut();
   setPhase('result', out.length ? `아쉬워요! ${out.map(p => p.name).join(', ')}` : '모두 앉았어요!');
-  later(3400, () => { if (H.phase !== 'result') return; if (alive().length <= 1) nextRound(); else if (H.auto) nextRound(); else { H.phase = 'wait'; renderCtrl(); } });
+  later(3400, () => { if (H.phase === 'result') nextRound(); });
 }
 function win(p) {
   H.winner = p ? p.pid : null;
@@ -695,18 +744,18 @@ function addBots(k) {
 function btn(label, cls, fn) { const b = document.createElement('button'); b.className = 'btn ' + (cls || ''); b.textContent = label; b.onclick = fn; return b; }
 function renderCtrl() {
   const c = $('#ctrl'), ph = H.phase; c.textContent = '';
-  const tog = () => { const l = document.createElement('label'); l.className = 'tog'; const i = document.createElement('input'); i.type = 'checkbox'; i.checked = H.auto;
-    i.onchange = () => { H.auto = i.checked; if (H.auto && (H.phase === 'ready' || H.phase === 'wait')) { if (H.phase === 'wait') nextRound(); else later(1200, startMusic); } };
-    l.append(i, '다음 라운드 자동'); return l; };
-  const hint = {lobby:'', ready:H.auto ? '곧 노래가 시작돼요' : '', music:'노래가 언제 멈출지 아무도 몰라요!', fake:'노래가 언제 멈출지 아무도 몰라요!', stop:'앉는 중…', result:'', wait:'', win:''}[ph] || '';
-  $('#hint').textContent = hint;
+  $('#hint').textContent = {ready:'스페이스바: 노래 시작', music:'스페이스바: 멈춤!', fake:'스페이스바: 멈춤!', stop:'앉는 중…'}[ph] || '';
   if (ph === 'lobby') c.append(btn('연습 친구 +3', '', () => addBots(3)), Object.assign(btn('게임 시작!', 'red', startGame), {disabled:H.players.size < 2}));
-  else if (ph === 'ready') c.append(tog(), btn('▶ 노래 시작', 'teal', startMusic), btn('처음으로', '', backToLobby));
-  else if (ph === 'wait') c.append(tog(), btn('다음 라운드', 'teal', nextRound), btn('처음으로', '', backToLobby));
-  else if (ph === 'music' || ph === 'fake') c.append(tog(), btn('그만하기', '', backToLobby));
+  else if (ph === 'ready') c.append(btn('처음으로', '', backToLobby), btn('▶ 노래 시작', 'teal', startMusic));
+  else if (ph === 'music' || ph === 'fake') c.append(btn('그만하기', '', backToLobby), Object.assign(btn('■ 멈춤!', 'red', callStop), {style:'font-size:26px;padding:10px 34px'}));
   else if (ph === 'win') c.append(btn('한 번 더!', 'red', startGame), btn('처음으로', '', backToLobby));
   $('#lobby').hidden = ph !== 'lobby';
 }
+addEventListener('keydown', e => {
+  if (!H || $('#host').hidden || e.target.tagName === 'INPUT' || (e.key !== ' ' && e.key !== 'Enter')) return;
+  if (e.key === ' ') e.preventDefault();
+  if (H.phase === 'ready') startMusic(); else if (H.phase === 'music' || H.phase === 'fake') callStop();
+});
 function renderLobby() {
   const box = $('#plist'); box.textContent = ''; const ps = list(); $('#pcount').textContent = ps.length;
   for (const p of ps) { const ch = document.createElement('span'); ch.className = 'chip'; const nm = document.createElement('span'); nm.textContent = p.name;
@@ -739,7 +788,13 @@ function update(dt) {
   H.cam.lookAt(0, .6, H.stand.visible ? -2.4 : -.6);
   const lw = H.phase === 'lobby' ? Math.min(346, H.vw * .4 + 16) : 0;
   if (lw) H.cam.setViewOffset(H.vw, H.vh, -lw / 2, 0, H.vw, H.vh); else H.cam.clearViewOffset();
-  if (H.phase === 'music') H.theta += dt * 3.0 / R; else if (H.phase === 'lobby') H.theta += dt * .08;
+  const bpm = H.phase === 'music' ? bpmAt(H.barF) : 120;
+  if (H.phase === 'music') {
+    H.barF += dt * bpm / 240; H.theta += dt * 2.9 * (bpm / 120) / R;
+    const tw = tempoWord(H.barF);
+    if (tw !== H.tw) { H.tw = tw; setBanner({slow:'느릿느릿~ 천천히 돌아요', up:'어? 점점 빨라져요!', fast:'빨리빨리 빙글빙글!!', down:'휴~ 점점 느려져요'}[tw], tw === 'fast' ? 'gold' : ''); }
+  } else if (H.phase === 'lobby') H.theta += dt * .08;
+  H.wph += dt * 8.5 * (H.phase === 'music' ? bpm / 120 : 1);
   H.chairs.forEach((c, i) => { const a = chairAng(i); c.obj.position.set(Math.cos(a) * Rc, 0, Math.sin(a) * Rc); c.obj.rotation.y = Math.atan2(Math.cos(a), Math.sin(a)); });
   const ps = list(), al = ps.filter(p => p.alive);
   const walkers = H.phase === 'lobby' ? ps : al.filter(p => p.seat < 0);
@@ -750,7 +805,7 @@ function update(dt) {
   for (const p of al) if (p.seat >= 0) { const a = chairAng(p.seat); p.tx = Math.cos(a) * (Rc + .15); p.tz = Math.sin(a) * (Rc + .15); p.tyaw = Math.atan2(Math.cos(a), Math.sin(a)); p.mode = 'sit'; }
   const per = Math.max(8, Math.ceil(elim.length / 3));
   elim.forEach((p, k) => { const row = Math.floor(k / per), col = k % per, n = Math.min(per, elim.length - row * per);
-    p.tx = (col - (n - 1) / 2) * 1.75; p.tz = zb - row * 1.7; p.ty = .6 * (row + 1); p.tyaw = 0; p.mode = 'cheer'; });
+    p.tx = (col - (n - 1) / 2) * 1.75; p.tz = zb - row * 1.7; p.ty = .6 * (row + 1); p.tyaw = 0; p.mode = now() < (p.sadUntil || 0) ? 'idle' : 'cheer'; });
   if (H.phase === 'win') { const others = ps.filter(p => p.pid !== H.winner);
     others.forEach((p, k) => { const a = t * .25 + k * Math.PI * 2 / Math.max(others.length, 1); p.tx = Math.cos(a) * (Rc + .5); p.tz = Math.sin(a) * (Rc + .5); p.ty = 0; p.tyaw = Math.atan2(-p.tx, -p.tz); p.mode = 'cheer'; });
     const w = H.players.get(H.winner); if (w) { w.tx = 0; w.tz = 0; w.ty = .6; w.tyaw = 0; w.mode = 'win'; } }
@@ -769,14 +824,20 @@ function update(dt) {
     root.rotation.y = p.yaw;
     const sc = H.phase === 'win' && p.pid === H.winner ? 1.7 : 1; root.scale.setScalar(root.scale.x + (sc - root.scale.x) * Math.min(1, dt * 4));
     if (p.dance > 0) p.dance = Math.max(0, p.dance - dt / 1.1);
-    pose(p.char, {mode:p.mode, dance:p.dance, kind:p.kind, pen:tn < p.pen}, t + p.seed);
+    let face = 'smile';
+    if (H.phase === 'music' && p.alive && p.seat < 0 && bpm > 140) face = 'happy';
+    if (p.dance > 0) face = 'happy';
+    if ((H.phase === 'stop' || H.phase === 'result') && p.alive) face = p.seat >= 0 ? 'happy' : 'shock';
+    if (!p.alive && H.phase !== 'lobby') face = tn < (p.sadUntil || 0) ? 'sad' : 'happy';
+    if (H.phase === 'win') face = 'happy';
+    if (tn < p.pen) face = 'shock';
+    pose(p.char, {mode:p.mode, dance:p.dance, kind:p.kind, pen:tn < p.pen, face, wph:p.mode === 'walk' ? H.wph + p.seed : null}, t + p.seed);
     p.penLab.visible = tn < p.pen; p.label.visible = !(H.phase === 'win' && p.pid === H.winner);
     p.label.material.opacity = p.online || p.bot ? 1 : .4;
     const ls = 1 + Math.max(0, R - 5) * .07; p.label.scale.set(3.4 * ls, .9 * ls, 1);
     if (p.bot) {
       if (p.alive && H.phase === 'music' && Math.random() < dt * .7) act(p, 'dance', Math.floor(Math.random() * 4));
       if (p.alive && H.phase === 'music' && Math.random() < dt * .01) trySit(p);
-      if (p.alive && H.phase === 'fake' && Math.random() < dt * .4) trySit(p);
       if (!p.alive && H.phase !== 'lobby' && Math.random() < dt * .5) act(p, 'cheer', Math.floor(Math.random() * 3));
     }
   }
