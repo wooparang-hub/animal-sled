@@ -74,6 +74,7 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--hot);outline-of
 .pod .who{font-size:22px;padding:8px 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pod .who i{display:block;font-style:normal;font-size:58px;line-height:1.1}
 .pod .blk{border-radius:16px 16px 0 0;color:#fff;font-size:44px;display:grid;place-items:center;box-shadow:inset 0 -8px 0 rgba(0,0,0,.12)}
+#starKing{background:#ffd23f;color:var(--deep);font-size:26px;padding:8px 26px;border-radius:999px;box-shadow:0 5px 0 #c99a00}
 #allRes{width:min(900px,100%);padding:14px 18px;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px 16px}
 #allRes .row{grid-template-columns:40px 28px minmax(0,1fr) auto}
 #allRes em{font-style:normal;color:#5d7b93;font-size:15px}
@@ -138,6 +139,7 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--hot);outline-of
   <div id="results" hidden>
     <h2>결과 발표!</h2>
     <div id="podium"></div>
+    <div id="starKing" hidden></div>
     <div id="allRes" class="card"></div>
     <div id="resBar"><button id="againBtn" class="go">한 판 더</button><button id="newBtn">새 반 시작</button></div>
   </div>
@@ -334,7 +336,7 @@ function startPad() {
           show('#pWait'); setPhase(m.phase, m.late);
         } else if (m.t === 'phase') setPhase(m.p);
         else if (m.t === 'rank') {
-          $('#rankTxt').hidden = false; $('#rankTxt').textContent = m.fin ? `도착! ${m.r}등` : `${m.r}등 / ${m.n}명`;
+          $('#rankTxt').hidden = false; $('#rankTxt').textContent = (m.fin ? `도착! ${m.r}등` : `${m.r}등 / ${m.n}명`) + (m.st ? `  ★${m.st}` : '');
           if (phase === 'race') $('#waitSay').textContent = m.fin ? '도착했어요! 친구들을 응원해요' : (m.s ? m.s + ' 구간 달리는 중!' : '달려라!');
         }
         else if (m.t === 'fx') { try { navigator.vibrate && navigator.vibrate(m.k === 'crash' ? [120, 60, 120] : m.k === 'boost' ? 150 : 60); } catch (_) {} }
@@ -363,7 +365,7 @@ function startPad() {
 /* =================== 큰 화면 =================== */
 function startHost() {
   $('#host').hidden = false;
-  let L = 1640; const HW = 17, VMAX = 27, G = 22;
+  let L = 1640; const HW = 17, VMAX = 27, G = 17;
   let code, net = null, phase = 'lobby', players = new Map(), raceT = 0, firstFin = 0, kb = {l:0, r:0};
   let obstacles = [], pads = [], courseGroup = null;
 
@@ -592,6 +594,13 @@ function startHost() {
     g.computeVertexNormals(); return g;
   })();
   const pick = a => a[Math.floor(Math.random() * a.length)];
+  const STAR = (() => {
+    const sh = new THREE.Shape();
+    for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.55 : 1.25; i ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+    const g = new THREE.ExtrudeGeometry(sh, {depth:0.35, bevelEnabled:true, bevelSize:0.08, bevelThickness:0.08, bevelSegments:1}); g.center(); return g;
+  })();
+  const STARM = new THREE.MeshLambertMaterial({color:'#ffd23f', emissive:'#b07800'});
+  let stars = [], puffs = [];
   function buildCourse() {
     if (courseGroup) world.remove(courseGroup);
     courseGroup = new THREE.Group(); world.add(courseGroup);
@@ -602,15 +611,15 @@ function startHost() {
     L = -z;
     for (const st of stages) {
       if (st.kind === 'hills') {
-        const kinds = [[1.8, 24], [3.8, 46], [2.6, 30]], seg = (st.z0 - st.z1) / 3;
+        const kinds = [[3, 30], [7.5, 64], [4.8, 42]], seg = (st.z0 - st.z1) / 3;
         for (let i = 0; i < 3; i++) hillZones.push({z0:st.z0 - 8 - i * seg, z1:st.z0 - (i + 1) * seg + 8, amp:kinds[i][0], per:kinds[i][1]});
       }
-      if (st.kind === 'final') { const m = (st.z0 + st.z1) / 2; hillZones.push({z0:m + 45, z1:m - 45, amp:1.7, per:26}); }
+      if (st.kind === 'final') { const m = (st.z0 + st.z1) / 2; hillZones.push({z0:m + 50, z1:m - 50, amp:3.2, per:34}); }
     }
     buildGround();
     const free = (x, z, hw, hd, noRamp) => obstacles.every(o => Math.abs(o.x - x) > o.hw + hw + 3.2 || Math.abs(o.z - z) > o.hd + hd + 3)
       && pads.every(o => Math.abs(o.x - x) > o.hw + hw + 1 || Math.abs(o.z - z) > o.hd + hd + 1)
-      && (noRamp || ramps.every(r => Math.abs(r.x - x) > r.hw + hw + 1 || z > r.z + r.len + 4 + hd || z < r.z - 10 - hd));
+      && (noRamp || ramps.every(r => Math.abs(r.x - x) > r.hw + hw + 1 || z > r.z + r.len + 4 + hd || z < r.z - 48 - hd));
     const rx = hw => -HW + hw + 1 + Math.random() * (HW * 2 - hw * 2 - 2);
     function addObs(kind, x, z, opt = {}) {
       let g, hw, hd, top;
@@ -632,7 +641,7 @@ function startHost() {
       pads.push({x, z, hw:3, hd:5});
     }
     function addRamp(x, z, w) {
-      const r = {x, z, hw:w / 2, len:9, h:2.6};
+      const r = {x, z, hw:w / 2, len:10, h:4.4};
       if (!free(x, z + r.len / 2, r.hw, r.len / 2 + 2, true)) return null;
       const m = new THREE.Mesh(PRISM, mat('#ff8a1f')); m.scale.set(w, r.h, r.len); m.position.set(x, Hg(x, z), z);
       m.castShadow = m.receiveShadow = true; courseGroup.add(m);
@@ -659,15 +668,24 @@ function startHost() {
       } else if (st.kind === 'hills') {
         for (let z = zA; z > zB; z -= 28 + Math.random() * 22) addObs(Math.random() < 0.6 ? 'snowman' : 'tree', null, z);
       } else {
-        for (let z = zA - 8; z > zB + 30; z -= 46 + Math.random() * 16) {
+        for (let z = zA - 8; z > zB + 40; z -= 58 + Math.random() * 16) {
           const w = 7 + Math.random() * 5, x = rx(w / 2), r = addRamp(x, z, w);
           if (!r) continue;
           if (Math.random() < 0.6) addPad(x, z + r.len + 7, true);
           if (Math.random() < 0.55) addObs('bus', clamp(x, -HW + 5.6, HW - 5.6), z - 18, {force:true});
           else addObs('car', clamp(x, -HW + 3.2, HW - 3.2), z - 17, {side:true, force:true});
-          addObs('snowman', null, z - 32);
         }
       }
+    }
+    // 별: 점프대 위 하늘과 언덕 꼭대기에 떠 있어요. 친구마다 하나씩 먹을 수 있어요
+    stars = [];
+    const addStar = (x, y, z) => {
+      const m = new THREE.Mesh(STAR, STARM); m.position.set(x, y, z); m.castShadow = true; courseGroup.add(m);
+      stars.push({x, y, z, m});
+    };
+    for (const r of ramps) addStar(r.x, Hg(r.x, r.z) + 8.6, r.z - 15);
+    for (const q of hillZones) if (q.amp >= 7) {
+      for (let t = q.per / 2; t < q.z0 - q.z1 - 20; t += q.per) { const x = rx(1.5), z = q.z0 - t; addStar(x, Hg(x, z) + 1.6, z); }
     }
     banner(-L, '결승선', '#ff8a1f', courseGroup);
     // 길 가운데 점선과 길가 나무
@@ -699,11 +717,19 @@ function startHost() {
     x.font = '70px Jua, "Malgun Gothic", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 10; x.strokeStyle = '#14456b';
     x.strokeText(text, 128, 50); x.fillStyle = fill; x.fillText(text, 128, 50); return new THREE.CanvasTexture(c);
   }
-  let bonk, boost, jumpT, bigT, catchT;
-  const makeWords = () => { bonk = wordTex('꽈당!', '#ffd23f'); boost = wordTex('쌩~!', '#5ec8ff'); jumpT = wordTex('점프!', '#7CFC9a'); bigT = wordTex('슈퍼 점프!', '#ff9ff3'); catchT = wordTex('따라잡기!', '#ffd23f'); };
+  let bonk, boost, jumpT, bigT, catchT, starT, niceT;
+  const makeWords = () => { bonk = wordTex('꽈당!', '#ffd23f'); boost = wordTex('쌩~!', '#5ec8ff'); jumpT = wordTex('점프!', '#7CFC9a'); bigT = wordTex('슈퍼 점프!', '#ff9ff3'); catchT = wordTex('따라잡기!', '#ffd23f'); starT = wordTex('별 +1', '#ffd23f'); niceT = wordTex('착지 성공!', '#7CFC9a'); };
   makeWords(); setTimeout(makeWords, 1500);
+  // 착지 눈보라(흰색)와 공중 꼬리(썰매 색)
+  function puff(x, y, z, color = '#ffffff', n = 5, spread = 3, size = 1) {
+    if (puffs.length > 90) return;
+    for (let i = 0; i < n; i++) {
+      const m = new THREE.Mesh(SPH, new THREE.MeshBasicMaterial({color, transparent:true, opacity:0.8}));
+      m.position.set(x + (Math.random() - 0.5) * spread, y + 0.3, z + (Math.random() - 0.5) * spread); world.add(m); puffs.push({m, life:0.6, size});
+    }
+  }
   function popText(p, tex) {
-    const k = tex === bonk ? 'crash' : tex === boost || tex === catchT ? 'boost' : tex === bigT ? 'big' : 'jump';
+    const k = tex === bonk ? 'crash' : tex === boost || tex === catchT ? 'boost' : tex === bigT ? 'big' : tex === starT ? 'star' : tex === niceT ? 'nice' : 'jump';
     SND.play(k); tell(p, {t:'fx', k});
     if (p.pop) p.mesh.remove(p.pop);
     const s = new THREE.Sprite(new THREE.SpriteMaterial({map:tex, depthTest:false, transparent:true}));
@@ -755,6 +781,8 @@ function startHost() {
         case 'land': noise(t, 0.14, 'lowpass', 900, 160, 0.3); break;
         case 'stage': [523, 659, 784, 1047].forEach((f, i) => tone(f, t + i * 0.09, 0.22, 'square', 0.13)); break;
         case 'finish': tone(1047, t, 0.15, 'square', 0.13); tone(1568, t + 0.1, 0.28, 'square', 0.13); break;
+        case 'star': [1568, 2093, 2637, 3136].forEach((f, i) => tone(f, t + i * 0.05, 0.18, 'sine', 0.14)); break;
+        case 'nice': tone(784, t, 0.12, 'square', 0.14); tone(1175, t + 0.1, 0.25, 'square', 0.14); noise(t, 0.25, 'lowpass', 1200, 200, 0.3); break;
         case 'win': [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, t + i * 0.14, i === 5 ? 0.7 : 0.17, 'square', 0.16)); break;
       }
     }
@@ -938,7 +966,7 @@ function startHost() {
   $('#startBtn').onclick = () => {
     if (!players.size) return;
     buildCourse(); setPhase('count'); raceT = -3.5; firstFin = 0;
-    for (const p of players.values()) { p.fin = false; p.time = 0; p.speed = 0; p.crashT = 0; p.boostT = 0; p.y = 0; p.vy = 0; p.air = false; }
+    for (const p of players.values()) { p.fin = false; p.time = 0; p.speed = 0; p.crashT = 0; p.boostT = 0; p.y = 0; p.vy = 0; p.air = false; p.stars = 0; p.got = new Set(); p.airT = 0; }
     stageIdx = -1;
     let n = 3; const cnt = $('#count'); cnt.hidden = false;
     const tick = () => {
@@ -960,8 +988,11 @@ function startHost() {
     r.forEach((p, i) => tell(p, {t:'rank', r:i + 1, n:r.length, fin:true}));
     setPhase('done'); SND.play('win');
     const ord = [r[1], r[0], r[2]], hgt = [130, 180, 100], col = ['#9fb3c8', '#ffb300', '#d08a4e'], num = [2, 1, 3];
+    const king = r.slice().sort((a, b) => (b.stars || 0) - (a.stars || 0))[0];
+    $('#starKing').hidden = !(king && king.stars);
+    if (king && king.stars) $('#starKing').textContent = `별왕: ${AN[king.animal].e} ${king.name} (★${king.stars})`;
     $('#podium').innerHTML = ord.map((p, i) => p ? `<div class="pod"><div class="who card"><i>${AN[p.animal].e}</i>${esc(p.name)}</div><div class="blk" style="height:${hgt[i]}px;background:${col[i]}">${num[i]}</div></div>` : '').join('');
-    $('#allRes').innerHTML = r.map((p, i) => `<div class="row" style="--c:${p.color}"><b>${i + 1}등</b><i style="font-style:normal">${AN[p.animal].e}</i><span>${esc(p.name)}</span><em>${p.fin ? p.time.toFixed(1) + '초' : '못 들어옴'}</em></div>`).join('');
+    $('#allRes').innerHTML = r.map((p, i) => `<div class="row" style="--c:${p.color}"><b>${i + 1}등</b><i style="font-style:normal">${AN[p.animal].e}</i><span>${esc(p.name)}</span><em>${p.fin ? p.time.toFixed(1) + '초' : '못 들어옴'}${p.stars ? ' · ★' + p.stars : ''}</em></div>`).join('');
   }
 
   function botTilt(p, dt) {
@@ -1011,17 +1042,30 @@ function startHost() {
         const hN = H(p.x, p.z);
         if (p.air) {
           p.vy -= G * dt; p.y += p.vy * dt;
-          if (p.y <= hN) { if (p.vy < -9) SND.play('land'); p.y = hN; p.air = false; p.vy = 0; p.spin = 0; }
+          p.airT += dt;
+          if (p.airT > 0.25 && Math.random() < 0.5) puff(p.x, p.y + 0.2, p.z + 1, p.color, 1, 0.8, 0.45);
+          if (p.y <= hN) {
+            if (p.vy < -9) { SND.play('land'); puff(p.x, hN, p.z); }
+            // 오래 날고 넘어지지 않고 내려오면 착지 성공 (잠깐 빨라져요)
+            if (p.airT > 1.3 && p.crashT <= 0) { p.boostT = Math.max(p.boostT, 0.9); popText(p, niceT); }
+            p.y = hN; p.air = false; p.vy = 0; p.spin = 0; p.airT = 0;
+          }
         } else {
           const cand = p.y + (p.vy - G * dt) * dt;
           if (cand > hN + 0.04 && p.vy > 2.5) {
-            p.air = true; p.vy -= G * dt; p.y = cand;
-            if (p.vy > 7) { popText(p, bigT); p.spin = 1; } else if (p.vy > 4.5) popText(p, jumpT);
+            p.air = true; p.airT = 0; p.vy -= G * dt; p.y = cand;
+            if (p.vy > 8) { popText(p, bigT); p.spin = 1; } else if (p.vy > 4.5) popText(p, jumpT);
           } else { p.vy = clamp((hN - p.y) / dt, -30, 30); p.y = hN; }
         }
         for (const o of obstacles) {
           if (p.crashT <= 0 && Math.abs(p.z - o.z) < o.hd + 1.1 && Math.abs(p.x - o.x) < o.hw + 1.1 && p.y - o.base < o.top - 0.5) {
             p.crashT = 1.3; p.speed *= 0.2; p.z = o.z + o.hd + 1.2; p.x += p.x > o.x ? 1 : -1; popText(p, bonk);
+          }
+        }
+        for (let i = 0; i < stars.length; i++) {
+          const st = stars[i];
+          if (!p.got.has(i) && Math.abs(p.z - st.z) < 3 && Math.abs(p.x - st.x) < 2.6 && Math.abs(p.y + 1 - st.y) < 3.5) {
+            p.got.add(i); p.stars++; p.boostT = Math.max(p.boostT, 1); popText(p, starT);
           }
         }
         for (const o of pads) if (!p.air && p.boostT <= 0.6 && Math.abs(p.z - o.z) < o.hd && Math.abs(p.x - o.x) < o.hw) { p.boostT = 1.6; popText(p, boost); }
@@ -1041,6 +1085,13 @@ function startHost() {
       }
       if (list.every(p => p.fin) || (firstFin && raceT - firstFin > 25)) finishRace();
       $('#timeTxt').textContent = Math.max(0, raceT).toFixed(1) + '초';
+    }
+    // 별 돌리기, 착지 먼지
+    for (const st of stars) { st.m.rotation.y = t * 2.5; st.m.position.y = st.y + Math.sin(t * 3 + st.z) * 0.25; }
+    for (let i = puffs.length - 1; i >= 0; i--) {
+      const f = puffs[i]; f.life -= dt; const k = 1 - f.life / 0.6;
+      f.m.scale.setScalar((0.4 + k * 2.2) * f.size); f.m.material.opacity = Math.max(0, f.life / 0.6) * 0.8;
+      if (f.life <= 0) { world.remove(f.m); f.m.material.dispose(); puffs.splice(i, 1); }
     }
     // 모습 갱신
     for (const p of players.values()) {
@@ -1084,11 +1135,11 @@ function startHost() {
     if ((phase === 'race' || phase === 'count') && hudTimer <= 0) {
       hudTimer = 0.25; const r = ranking();
       $('#hudN').textContent = r.length + '명';
-      $('#rows').innerHTML = r.slice(0, 24).map((p, i) => `<div class="row${p.fin ? ' fin' : ''}" style="--c:${p.color}"><b>${i + 1}</b><i style="font-style:normal">${AN[p.animal].e}</i><span>${esc(p.name)}</span></div>`).join('');
+      $('#rows').innerHTML = r.slice(0, 24).map((p, i) => `<div class="row${p.fin ? ' fin' : ''}" style="--c:${p.color}"><b>${i + 1}</b><i style="font-style:normal">${AN[p.animal].e}</i><span>${esc(p.name)}${p.stars ? ' ★' + p.stars : ''}</span></div>`).join('');
       $('#pdots').innerHTML = r.slice().reverse().map(p => `<i style="left:${clamp(-p.z / L, 0, 1) * 100}%;background:${p.color}"></i>`).join('');
       if (phase === 'race' && rankTimer <= 0) {
         rankTimer = 0.6;
-        r.forEach((p, i) => { const st = stages.find(q => p.z <= q.z0 && p.z > q.z1); tell(p, {t:'rank', r:i + 1, n:r.length, fin:p.fin, s:st ? st.name : ''}); });
+        r.forEach((p, i) => { const st = stages.find(q => p.z <= q.z0 && p.z > q.z1); tell(p, {t:'rank', r:i + 1, n:r.length, fin:p.fin, s:st ? st.name : '', st:p.stars || 0}); });
       }
     }
   }
