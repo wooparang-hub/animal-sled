@@ -495,6 +495,15 @@ function startHost() {
     for (const r of ramps) if (Math.abs(x - r.x) < r.hw && z >= r.z && z <= r.z + r.len) h += r.h * (r.z + r.len - z) / r.len;
     return h;
   }
+  // 구불구불한 길: 길 가운데가 z에 따라 왼쪽 오른쪽으로 휘어요 (출발선 근처는 곧게)
+  let curveP = [0, 0];
+  function cx(z) {
+    const e = clamp((-z - 20) / 80, 0, 1);
+    return e ? e * (24 * Math.sin(z / 70 + curveP[0]) + 10 * Math.sin(z / 33 + curveP[1])) : 0;
+  }
+  const cxd = z => (cx(z + 0.5) - cx(z - 0.5));
+  const yawAt = z => Math.atan(cxd(z));
+  const curv = z => (cx(z + 2) - 2 * cx(z) + cx(z - 2)) / 4;
   function buildGround() {
     if (groundMesh) { world.remove(groundMesh); groundMesh.geometry.dispose(); }
     const outer = [260, 70, HW + 14, HW + 9, HW + 6, HW + 3.6, HW + 2.4, HW + 1.8, HW + 1.2, HW + 0.6], xs = [];
@@ -511,7 +520,7 @@ function startHost() {
         tmpC.copy(ax <= HW + 0.01 ? cT : ax <= HW + 2.4 ? cB : cO);
         const q = hillZones.find(q => z < q.z0 && z > q.z1);
         if (q && ax < HW + 9) tmpC.lerp(cV, clamp(1 - h / q.amp, 0, 1) * 0.85);
-        pos[i] = x; pos[i + 1] = h; pos[i + 2] = z; col[i] = tmpC.r; col[i + 1] = tmpC.g; col[i + 2] = tmpC.b;
+        pos[i] = x + cx(z); pos[i + 1] = h; pos[i + 2] = z; col[i] = tmpC.r; col[i + 1] = tmpC.g; col[i + 2] = tmpC.b;
       }
     }
     const idx = [];
@@ -531,19 +540,24 @@ function startHost() {
     x.fillRect(9, 10, 18, 24); x.fillRect(37, 10, 18, 24); x.fillStyle = 'rgba(255,255,255,.5)'; x.fillRect(9, 10, 18, 4); x.fillRect(37, 10, 18, 4); }
   const BCOL = ['#f08a6b', '#f3e1b6', '#6aa7d8', '#b8c0cc', '#9ad1c0', '#f6a08c', '#a5b8e8', '#e9c46a'];
   const winTex = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => { const t = new THREE.CanvasTexture(winCanvas); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4, n); return t; });
-  for (const s of [-1, 1]) {
-    for (let z = 60; z > -MAXL - 200;) {
-      const w = 10 + Math.random() * 8, d = 10 + Math.random() * 6, h = 10 + Math.random() * 30;
-      const b = new THREE.Mesh(BOX, new THREE.MeshLambertMaterial({color:BCOL[Math.floor(Math.random() * BCOL.length)], map:winTex[Math.min(9, Math.round(h / 4) - 1)]}));
-      const x = s * (HW + 10 + d / 2 + Math.random() * 6);
-      b.scale.set(d, h, w); b.position.set(x, h / 2, z - w / 2); b.castShadow = b.receiveShadow = true; world.add(b);
-      part(BOX, '#ffffff', x, h + 0.3, z - w / 2, d + 0.4, 0.6, w + 0.4, world);
-      z -= w + 1 + Math.random() * 3;
+  const bMats = {};
+  const bMat = (c, ti) => bMats[c + ti] || (bMats[c + ti] = new THREE.MeshLambertMaterial({color:c, map:winTex[ti]}));
+  function buildCity(parent) {
+    for (const s of [-1, 1]) {
+      for (let z = 60; z > -L - 200;) {
+        const w = 10 + Math.random() * 8, d = 10 + Math.random() * 6, h = 8 + Math.random() * 22;
+        const g = new THREE.Group(), zc = z - w / 2, x = s * (HW + 12 + d / 2 + Math.random() * 6);
+        const b = new THREE.Mesh(BOX, bMat(BCOL[Math.floor(Math.random() * BCOL.length)], Math.min(9, Math.round(h / 4) - 1)));
+        b.scale.set(d, h, w); b.position.y = h / 2; b.castShadow = b.receiveShadow = true; g.add(b);
+        part(BOX, '#ffffff', 0, h + 0.3, 0, d + 0.4, 0.6, w + 0.4, g);
+        g.position.set(x + cx(zc), 0, zc); g.rotation.y = yawAt(zc); parent.add(g);
+        z -= w + 1 + Math.random() * 3;
+      }
     }
   }
   // 현수막 (출발, 구간, 결승선)
   function banner(z, text, color, parent) {
-    const g = new THREE.Group(), top = new THREE.Group(); g.position.set(0, Hg(0, z), z); g.add(top);
+    const g = new THREE.Group(), top = new THREE.Group(); g.position.set(cx(z), Hg(0, z), z); g.rotation.y = yawAt(z); g.add(top);
     for (const s of [-1, 1]) part(CYL, '#ffffff', s * (HW + 1), 4, 0, 0.4, 8, 0.4, top);
     const c = document.createElement('canvas'); c.width = 1024; c.height = 128;
     const x = c.getContext('2d'); x.fillStyle = color; x.fillRect(0, 0, 1024, 128);
@@ -592,6 +606,7 @@ function startHost() {
     let z = 0;
     for (const st of STAGES) { const len = Math.round(st.len * k); stages.push(Object.assign({}, st, {z0:z, z1:z - len})); z -= len; }
     L = -z;
+    curveP = [Math.random() * Math.PI * 2, Math.random() * Math.PI * 2];
     for (const st of stages) {
       if (st.kind === 'hills') {
         const kinds = [[3, 30], [7.5, 64], [4.8, 42]], seg = (st.z0 - st.z1) / 3;
@@ -599,7 +614,7 @@ function startHost() {
       }
       if (st.kind === 'final') { const m = (st.z0 + st.z1) / 2; hillZones.push({z0:m + 50, z1:m - 50, amp:3.2, per:34}); }
     }
-    buildGround();
+    buildGround(); buildCity(courseGroup);
     const free = (x, z, hw, hd, noRamp) => obstacles.every(o => Math.abs(o.x - x) > o.hw + hw + 3.2 || Math.abs(o.z - z) > o.hd + hd + 3)
       && pads.every(o => Math.abs(o.x - x) > o.hw + hw + 1 || Math.abs(o.z - z) > o.hd + hd + 1)
       && (noRamp || ramps.every(r => Math.abs(r.x - x) > r.hw + hw + 1 || z > r.z + r.len + 4 + hd || z < r.z - 48 - hd));
@@ -614,21 +629,23 @@ function startHost() {
       else { g = new THREE.Group(); part(CYL, '#7d6b5d', 0, 0.8, 0, 0.3, 1.6, 0.3, g); part(CONE, '#2f8f5b', 0, 3, 0, 1.5, 3.2, 1.5, g); S(g, '#fff', 0, 4, 0, 0.6, 1.4, 0.5, 1.4); hw = hd = 0.6; top = 5; }
       if (x == null) x = rx(hw);
       if (!free(x, z, hw, hd, opt.force)) return null;
-      const base = Hg(x, z); g.position.set(x, base, z); courseGroup.add(g);
+      const base = Hg(x, z); g.position.set(x + cx(z), base, z); g.rotation.y += yawAt(z); courseGroup.add(g);
       const o = {x, z, hw, hd, top, base, g, vx:opt.vx || 0}; obstacles.push(o); return o;
     }
     function addPad(x, z, force) {
       if (!free(x, z, 3, 5, force)) return;
-      const y = Hg(x, z), m = part(BOX, '#5ec8ff', x, y + 0.05, z, 6, 0.06, 10, courseGroup); m.castShadow = false; m.receiveShadow = true;
-      for (let j = 0; j < 3; j++) part(CONE, '#ffffff', x, y + 0.12, z + 3 - j * 3, 0.9, 0.04, 1.2, courseGroup).castShadow = false;
+      const y = Hg(x, z), g = new THREE.Group(), m = part(BOX, '#5ec8ff', 0, 0.05, 0, 6, 0.06, 10, g); m.castShadow = false; m.receiveShadow = true;
+      for (let j = 0; j < 3; j++) part(CONE, '#ffffff', 0, 0.12, 3 - j * 3, 0.9, 0.04, 1.2, g).castShadow = false;
+      g.position.set(x + cx(z), y, z); g.rotation.y = yawAt(z); courseGroup.add(g);
       pads.push({x, z, hw:3, hd:5});
     }
     function addRamp(x, z, w) {
       const r = {x, z, hw:w / 2, len:10, h:4.4};
       if (!free(x, z + r.len / 2, r.hw, r.len / 2 + 2, true)) return null;
-      const m = new THREE.Mesh(PRISM, mat('#ff8a1f')); m.scale.set(w, r.h, r.len); m.position.set(x, Hg(x, z), z);
-      m.castShadow = m.receiveShadow = true; courseGroup.add(m);
-      for (let j = 0; j < 3; j++) part(BOX, '#ffffff', x, Hg(x, z) + r.h * (0.25 + j * 0.27) + 0.05, z + r.len * (0.75 - j * 0.27), w * 0.9, 0.06, 0.5, courseGroup).rotation.x = Math.atan(r.h / r.len);
+      const g = new THREE.Group(), m = new THREE.Mesh(PRISM, mat('#ff8a1f')); m.scale.set(w, r.h, r.len);
+      m.castShadow = m.receiveShadow = true; g.add(m);
+      for (let j = 0; j < 3; j++) part(BOX, '#ffffff', 0, r.h * (0.25 + j * 0.27) + 0.05, r.len * (0.75 - j * 0.27), w * 0.9, 0.06, 0.5, g).rotation.x = Math.atan(r.h / r.len);
+      g.position.set(x + cx(z + r.len / 2), Hg(x, z), z); g.rotation.y = yawAt(z + r.len / 2); courseGroup.add(g);
       ramps.push(r); return r;
     }
     for (let i = 0; i < stages.length; i++) {
@@ -663,7 +680,7 @@ function startHost() {
     // 별: 점프대 위 하늘과 언덕 꼭대기에 떠 있어요. 친구마다 하나씩 먹을 수 있어요
     stars = [];
     const addStar = (x, y, z) => {
-      const m = new THREE.Mesh(STAR, STARM); m.position.set(x, y, z); m.castShadow = true; courseGroup.add(m);
+      const m = new THREE.Mesh(STAR, STARM); m.position.set(x + cx(z), y, z); m.castShadow = true; courseGroup.add(m);
       stars.push({x, y, z, m});
     };
     for (const r of ramps) addStar(r.x, Hg(r.x, r.z) + 8.6, r.z - 15);
@@ -675,14 +692,14 @@ function startHost() {
     for (let z = 10; z > -L - 150; z -= 14) {
       for (const sd of [-1, 1]) {
         const x = sd * 6, y = Hg(x, z), sl = (Hg(x, z + 1) - Hg(x, z - 1)) / 2;
-        const m = part(BOX, '#cfe3f3', x, y + 0.05, z, 0.5, 0.03, 5, courseGroup); m.castShadow = false; m.rotation.x = -Math.atan(sl);
+        const m = part(BOX, '#cfe3f3', x + cx(z), y + 0.05, z, 0.5, 0.03, 5, courseGroup); m.castShadow = false; m.rotation.order = 'YXZ'; m.rotation.x = -Math.atan(sl); m.rotation.y = yawAt(z);
       }
     }
     for (let z = 0; z > -L - 100; z -= 26) for (const sd of [-1, 1]) {
-      const x = sd * (HW + 6), y = Hg(x, z);
-      part(CYL, '#7d6b5d', x, y + 1, z, 0.25, 2, 0.25, courseGroup);
-      part(CONE, '#2f8f5b', x, y + 3.6, z, 1.6, 3.6, 1.6, courseGroup);
-      S(courseGroup, '#ffffff', x, y + 4.6, z, 0.7, 1.4, 0.6, 1.4);
+      const x = sd * (HW + 6), y = Hg(x, z), wx = x + cx(z);
+      part(CYL, '#7d6b5d', wx, y + 1, z, 0.25, 2, 0.25, courseGroup);
+      part(CONE, '#2f8f5b', wx, y + 3.6, z, 1.6, 3.6, 1.6, courseGroup);
+      S(courseGroup, '#ffffff', wx, y + 4.6, z, 0.7, 1.4, 0.6, 1.4);
     }
     drawProg();
   }
@@ -708,7 +725,7 @@ function startHost() {
     if (puffs.length > 90) return;
     for (let i = 0; i < n; i++) {
       const m = new THREE.Mesh(SPH, new THREE.MeshBasicMaterial({color, transparent:true, opacity:0.8}));
-      m.position.set(x + (Math.random() - 0.5) * spread, y + 0.3, z + (Math.random() - 0.5) * spread); world.add(m); puffs.push({m, life:0.6, size});
+      m.position.set(x + cx(z) + (Math.random() - 0.5) * spread, y + 0.3, z + (Math.random() - 0.5) * spread); world.add(m); puffs.push({m, life:0.6, size});
     }
   }
   function popText(p, tex) {
@@ -820,7 +837,7 @@ function startHost() {
       const row = Math.floor(i / 6), col = i % 6;
       p.x = (col - 2.5) * 5.4 + (row % 2 ? 1.2 : -1.2); p.z = 6 + row * 4.6; i++;
       p.y = 0; p.vy = 0; p.air = false;
-      p.mesh.position.set(p.x, 0, p.z); p.mesh.rotation.set(0, 0, 0);
+      p.mesh.position.set(p.x, 0, p.z); p.mesh.rotation.set(0, 0, 0); p.ry = 0;
     }
   }
   const tell = (p, m) => { if (p.conn && net) net.send(p.conn, m); };
@@ -992,7 +1009,8 @@ function startHost() {
       else if (Math.random() < 0.4 * dt) target = -HW + 3 + Math.random() * (HW * 2 - 6);
     }
     p.goal = target;
-    return clamp((target - p.x) / 4, -1, 1) * (0.6 + p.skill * 0.4);
+    const drift = 0.3 * curv(p.z) * p.speed * p.speed / 15;
+    return clamp(clamp((target - p.x) / 4, -1, 1) * (0.6 + p.skill * 0.4) + drift * (0.7 + p.skill * 0.3), -1, 1);
   }
 
   let rankTimer = 0, hudTimer = 0, focusZ = 0, camH = 0, camZoom = 1, stageIdx = -1;
@@ -1019,7 +1037,9 @@ function startHost() {
         p.speed += (vmax - p.speed) * Math.min(1, (p.speed < vmax ? 0.45 : 0.6) * dt);
         if (!p.air && p.speed > 1) p.speed = Math.max(0, p.speed - 12 * (p.vy / p.speed) * dt);
         p.z -= p.speed * dt;
-        p.x = clamp(p.x + steer * (p.air ? 7 : 15) * dt, -HW + 1.2, HW - 1.2);
+        // 커브에서는 바깥쪽으로 밀려요 (폰을 기울여 버텨야 해요)
+        const drift = p.air || p.fin ? 0 : 0.3 * curv(p.z) * p.speed * p.speed;
+        p.x = clamp(p.x + (steer * (p.air ? 7 : 15) - drift) * dt, -HW + 1.2, HW - 1.2);
         p.steer = steer;
         // 언덕과 점프대: 땅이 갑자기 내려가면 공중으로 떠요
         const hN = H(p.x, p.z);
@@ -1057,7 +1077,7 @@ function startHost() {
       for (const o of obstacles) if (o.vx) {
         o.x += o.vx * dt; const lim = HW - o.hw - 0.5;
         if (Math.abs(o.x) > lim) { o.x = Math.sign(o.x) * lim; o.vx = -o.vx; }
-        o.g.position.x = o.x; o.base = Hg(o.x, o.z); o.g.position.y = o.base;
+        o.g.position.x = o.x + cx(o.z); o.base = Hg(o.x, o.z); o.g.position.y = o.base;
       }
       const si = stages.findIndex(st => leadZ <= st.z0 && leadZ > st.z1);
       if (si > stageIdx) { stageIdx = si; showToast(`${si + 1}구간 · ${stages[si].name}!`, stages[si].color); }
@@ -1079,14 +1099,15 @@ function startHost() {
     // 모습 갱신
     for (const p of players.values()) {
       const crash = p.crashT > 0;
-      p.mesh.position.set(p.x, p.y || 0, p.z);
+      p.mesh.position.set(p.x + cx(p.z), p.y || 0, p.z); p.mesh.rotation.order = 'YXZ';
       if (phase === 'lobby' || p.late) { p.body.rotation.set(0, Math.sin(t * 2 + p.x) * 0.2, 0); p.body.position.y = 0.05 + Math.abs(Math.sin(t * 3 + p.z)) * 0.25; }
       else {
         p.body.position.y = 0.05 + (crash ? Math.abs(Math.sin(t * 14)) * 0.5 : p.air ? 0 : Math.abs(Math.sin(t * 9 + p.x)) * 0.06);
         p.body.rotation.z = -(p.steer || 0) * 0.3;
         p.body.rotation.y = p.spin ? p.body.rotation.y + dt * 9 : 0;
         p.mesh.rotation.x = p.air ? clamp(p.vy * 0.03, -0.35, 0.35) : 0;
-        p.mesh.rotation.y = crash ? p.mesh.rotation.y + dt * 14 : p.mesh.rotation.y * 0.85 - (p.steer || 0) * 0.04;
+        p.ry = crash ? (p.ry || 0) + dt * 14 : (p.ry || 0) * 0.85 - (p.steer || 0) * 0.04;
+        p.mesh.rotation.y = p.ry + yawAt(p.z);
       }
       if (p.pop) { p.popT -= dt; p.pop.position.y = 5.2 + (1 - p.popT) * 1.5; p.pop.material.opacity = clamp(p.popT * 2, 0, 1); if (p.popT <= 0) { p.mesh.remove(p.pop); p.pop = null; } }
     }
@@ -1105,14 +1126,15 @@ function startHost() {
       const wantZ = clamp(0.9 + span / 70, 1, 2.1); camZoom += (wantZ - camZoom) * Math.min(1, dt * (wantZ > camZoom ? 5 : 1));
       camH += (Hg(0, focusZ) - camH) * Math.min(1, dt * 2);
       const zf = camZoom, cz = tailZ + 5 + 14.4 * zf;
-      pos = new THREE.Vector3(0, 19 * zf + camH, cz); look = new THREE.Vector3(0, camH, cz - 36 * zf - 4);
+      const lz = cz - 36 * zf - 4;
+      pos = new THREE.Vector3(cx(cz), 19 * zf + camH, cz); look = new THREE.Vector3(cx(lz), camH, lz);
     }
     camPos.lerp(pos, Math.min(1, dt * (phase === 'count' ? 1.6 : 5))); camLook.lerp(look, Math.min(1, dt * 5));
     camera.position.copy(loc(camPos.x, camPos.y, camPos.z)); camera.lookAt(loc(camLook.x, camLook.y, camLook.z));
-    sun.position.set(30, 60, focusZ + 20); sun.target.position.set(0, 0, focusZ - 10);
+    const fx = cx(focusZ); sun.position.set(fx + 30, 60, focusZ + 20); sun.target.position.set(fx, 0, focusZ - 10);
     const sp = snowGeo.attributes.position.array;
     for (let i = 0; i < snowN; i++) { sp[i * 3 + 1] -= dt * (3 + (i % 5)); if (sp[i * 3 + 1] < 0) sp[i * 3 + 1] = 45; }
-    snowGeo.attributes.position.needsUpdate = true; snow.position.z = focusZ - 30;
+    snowGeo.attributes.position.needsUpdate = true; snow.position.z = focusZ - 30; snow.position.x = cx(focusZ - 30);
     // 순위표와 폰 알림
     hudTimer -= dt; rankTimer -= dt;
     if ((phase === 'race' || phase === 'count') && hudTimer <= 0) {
