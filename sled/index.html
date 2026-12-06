@@ -52,7 +52,8 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--hot);outline-of
 .row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-bottom:3px solid var(--c)}
 .row.fin b{color:var(--hot)}
 #topbar{position:fixed;top:16px;left:16px;padding:10px 18px;font-size:20px;display:flex;gap:16px;align-items:center}
-#endBtn{min-height:40px;padding:6px 14px;font-size:16px}
+#endBtn,#endSnd{min-height:40px;padding:6px 14px;font-size:16px}
+#timeTxt{min-width:4.2em;font-variant-numeric:tabular-nums}
 #prog{position:fixed;top:16px;left:50%;transform:translateX(-50%);width:min(46vw,640px);padding:8px 12px 10px}
 #pbar{display:flex;border-radius:10px;overflow:hidden;font-size:13px;color:#fff}
 #pbar span{padding:3px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
@@ -121,12 +122,13 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--hot);outline-of
     <div id="lobbyBar">
       <button id="startBtn" class="go" disabled>출발!</button>
       <button id="modeBtn">코스: 보통</button>
+      <button class="sndBtn">소리</button>
       <button id="botBtn">연습 봇 5마리</button>
       <button id="kbBtn">키보드로 같이 하기 (← →)</button>
       <button id="clearBtn">새 반 시작</button>
     </div>
   </div>
-  <div id="topbar" class="card" hidden><span id="timeTxt">0.0초</span><button id="endBtn">경기 끝내기</button></div>
+  <div id="topbar" class="card" hidden><span id="timeTxt">0.0초</span><button class="sndBtn" id="endSnd">소리</button><button id="endBtn">경기 끝내기</button></div>
   <div id="hud" class="card" hidden><h3>순위 <span id="hudN"></span></h3><div id="rows"></div></div>
   <div id="prog" class="card" hidden><div id="pbar"></div><div id="ptrack"><div id="pdots"></div></div></div>
   <div id="toast" hidden></div>
@@ -331,6 +333,7 @@ function startPad() {
           $('#rankTxt').hidden = false; $('#rankTxt').textContent = m.fin ? `도착! ${m.r}등` : `${m.r}등 / ${m.n}명`;
           if (phase === 'race') $('#waitSay').textContent = m.fin ? '도착했어요! 친구들을 응원해요' : (m.s ? m.s + ' 구간 달리는 중!' : '달려라!');
         }
+        else if (m.t === 'fx') { try { navigator.vibrate && navigator.vibrate(m.k === 'crash' ? [120, 60, 120] : m.k === 'boost' ? 150 : 60); } catch (_) {} }
         else if (m.t === 'full') fail('방이 꽉 찼어요 (24명). 선생님께 말해 주세요.');
         else if (m.t === 'kicked') fail('선생님이 이름을 지웠어요. 다시 들어가 주세요.');
       },
@@ -696,10 +699,92 @@ function startHost() {
   const makeWords = () => { bonk = wordTex('꽈당!', '#ffd23f'); boost = wordTex('쌩~!', '#5ec8ff'); jumpT = wordTex('점프!', '#7CFC9a'); bigT = wordTex('슈퍼 점프!', '#ff9ff3'); };
   makeWords(); setTimeout(makeWords, 1500);
   function popText(p, tex) {
+    const k = tex === bonk ? 'crash' : tex === boost ? 'boost' : tex === bigT ? 'big' : 'jump';
+    SND.play(k); tell(p, {t:'fx', k});
     if (p.pop) p.mesh.remove(p.pop);
     const s = new THREE.Sprite(new THREE.SpriteMaterial({map:tex, depthTest:false, transparent:true}));
     s.scale.set(4.5, 1.7, 1); s.position.y = 5.2; s.renderOrder = 11; p.mesh.add(s); p.pop = s; p.popT = 1;
   }
+
+  /* ---------- 소리: 파일 없이 게임 안에서 만들어요 ---------- */
+  const SND = (() => {
+    let ac = null, master, musicG, windG, windF, noiseBuf, on = true, musicTimer = 0, nextT = 0, beat = 0;
+    const last = {};
+    function init() {
+      if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+      try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) { ac = null; return; }
+      master = ac.createGain(); master.gain.value = on ? 0.7 : 0; master.connect(ac.destination);
+      musicG = ac.createGain(); musicG.gain.value = 0.13; musicG.connect(master);
+      const len = ac.sampleRate * 2; noiseBuf = ac.createBuffer(1, len, ac.sampleRate);
+      const d = noiseBuf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      // 썰매 바람 소리 (빨리 갈수록 커져요)
+      const src = ac.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+      windF = ac.createBiquadFilter(); windF.type = 'bandpass'; windF.frequency.value = 700; windF.Q.value = 0.7;
+      windG = ac.createGain(); windG.gain.value = 0;
+      src.connect(windF); windF.connect(windG); windG.connect(master); src.start();
+    }
+    function tone(freq, t0, dur, type, vol, to, dest) {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq, t0); if (to) o.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g); g.connect(dest || master); o.start(t0); o.stop(t0 + dur + 0.03);
+    }
+    function noise(t0, dur, type, f0, f1, vol, dest) {
+      const sr = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+      sr.buffer = noiseBuf; f.type = type; f.Q.value = 1.2;
+      f.frequency.setValueAtTime(f0, t0); f.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+      g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      sr.connect(f); f.connect(g); g.connect(dest || master); sr.start(t0, Math.random()); sr.stop(t0 + dur + 0.03);
+    }
+    function play(k) {
+      if (!ac || !on) return;
+      const t = ac.currentTime;
+      if (last[k] && t - last[k] < 0.12) return; // 24명이 한꺼번에 점프해도 시끄럽지 않게
+      last[k] = t;
+      switch (k) {
+        case 'count': tone(660, t, 0.2, 'square', 0.2); break;
+        case 'go': tone(990, t, 0.55, 'square', 0.2); tone(1320, t, 0.55, 'triangle', 0.15); noise(t, 0.7, 'bandpass', 500, 3500, 0.3); break;
+        case 'jump': tone(260, t, 0.24, 'triangle', 0.3, 800); break;
+        case 'big': tone(220, t, 0.32, 'triangle', 0.3, 1000); [1319, 1760, 2093].forEach((f, i) => tone(f, t + 0.14 + i * 0.07, 0.14, 'sine', 0.12)); break;
+        case 'crash': noise(t, 0.32, 'lowpass', 1800, 180, 0.6); tone(160, t, 0.32, 'sine', 0.45, 45); break;
+        case 'boost': noise(t, 0.55, 'bandpass', 400, 4500, 0.4); tone(380, t, 0.45, 'sawtooth', 0.07, 1300); break;
+        case 'land': noise(t, 0.14, 'lowpass', 900, 160, 0.3); break;
+        case 'stage': [523, 659, 784, 1047].forEach((f, i) => tone(f, t + i * 0.09, 0.22, 'square', 0.13)); break;
+        case 'finish': tone(1047, t, 0.15, 'square', 0.13); tone(1568, t + 0.1, 0.28, 'square', 0.13); break;
+        case 'win': [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, t + i * 0.14, i === 5 ? 0.7 : 0.17, 'square', 0.16)); break;
+      }
+    }
+    // 신나는 배경 음악 (8분음표, 계속 반복)
+    const MEL = [72,0,76,79, 77,76,74,0, 72,74,76,72, 74,0,67,0, 72,0,76,79, 81,79,77,76, 74,76,77,74, 72,0,0,0];
+    const BAS = [48,55,48,55, 53,60,53,60, 48,55,48,55, 43,50,43,50];
+    const mf = n => 440 * Math.pow(2, (n - 69) / 12);
+    function music(start) {
+      clearInterval(musicTimer); musicTimer = 0;
+      if (!start || !ac) return;
+      const sp = 60 / 152 / 2; nextT = ac.currentTime + 0.05; beat = 0;
+      musicTimer = setInterval(() => {
+        while (nextT < ac.currentTime + 0.3) {
+          const m = MEL[beat % MEL.length];
+          if (m) tone(mf(m), nextT, sp * 0.85, 'square', 0.35, null, musicG);
+          if (beat % 2 === 0) tone(mf(BAS[(beat / 2) % BAS.length]), nextT, sp * 1.7, 'triangle', 0.6, null, musicG);
+          if (beat % 2 === 1) noise(nextT, 0.05, 'highpass', 7000, 6000, 0.25, musicG);
+          nextT += sp; beat++;
+        }
+      }, 80);
+    }
+    function wind(level) {
+      if (!ac) return;
+      windG.gain.setTargetAtTime(on ? level : 0, ac.currentTime, 0.25);
+      windF.frequency.setTargetAtTime(400 + level * 3000, ac.currentTime, 0.25);
+    }
+    function toggle() { on = !on; if (master) master.gain.value = on ? 0.7 : 0; return on; }
+    return {init, play, music, wind, toggle, isOn:() => on};
+  })();
+  addEventListener('pointerdown', () => SND.init(), true);
+  addEventListener('keydown', () => SND.init(), true);
+  const sndLabel = () => { for (const b of document.querySelectorAll('.sndBtn')) b.textContent = SND.isOn() ? '소리: 켜짐' : '소리: 꺼짐'; };
+  for (const b of document.querySelectorAll('.sndBtn')) b.onclick = () => { SND.toggle(); sndLabel(); };
+  sndLabel();
 
   /* ---------- 참가자 관리 ---------- */
   function nextColor() {
@@ -812,6 +897,7 @@ function startHost() {
 
   /* ---------- 경기 흐름 ---------- */
   function setPhase(p) {
+    if (p !== 'race') { SND.music(false); SND.wind(0); }
     phase = p; tellAll({t:'phase', p});
     $('#lobby').hidden = p !== 'lobby';
     $('#hud').hidden = $('#topbar').hidden = $('#prog').hidden = !(p === 'count' || p === 'race');
@@ -833,6 +919,7 @@ function startHost() {
   }
   let toastT = 0;
   function showToast(text, color) {
+    SND.play('stage');
     const el = $('#toast'); el.textContent = text; el.style.background = color; el.hidden = false;
     el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
     clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 2600);
@@ -844,6 +931,7 @@ function startHost() {
     stageIdx = -1;
     let n = 3; const cnt = $('#count'); cnt.hidden = false;
     const tick = () => {
+      SND.play(n > 0 ? 'count' : 'go'); if (n === 0) SND.music(true);
       cnt.textContent = n > 0 ? n : '출발!'; cnt.classList.remove('pop'); void cnt.offsetWidth; cnt.classList.add('pop');
       if (n === 0) { setPhase('race'); setTimeout(() => cnt.hidden = true, 900); return; }
       n--; setTimeout(tick, 1000);
@@ -859,7 +947,7 @@ function startHost() {
     if (phase !== 'race') return;
     const r = ranking();
     r.forEach((p, i) => tell(p, {t:'rank', r:i + 1, n:r.length, fin:true}));
-    setPhase('done');
+    setPhase('done'); SND.play('win');
     const ord = [r[1], r[0], r[2]], hgt = [130, 180, 100], col = ['#9fb3c8', '#ffb300', '#d08a4e'], num = [2, 1, 3];
     $('#podium').innerHTML = ord.map((p, i) => p ? `<div class="pod"><div class="who card"><i>${AN[p.animal].e}</i>${esc(p.name)}</div><div class="blk" style="height:${hgt[i]}px;background:${col[i]}">${num[i]}</div></div>` : '').join('');
     $('#allRes').innerHTML = r.map((p, i) => `<div class="row" style="--c:${p.color}"><b>${i + 1}등</b><i style="font-style:normal">${AN[p.animal].e}</i><span>${esc(p.name)}</span><em>${p.fin ? p.time.toFixed(1) + '초' : '못 들어옴'}</em></div>`).join('');
@@ -889,6 +977,7 @@ function startHost() {
     if (phase === 'race') {
       raceT += dt;
       const alive = list.filter(p => !p.fin);
+      SND.wind(alive.length ? clamp(Math.max(...alive.map(p => p.speed)) / 38, 0, 1) * 0.22 : 0);
       const leadZ = alive.length ? Math.min(...alive.map(p => p.z)) : -L;
       for (const p of list) {
         let steer = p.bot ? botTilt(p, dt) : p.kb ? kb.r - kb.l : p.tilt;
@@ -907,7 +996,7 @@ function startHost() {
         const hN = H(p.x, p.z);
         if (p.air) {
           p.vy -= G * dt; p.y += p.vy * dt;
-          if (p.y <= hN) { p.y = hN; p.air = false; p.vy = 0; p.spin = 0; }
+          if (p.y <= hN) { if (p.vy < -9) SND.play('land'); p.y = hN; p.air = false; p.vy = 0; p.spin = 0; }
         } else {
           const cand = p.y + (p.vy - G * dt) * dt;
           if (cand > hN + 0.04 && p.vy > 2.5) {
@@ -921,7 +1010,7 @@ function startHost() {
           }
         }
         for (const o of pads) if (!p.air && p.boostT <= 0.6 && Math.abs(p.z - o.z) < o.hd && Math.abs(p.x - o.x) < o.hw) { p.boostT = 1.6; popText(p, boost); }
-        if (!p.fin && p.z <= -L) { p.fin = true; p.time = raceT; if (!firstFin) firstFin = raceT; }
+        if (!p.fin && p.z <= -L) { p.fin = true; p.time = raceT; if (!firstFin) firstFin = raceT; SND.play('finish'); }
       }
       for (const o of obstacles) if (o.vx) {
         o.x += o.vx * dt; const lim = HW - o.hw - 0.5;
