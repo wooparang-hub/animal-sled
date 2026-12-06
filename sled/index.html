@@ -32,6 +32,8 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--hot);outline-of
 #qr{width:236px;height:236px;padding:8px;background:#fff;border-radius:12px}
 #qr img,#qr canvas{width:220px!important;height:220px!important}
 .code{font-size:22px}.code b{font-size:48px;letter-spacing:4px;color:var(--hot);font-weight:400;display:block;text-align:center;line-height:1}
+.pv{width:220px;height:220px;display:grid;place-items:center;text-align:center;font-size:17px;line-height:1.5;color:var(--deep)}
+.pv b{font-weight:400;color:var(--hot);word-break:break-all}
 #url{font-size:14px;word-break:break-all;text-align:center;color:#4a6a85}
 #net{font-size:15px;text-align:center;padding:6px 12px;border-radius:12px;background:var(--soft)}
 #net.bad{background:#ffe3d6;color:#8a3200}#net.ok{background:#dcf5e2;color:#1d6b35}
@@ -207,6 +209,8 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const PREFIX = 'animal-sled-v1-';
+const PREVIEW = /claudeusercontent\.com$|claude\.ai$/.test(location.hostname);
+const REAL = 'wooparang-hub.github.io/animal-sled';
 
 /* ---------- 연결: 인터넷(PeerJS) 또는 같은 컴퓨터 탭끼리(local) ---------- */
 function hostNet(code, h) {
@@ -858,8 +862,15 @@ function startHost() {
     const url = location.origin + location.pathname + '?room=' + code + (LOCAL ? '&local=1' : '');
     $('#url').textContent = url;
     $('#qr').innerHTML = '';
-    if (typeof QRCode !== 'undefined') new QRCode($('#qr'), {text:url, width:220, height:220, correctLevel:QRCode.CorrectLevel.M});
     const st = $('#net'); st.className = ''; st.textContent = '연결 준비 중…';
+    if (PREVIEW) {
+      // Claude 미리보기 안에서는 폰 연결이 막혀 있어요: 진짜 주소를 안내해요
+      $('#url').textContent = REAL;
+      $('#qr').innerHTML = '<div class="pv">여기는 미리보기예요.<br>진짜 게임은 인터넷 창에서<br><b>' + REAL + '</b><br>을 열어 주세요</div>';
+      st.className = 'bad'; st.textContent = '미리보기에서는 폰이 들어올 수 없어요. 봇으로만 연습해 보세요';
+      net = {send() {}, close() {}}; return;
+    }
+    if (typeof QRCode !== 'undefined') new QRCode($('#qr'), {text:url, width:220, height:220, correctLevel:QRCode.CorrectLevel.M});
     net = hostNet(code, {
       ready(kind) {
         if (kind === 'peer') { st.className = 'ok'; st.textContent = '준비 완료! 폰으로 들어오세요'; }
