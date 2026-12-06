@@ -53,6 +53,14 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--hot);outline-of
 .row.fin b{color:var(--hot)}
 #topbar{position:fixed;top:16px;left:16px;padding:10px 18px;font-size:20px;display:flex;gap:16px;align-items:center}
 #endBtn{min-height:40px;padding:6px 14px;font-size:16px}
+#prog{position:fixed;top:16px;left:50%;transform:translateX(-50%);width:min(46vw,640px);padding:8px 12px 10px}
+#pbar{display:flex;border-radius:10px;overflow:hidden;font-size:13px;color:#fff}
+#pbar span{padding:3px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+#ptrack{position:relative;height:16px;margin-top:4px}
+#pdots i{position:absolute;top:2px;width:12px;height:12px;margin-left:-6px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+#toast{position:fixed;top:17%;left:50%;transform:translateX(-50%);padding:14px 34px;border-radius:24px;color:#fff;font-size:clamp(30px,4vw,54px);white-space:nowrap;box-shadow:0 8px 0 rgba(0,0,0,.15);text-shadow:0 3px 0 rgba(0,0,0,.2);pointer-events:none}
+#toast.pop{animation:pop2 .6s ease-out}
+@keyframes pop2{0%{transform:translateX(-50%) scale(.5);opacity:0}60%{transform:translateX(-50%) scale(1.08);opacity:1}100%{transform:translateX(-50%) scale(1)}}
 #count{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;font-size:min(34vw,300px);color:#fff;text-shadow:0 10px 0 var(--deep),0 0 40px rgba(20,69,107,.5)}
 #count.pop{animation:pop .9s ease-out}
 @keyframes pop{0%{transform:scale(.4);opacity:0}25%{transform:scale(1.1);opacity:1}100%{transform:scale(1);opacity:.9}}
@@ -112,6 +120,7 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--hot);outline-of
     </div>
     <div id="lobbyBar">
       <button id="startBtn" class="go" disabled>출발!</button>
+      <button id="modeBtn">코스: 보통</button>
       <button id="botBtn">연습 봇 5마리</button>
       <button id="kbBtn">키보드로 같이 하기 (← →)</button>
       <button id="clearBtn">새 반 시작</button>
@@ -119,6 +128,8 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--hot);outline-of
   </div>
   <div id="topbar" class="card" hidden><span id="timeTxt">0.0초</span><button id="endBtn">경기 끝내기</button></div>
   <div id="hud" class="card" hidden><h3>순위 <span id="hudN"></span></h3><div id="rows"></div></div>
+  <div id="prog" class="card" hidden><div id="pbar"></div><div id="ptrack"><div id="pdots"></div></div></div>
+  <div id="toast" hidden></div>
   <div id="count" hidden></div>
   <div id="results" hidden>
     <h2>결과 발표!</h2>
@@ -316,7 +327,10 @@ function startPad() {
           $('#joinBtn').disabled = false; $('#padMsg').textContent = '';
           show('#pWait'); setPhase(m.phase, m.late);
         } else if (m.t === 'phase') setPhase(m.p);
-        else if (m.t === 'rank') { $('#rankTxt').hidden = false; $('#rankTxt').textContent = m.fin ? `도착! ${m.r}등` : `${m.r}등 / ${m.n}명`; }
+        else if (m.t === 'rank') {
+          $('#rankTxt').hidden = false; $('#rankTxt').textContent = m.fin ? `도착! ${m.r}등` : `${m.r}등 / ${m.n}명`;
+          if (phase === 'race') $('#waitSay').textContent = m.fin ? '도착했어요! 친구들을 응원해요' : (m.s ? m.s + ' 구간 달리는 중!' : '달려라!');
+        }
         else if (m.t === 'full') fail('방이 꽉 찼어요 (24명). 선생님께 말해 주세요.');
         else if (m.t === 'kicked') fail('선생님이 이름을 지웠어요. 다시 들어가 주세요.');
       },
@@ -342,7 +356,7 @@ function startPad() {
 /* =================== 큰 화면 =================== */
 function startHost() {
   $('#host').hidden = false;
-  const L = 820, HW = 17, VMAX = 26;
+  let L = 1640; const HW = 17, VMAX = 27, G = 22;
   let code, net = null, phase = 'lobby', players = new Map(), raceT = 0, firstFin = 0, kb = {l:0, r:0};
   let obstacles = [], pads = [], courseGroup = null;
 
@@ -464,56 +478,93 @@ function startHost() {
     p.body = a; p.label = lab; return g;
   }
 
-  // 고정 배경: 땅, 길, 건물
+  // 코스 구간: 도시 → 언덕 → 점프대 → 마지막 질주
+  const STAGES = [
+    {name:'눈 내린 도시', len:380, kind:'city', color:'#2f80ed'},
+    {name:'두근두근 언덕', len:430, kind:'hills', color:'#27ae60'},
+    {name:'점프대 공원', len:430, kind:'jump', color:'#9b51e0'},
+    {name:'마지막 질주', len:400, kind:'final', color:'#ff5e57'}];
+  const MODES = [{name:'짧게', k:0.6, txt:'약 40초'}, {name:'보통', k:1, txt:'약 1분'}, {name:'길게', k:1.6, txt:'약 1분 40초'}];
+  const MAXL = 1640 * 1.6 + 20;
+  let mode = 1, stages = [], hillZones = [], ramps = [], groundMesh = null;
+  // 땅 높이 (언덕, 길가 눈둑). 점프대는 H에서 더해요
+  function Hg(x, z) {
+    let h = 0; const ax = Math.abs(x);
+    for (const q of hillZones) if (z < q.z0 && z > q.z1) {
+      const t = q.z0 - z, env = Math.min(1, t / 25, (z - q.z1) / 25);
+      h += q.amp * env * (0.5 - 0.5 * Math.cos(2 * Math.PI * t / q.per));
+    }
+    if (h) h *= ax <= HW + 2.4 ? 1 : ax >= HW + 9 ? 0 : 1 - (ax - HW - 2.4) / 6.6;
+    if (ax > HW && ax < HW + 2.4) h += 1.1 * Math.sin(Math.PI * (ax - HW) / 2.4);
+    return h;
+  }
+  function H(x, z) {
+    let h = Hg(x, z);
+    for (const r of ramps) if (Math.abs(x - r.x) < r.hw && z >= r.z && z <= r.z + r.len) h += r.h * (r.z + r.len - z) / r.len;
+    return h;
+  }
+  function buildGround() {
+    if (groundMesh) { world.remove(groundMesh); groundMesh.geometry.dispose(); }
+    const outer = [260, 70, HW + 14, HW + 9, HW + 6, HW + 3.6, HW + 2.4, HW + 1.8, HW + 1.2, HW + 0.6], xs = [];
+    for (const v of outer) xs.push(-v);
+    for (let i = 0; i <= 12; i++) xs.push(-HW + i * HW / 6);
+    for (const v of outer.slice().reverse()) xs.push(v);
+    const z0 = 90, z1 = -(L + 260), stp = 2, rows = Math.ceil((z0 - z1) / stp) + 1, cols = xs.length;
+    const pos = new Float32Array(rows * cols * 3), col = new Float32Array(rows * cols * 3);
+    const cT = new THREE.Color('#ffffff'), cB = new THREE.Color('#eef5fb'), cO = new THREE.Color('#dde7f0'), cV = new THREE.Color('#a9d3f2'), tmpC = new THREE.Color();
+    for (let r = 0; r < rows; r++) {
+      const z = z0 - r * stp;
+      for (let c = 0; c < cols; c++) {
+        const x = xs[c], i = (r * cols + c) * 3, ax = Math.abs(x), h = Hg(x, z);
+        tmpC.copy(ax <= HW + 0.01 ? cT : ax <= HW + 2.4 ? cB : cO);
+        const q = hillZones.find(q => z < q.z0 && z > q.z1);
+        if (q && ax < HW + 9) tmpC.lerp(cV, clamp(1 - h / q.amp, 0, 1) * 0.85);
+        pos[i] = x; pos[i + 1] = h; pos[i + 2] = z; col[i] = tmpC.r; col[i + 1] = tmpC.g; col[i + 2] = tmpC.b;
+      }
+    }
+    const idx = [];
+    for (let r = 0; r < rows - 1; r++) for (let c = 0; c < cols - 1; c++) {
+      const a = r * cols + c, b = a + 1, d = a + cols, e = d + 1; idx.push(a, b, d, b, e, d);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.setIndex(idx); geo.computeVertexNormals();
+    groundMesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({vertexColors:true}));
+    groundMesh.receiveShadow = true; world.add(groundMesh);
+  }
+
+  // 고정 배경: 건물
   const winCanvas = document.createElement('canvas'); winCanvas.width = winCanvas.height = 64;
   { const x = winCanvas.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#3e4a5c';
     x.fillRect(9, 10, 18, 24); x.fillRect(37, 10, 18, 24); x.fillStyle = 'rgba(255,255,255,.5)'; x.fillRect(9, 10, 18, 4); x.fillRect(37, 10, 18, 4); }
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(500, L + 700), mat('#e9f1f8'));
-  ground.rotation.x = -Math.PI / 2; ground.position.z = -L / 2; ground.receiveShadow = true; world.add(ground);
-  const track = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2, L + 260), new THREE.MeshLambertMaterial({color:'#ffffff'}));
-  track.rotation.x = -Math.PI / 2; track.position.set(0, 0.02, -L / 2 - 60); track.receiveShadow = true; world.add(track);
-  for (const s of [-1, 1]) {
-    const bank = part(BOX, '#f4f9fd', s * (HW + 1.2), 0.6, -L / 2 - 60, 2.4, 1.2, L + 260, world); bank.receiveShadow = true;
-  }
-  for (let z = 10; z > -L - 150; z -= 12) {
-    for (const s of [-1, 1]) {
-      part(BOX, '#cfe3f3', s * 6, 0.04, z, 0.5, 0.02, 5, world).castShadow = false;
-    }
-  }
   const BCOL = ['#f08a6b', '#f3e1b6', '#6aa7d8', '#b8c0cc', '#9ad1c0', '#f6a08c', '#a5b8e8', '#e9c46a'];
+  const winTex = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => { const t = new THREE.CanvasTexture(winCanvas); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4, n); return t; });
   for (const s of [-1, 1]) {
-    for (let z = 60; z > -L - 200;) {
+    for (let z = 60; z > -MAXL - 200;) {
       const w = 10 + Math.random() * 8, d = 10 + Math.random() * 6, h = 10 + Math.random() * 30;
-      const tex = new THREE.CanvasTexture(winCanvas); tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-      tex.repeat.set(Math.round(w / 4), Math.round(h / 4));
-      const b = new THREE.Mesh(BOX, new THREE.MeshLambertMaterial({color:BCOL[Math.floor(Math.random() * BCOL.length)], map:tex}));
-      const x = s * (HW + 9 + d / 2 + Math.random() * 6);
+      const b = new THREE.Mesh(BOX, new THREE.MeshLambertMaterial({color:BCOL[Math.floor(Math.random() * BCOL.length)], map:winTex[Math.min(9, Math.round(h / 4) - 1)]}));
+      const x = s * (HW + 10 + d / 2 + Math.random() * 6);
       b.scale.set(d, h, w); b.position.set(x, h / 2, z - w / 2); b.castShadow = b.receiveShadow = true; world.add(b);
       part(BOX, '#ffffff', x, h + 0.3, z - w / 2, d + 0.4, 0.6, w + 0.4, world);
       z -= w + 1 + Math.random() * 3;
     }
-    for (let z = 0; z > -L - 100; z -= 26) {
-      part(CYL, '#7d6b5d', s * (HW + 5), 1, z, 0.25, 2, 0.25, world);
-      part(CONE, '#2f8f5b', s * (HW + 5), 3.6, z, 1.6, 3.6, 1.6, world);
-      S(world, '#ffffff', s * (HW + 5), 4.6, z, 0.7, 1.4, 0.6, 1.4);
-    }
   }
-  // 출발선, 결승선
-  function banner(z, text, color) {
-    const g = new THREE.Group(), top = new THREE.Group(); g.position.z = z; g.add(top);
+  // 현수막 (출발, 구간, 결승선)
+  function banner(z, text, color, parent) {
+    const g = new THREE.Group(), top = new THREE.Group(); g.position.set(0, Hg(0, z), z); g.add(top);
     for (const s of [-1, 1]) part(CYL, '#ffffff', s * (HW + 1), 4, 0, 0.4, 8, 0.4, top);
     const c = document.createElement('canvas'); c.width = 1024; c.height = 128;
     const x = c.getContext('2d'); x.fillStyle = color; x.fillRect(0, 0, 1024, 128);
-    x.fillStyle = '#fff'; x.font = '92px Jua, "Malgun Gothic", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 512, 68);
+    x.fillStyle = '#fff'; x.font = '86px Jua, "Malgun Gothic", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 512, 68, 980);
     const b = new THREE.Mesh(new THREE.BoxGeometry(HW * 2 + 2, 2.6, 0.3), new THREE.MeshLambertMaterial({map:new THREE.CanvasTexture(c)}));
     b.position.y = 7.4; b.castShadow = true; top.add(b);
     for (let i = 0; i < 12; i++) part(BOX, i % 2 ? '#222' : '#fff', -HW + 1.5 + i * ((HW * 2 - 3) / 11), 0.05, 0, (HW * 2) / 12, 0.04, 1.4, g);
-    world.add(g); return top;
+    (parent || world).add(g); return top;
   }
   let startTop = null;
-  setTimeout(() => { startTop = banner(0, '출발', '#2f80ed'); banner(-L, '결승선', '#ff8a1f'); }, 400);
+  setTimeout(() => { startTop = banner(0, '출발', '#2f80ed'); }, 400);
 
-  // 코스(장애물, 얼음판): 판마다 새로 깔아요
+  // 장애물, 점프대, 얼음판: 판마다 새로 깔아요
   function makeCar(color, bus) {
     const g = new THREE.Group();
     if (bus) {
@@ -527,36 +578,106 @@ function startHost() {
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) part(CYL, '#222', sx * (bus ? 1.3 : 1.05), 0.45, sz * len, 0.45, 0.3, 0.45, g).rotation.z = Math.PI / 2;
     return g;
   }
+  const PRISM = (() => {
+    const A = [-.5, 0, 0], B = [.5, 0, 0], C = [-.5, 1, 0], D = [.5, 1, 0], E = [-.5, 0, 1], F = [.5, 0, 1];
+    const tri = [C, E, F, C, F, D, A, C, D, A, D, B, A, E, C, B, D, F];
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(tri.flat()), 3));
+    g.computeVertexNormals(); return g;
+  })();
+  const pick = a => a[Math.floor(Math.random() * a.length)];
   function buildCourse() {
     if (courseGroup) world.remove(courseGroup);
-    courseGroup = new THREE.Group(); world.add(courseGroup); obstacles = []; pads = [];
-    const free = (x, z, hw, hd) => obstacles.every(o => Math.abs(o.x - x) > o.hw + hw + 3.2 || Math.abs(o.z - z) > o.hd + hd + 3);
-    for (let z = -70; z > -L + 40; z -= 20 + Math.random() * 14) {
-      const n = Math.random() < 0.45 ? 2 : 1;
-      for (let i = 0; i < n; i++) {
-        const r = Math.random(); let g, hw, hd, x;
-        if (r < 0.38) { const side = Math.random() < 0.6; g = makeCar(['#e74c3c', '#27ae60', '#f2c94c', '#2f80ed', '#9b51e0'][Math.floor(Math.random() * 5)], false);
-          if (side) { g.rotation.y = Math.PI / 2; hw = 2.2; hd = 1.15; } else { hw = 1.15; hd = 2.2; } }
-        else if (r < 0.52) { g = makeCar(Math.random() < 0.5 ? '#2e9e5b' : '#f2994a', true); g.rotation.y = Math.PI / 2; hw = 4.6; hd = 1.4; }
-        else if (r < 0.8) { g = new THREE.Group(); S(g, '#fff', 0, 0.9, 0, 0.95); S(g, '#fff', 0, 2.2, 0, 0.62); S(g, '#222', -0.2, 2.35, -0.55, 0.07); S(g, '#222', 0.2, 2.35, -0.55, 0.07);
-          part(CONE, '#ff8a1f', 0, 2.2, -0.75, 0.1, 0.4, 0.1, g).rotation.x = -Math.PI / 2; part(CYL, '#333', 0, 2.85, 0, 0.45, 0.5, 0.45, g); hw = hd = 0.95; }
-        else { g = new THREE.Group(); part(CYL, '#7d6b5d', 0, 0.8, 0, 0.3, 1.6, 0.3, g); part(CONE, '#2f8f5b', 0, 3, 0, 1.5, 3.2, 1.5, g); S(g, '#fff', 0, 4, 0, 0.6, 1.4, 0.5, 1.4); hw = hd = 0.6; }
-        x = -HW + hw + 1 + Math.random() * (HW * 2 - hw * 2 - 2);
-        const zz = z - Math.random() * 6;
-        if (!free(x, zz, hw, hd)) continue;
-        g.position.set(x, 0, zz); courseGroup.add(g); obstacles.push({x, z:zz, hw, hd});
+    courseGroup = new THREE.Group(); world.add(courseGroup);
+    obstacles = []; pads = []; ramps = []; hillZones = []; stages = [];
+    const k = MODES[mode].k;
+    let z = 0;
+    for (const st of STAGES) { const len = Math.round(st.len * k); stages.push(Object.assign({}, st, {z0:z, z1:z - len})); z -= len; }
+    L = -z;
+    for (const st of stages) {
+      if (st.kind === 'hills') {
+        const kinds = [[1.8, 24], [3.8, 46], [2.6, 30]], seg = (st.z0 - st.z1) / 3;
+        for (let i = 0; i < 3; i++) hillZones.push({z0:st.z0 - 8 - i * seg, z1:st.z0 - (i + 1) * seg + 8, amp:kinds[i][0], per:kinds[i][1]});
       }
-      if (Math.random() < 0.28) {
-        const px = -HW + 4 + Math.random() * (HW * 2 - 8), pz = z - 10;
-        if (free(px, pz, 3, 5)) {
-          const m = part(BOX, '#5ec8ff', px, 0.05, pz, 6, 0.06, 10, courseGroup); m.castShadow = false; m.receiveShadow = true;
-          for (let k = 0; k < 3; k++) part(CONE, '#ffffff', px, 0.12, pz + 3 - k * 3, 0.9, 0.04, 1.2, courseGroup).castShadow = false;
-          pads.push({x:px, z:pz, hw:3, hd:5});
+      if (st.kind === 'final') { const m = (st.z0 + st.z1) / 2; hillZones.push({z0:m + 45, z1:m - 45, amp:1.7, per:26}); }
+    }
+    buildGround();
+    const free = (x, z, hw, hd, noRamp) => obstacles.every(o => Math.abs(o.x - x) > o.hw + hw + 3.2 || Math.abs(o.z - z) > o.hd + hd + 3)
+      && pads.every(o => Math.abs(o.x - x) > o.hw + hw + 1 || Math.abs(o.z - z) > o.hd + hd + 1)
+      && (noRamp || ramps.every(r => Math.abs(r.x - x) > r.hw + hw + 1 || z > r.z + r.len + 4 + hd || z < r.z - 10 - hd));
+    const rx = hw => -HW + hw + 1 + Math.random() * (HW * 2 - hw * 2 - 2);
+    function addObs(kind, x, z, opt = {}) {
+      let g, hw, hd, top;
+      if (kind === 'car') { g = makeCar(pick(['#e74c3c', '#27ae60', '#f2c94c', '#2f80ed', '#9b51e0']), false); top = 2.2;
+        if (opt.side) { g.rotation.y = Math.PI / 2; hw = 2.2; hd = 1.15; } else { hw = 1.15; hd = 2.2; } }
+      else if (kind === 'bus') { g = makeCar(pick(['#2e9e5b', '#f2994a', '#2f80ed']), true); g.rotation.y = Math.PI / 2; hw = 4.6; hd = 1.4; top = 3.6; }
+      else if (kind === 'snowman') { g = new THREE.Group(); S(g, '#fff', 0, 0.9, 0, 0.95); S(g, '#fff', 0, 2.2, 0, 0.62); S(g, '#222', -0.2, 2.35, -0.55, 0.07); S(g, '#222', 0.2, 2.35, -0.55, 0.07);
+        part(CONE, '#ff8a1f', 0, 2.2, -0.75, 0.1, 0.4, 0.1, g).rotation.x = -Math.PI / 2; part(CYL, '#333', 0, 2.85, 0, 0.45, 0.5, 0.45, g); hw = hd = 0.95; top = 3.1; }
+      else { g = new THREE.Group(); part(CYL, '#7d6b5d', 0, 0.8, 0, 0.3, 1.6, 0.3, g); part(CONE, '#2f8f5b', 0, 3, 0, 1.5, 3.2, 1.5, g); S(g, '#fff', 0, 4, 0, 0.6, 1.4, 0.5, 1.4); hw = hd = 0.6; top = 5; }
+      if (x == null) x = rx(hw);
+      if (!free(x, z, hw, hd, opt.force)) return null;
+      const base = Hg(x, z); g.position.set(x, base, z); courseGroup.add(g);
+      const o = {x, z, hw, hd, top, base, g, vx:opt.vx || 0}; obstacles.push(o); return o;
+    }
+    function addPad(x, z, force) {
+      if (!free(x, z, 3, 5, force)) return;
+      const y = Hg(x, z), m = part(BOX, '#5ec8ff', x, y + 0.05, z, 6, 0.06, 10, courseGroup); m.castShadow = false; m.receiveShadow = true;
+      for (let j = 0; j < 3; j++) part(CONE, '#ffffff', x, y + 0.12, z + 3 - j * 3, 0.9, 0.04, 1.2, courseGroup).castShadow = false;
+      pads.push({x, z, hw:3, hd:5});
+    }
+    function addRamp(x, z, w) {
+      const r = {x, z, hw:w / 2, len:9, h:2.6};
+      if (!free(x, z + r.len / 2, r.hw, r.len / 2 + 2, true)) return null;
+      const m = new THREE.Mesh(PRISM, mat('#ff8a1f')); m.scale.set(w, r.h, r.len); m.position.set(x, Hg(x, z), z);
+      m.castShadow = m.receiveShadow = true; courseGroup.add(m);
+      for (let j = 0; j < 3; j++) part(BOX, '#ffffff', x, Hg(x, z) + r.h * (0.25 + j * 0.27) + 0.05, z + r.len * (0.75 - j * 0.27), w * 0.9, 0.06, 0.5, courseGroup).rotation.x = Math.atan(r.h / r.len);
+      ramps.push(r); return r;
+    }
+    for (let i = 0; i < stages.length; i++) {
+      const st = stages[i], zA = st.z0 - (i === 0 ? 45 : 18), zB = st.z1 + 18;
+      if (i > 0) banner(st.z0, `${i + 1}구간 · ${st.name}`, st.color, courseGroup);
+      if (st.kind === 'city' || st.kind === 'final') {
+        const fin = st.kind === 'final';
+        for (let z = zA; z > zB; z -= (fin ? 19 : 22) + Math.random() * 12) {
+          const n = Math.random() < 0.45 ? 2 : 1;
+          for (let j = 0; j < n; j++) {
+            const r = Math.random(), zz = z - Math.random() * 6;
+            if (r < 0.42) { const side = Math.random() < 0.6, mv = side && Math.random() < (fin ? 0.6 : 0.35);
+              addObs('car', null, zz, {side, vx:mv ? (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 4) : 0}); }
+            else if (r < 0.54) addObs('bus', null, zz);
+            else if (r < 0.82) addObs('snowman', null, zz); else addObs('tree', null, zz);
+          }
+          if (Math.random() < (fin ? 0.3 : 0.2)) addPad(rx(3), z - 11);
+          if (fin && Math.random() < 0.15) { const w = 8; addRamp(rx(w / 2), z - 14, w); }
+        }
+      } else if (st.kind === 'hills') {
+        for (let z = zA; z > zB; z -= 28 + Math.random() * 22) addObs(Math.random() < 0.6 ? 'snowman' : 'tree', null, z);
+      } else {
+        for (let z = zA - 8; z > zB + 30; z -= 46 + Math.random() * 16) {
+          const w = 7 + Math.random() * 5, x = rx(w / 2), r = addRamp(x, z, w);
+          if (!r) continue;
+          if (Math.random() < 0.6) addPad(x, z + r.len + 7, true);
+          if (Math.random() < 0.55) addObs('bus', clamp(x, -HW + 5.6, HW - 5.6), z - 18, {force:true});
+          else addObs('car', clamp(x, -HW + 3.2, HW - 3.2), z - 17, {side:true, force:true});
+          addObs('snowman', null, z - 32);
         }
       }
     }
+    banner(-L, '결승선', '#ff8a1f', courseGroup);
+    // 길 가운데 점선과 길가 나무
+    for (let z = 10; z > -L - 150; z -= 14) {
+      for (const sd of [-1, 1]) {
+        const x = sd * 6, y = Hg(x, z), sl = (Hg(x, z + 1) - Hg(x, z - 1)) / 2;
+        const m = part(BOX, '#cfe3f3', x, y + 0.05, z, 0.5, 0.03, 5, courseGroup); m.castShadow = false; m.rotation.x = -Math.atan(sl);
+      }
+    }
+    for (let z = 0; z > -L - 100; z -= 26) for (const sd of [-1, 1]) {
+      const x = sd * (HW + 6), y = Hg(x, z);
+      part(CYL, '#7d6b5d', x, y + 1, z, 0.25, 2, 0.25, courseGroup);
+      part(CONE, '#2f8f5b', x, y + 3.6, z, 1.6, 3.6, 1.6, courseGroup);
+      S(courseGroup, '#ffffff', x, y + 4.6, z, 0.7, 1.4, 0.6, 1.4);
+    }
+    drawProg();
   }
-  buildCourse();
 
   // 눈 내리기
   const snowN = 1400, snowPos = new Float32Array(snowN * 3);
@@ -565,13 +686,15 @@ function startHost() {
   const snow = new THREE.Points(snowGeo, new THREE.PointsMaterial({color:0xffffff, size:0.35, transparent:true, opacity:0.9}));
   world.add(snow);
 
-  // 꽈당! 글씨
-  const bonk = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 96; const x = c.getContext('2d');
+  // 꽈당! 쌩~! 점프! 글씨
+  function wordTex(text, fill) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 96; const x = c.getContext('2d');
     x.font = '70px Jua, "Malgun Gothic", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 10; x.strokeStyle = '#14456b';
-    x.strokeText('꽈당!', 128, 50); x.fillStyle = '#ffd23f'; x.fillText('꽈당!', 128, 50); return new THREE.CanvasTexture(c); })();
-  const boost = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 96; const x = c.getContext('2d');
-    x.font = '70px Jua, "Malgun Gothic", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 10; x.strokeStyle = '#14456b';
-    x.strokeText('쌩~!', 128, 50); x.fillStyle = '#5ec8ff'; x.fillText('쌩~!', 128, 50); return new THREE.CanvasTexture(c); })();
+    x.strokeText(text, 128, 50); x.fillStyle = fill; x.fillText(text, 128, 50); return new THREE.CanvasTexture(c);
+  }
+  let bonk, boost, jumpT, bigT;
+  const makeWords = () => { bonk = wordTex('꽈당!', '#ffd23f'); boost = wordTex('쌩~!', '#5ec8ff'); jumpT = wordTex('점프!', '#7CFC9a'); bigT = wordTex('슈퍼 점프!', '#ff9ff3'); };
+  makeWords(); setTimeout(makeWords, 1500);
   function popText(p, tex) {
     if (p.pop) p.mesh.remove(p.pop);
     const s = new THREE.Sprite(new THREE.SpriteMaterial({map:tex, depthTest:false, transparent:true}));
@@ -584,7 +707,7 @@ function startHost() {
     return COLORS.find(c => !used.has(c)) || COLORS[players.size % COLORS.length];
   }
   function addPlayer(o) {
-    const p = Object.assign({tilt:0, x:0, z:0, speed:0, crashT:0, boostT:0, popT:0, fin:false, time:0, late:phase !== 'lobby'}, o);
+    const p = Object.assign({tilt:0, x:0, y:0, vy:0, air:false, z:0, speed:0, crashT:0, boostT:0, popT:0, fin:false, time:0, late:phase !== 'lobby'}, o);
     p.color = nextColor();
     p.mesh = makeRacer(p); world.add(p.mesh);
     players.set(p.cid, p); placeGrid(); drawLobby(); return p;
@@ -596,6 +719,7 @@ function startHost() {
     for (const p of players.values()) {
       const row = Math.floor(i / 6), col = i % 6;
       p.x = (col - 2.5) * 5.4 + (row % 2 ? 1.2 : -1.2); p.z = 6 + row * 4.6; i++;
+      p.y = 0; p.vy = 0; p.air = false;
       p.mesh.position.set(p.x, 0, p.z); p.mesh.rotation.set(0, 0, 0);
     }
   }
@@ -690,7 +814,8 @@ function startHost() {
   function setPhase(p) {
     phase = p; tellAll({t:'phase', p});
     $('#lobby').hidden = p !== 'lobby';
-    $('#hud').hidden = $('#topbar').hidden = !(p === 'count' || p === 'race');
+    $('#hud').hidden = $('#topbar').hidden = $('#prog').hidden = !(p === 'count' || p === 'race');
+    if (p !== 'race') $('#toast').hidden = true;
     $('#results').hidden = p !== 'done';
   }
   function toLobby() {
@@ -700,10 +825,23 @@ function startHost() {
     setPhase('lobby'); placeGrid(); drawLobby(); buildCourse();
   }
   $('#againBtn').onclick = toLobby;
+  const modeLabel = () => { $('#modeBtn').textContent = `코스: ${MODES[mode].name} (${MODES[mode].txt})`; };
+  $('#modeBtn').onclick = () => { mode = (mode + 1) % MODES.length; modeLabel(); buildCourse(); };
+  modeLabel();
+  function drawProg() {
+    $('#pbar').innerHTML = stages.map((st, i) => `<span style="flex:${st.z0 - st.z1};background:${st.color}">${i + 1}. ${esc(st.name)}</span>`).join('');
+  }
+  let toastT = 0;
+  function showToast(text, color) {
+    const el = $('#toast'); el.textContent = text; el.style.background = color; el.hidden = false;
+    el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+    clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 2600);
+  }
   $('#startBtn').onclick = () => {
     if (!players.size) return;
     buildCourse(); setPhase('count'); raceT = -3.5; firstFin = 0;
-    for (const p of players.values()) { p.fin = false; p.time = 0; p.speed = 0; p.crashT = 0; p.boostT = 0; }
+    for (const p of players.values()) { p.fin = false; p.time = 0; p.speed = 0; p.crashT = 0; p.boostT = 0; p.y = 0; p.vy = 0; p.air = false; }
+    stageIdx = -1;
     let n = 3; const cnt = $('#count'); cnt.hidden = false;
     const tick = () => {
       cnt.textContent = n > 0 ? n : '출발!'; cnt.classList.remove('pop'); void cnt.offsetWidth; cnt.classList.add('pop');
@@ -735,12 +873,16 @@ function startHost() {
       const left = o.x - o.hw - 2.6, right = o.x + o.hw + 2.6;
       const canL = left > -HW + 1, canR = right < HW - 1;
       target = !canR || (canL && Math.abs(left - p.x) < Math.abs(right - p.x)) ? left : right;
-    } else if (!ahead.length && Math.random() < 0.4 * dt) target = -HW + 3 + Math.random() * (HW * 2 - 6);
+    } else if (!ahead.length) {
+      const rp = ramps.find(r => r.z < p.z - 4 && r.z > p.z - 45);
+      if (rp && p.skill > 0.7) target = clamp(rp.x, -HW + 2, HW - 2);
+      else if (Math.random() < 0.4 * dt) target = -HW + 3 + Math.random() * (HW * 2 - 6);
+    }
     p.goal = target;
     return clamp((target - p.x) / 4, -1, 1) * (0.6 + p.skill * 0.4);
   }
 
-  let rankTimer = 0, hudTimer = 0, focusZ = 0;
+  let rankTimer = 0, hudTimer = 0, focusZ = 0, camH = 0, stageIdx = -1;
   const camPos = new THREE.Vector3(0, 9, -16), camLook = new THREE.Vector3(0, 1.5, 12);
   function step(dt, t) {
     const list = racers();
@@ -756,18 +898,38 @@ function startHost() {
         let vmax = VMAX * catchUp * (p.boostT > 0 ? 1.45 : 1);
         if (p.fin) vmax = 0;
         if (p.crashT > 0) { steer = 0; vmax *= 0.3; }
-        p.speed += (vmax - p.speed) * Math.min(1, (p.speed < vmax ? 0.45 : 1.6) * dt);
+        p.speed += (vmax - p.speed) * Math.min(1, (p.speed < vmax ? 0.45 : 0.6) * dt);
+        if (!p.air && p.speed > 1) p.speed = Math.max(0, p.speed - 12 * (p.vy / p.speed) * dt);
         p.z -= p.speed * dt;
-        p.x = clamp(p.x + steer * 15 * dt, -HW + 1.2, HW - 1.2);
+        p.x = clamp(p.x + steer * (p.air ? 7 : 15) * dt, -HW + 1.2, HW - 1.2);
         p.steer = steer;
+        // 언덕과 점프대: 땅이 갑자기 내려가면 공중으로 떠요
+        const hN = H(p.x, p.z);
+        if (p.air) {
+          p.vy -= G * dt; p.y += p.vy * dt;
+          if (p.y <= hN) { p.y = hN; p.air = false; p.vy = 0; p.spin = 0; }
+        } else {
+          const cand = p.y + (p.vy - G * dt) * dt;
+          if (cand > hN + 0.04 && p.vy > 2.5) {
+            p.air = true; p.vy -= G * dt; p.y = cand;
+            if (p.vy > 7) { popText(p, bigT); p.spin = 1; } else if (p.vy > 4.5) popText(p, jumpT);
+          } else { p.vy = clamp((hN - p.y) / dt, -30, 30); p.y = hN; }
+        }
         for (const o of obstacles) {
-          if (Math.abs(p.z - o.z) < o.hd + 1.1 && Math.abs(p.x - o.x) < o.hw + 1.1 && p.crashT <= 0) {
+          if (p.crashT <= 0 && Math.abs(p.z - o.z) < o.hd + 1.1 && Math.abs(p.x - o.x) < o.hw + 1.1 && p.y - o.base < o.top - 0.5) {
             p.crashT = 1.3; p.speed *= 0.2; p.z = o.z + o.hd + 1.2; p.x += p.x > o.x ? 1 : -1; popText(p, bonk);
           }
         }
-        for (const o of pads) if (p.boostT <= 0.6 && Math.abs(p.z - o.z) < o.hd && Math.abs(p.x - o.x) < o.hw) { p.boostT = 1.6; popText(p, boost); }
+        for (const o of pads) if (!p.air && p.boostT <= 0.6 && Math.abs(p.z - o.z) < o.hd && Math.abs(p.x - o.x) < o.hw) { p.boostT = 1.6; popText(p, boost); }
         if (!p.fin && p.z <= -L) { p.fin = true; p.time = raceT; if (!firstFin) firstFin = raceT; }
       }
+      for (const o of obstacles) if (o.vx) {
+        o.x += o.vx * dt; const lim = HW - o.hw - 0.5;
+        if (Math.abs(o.x) > lim) { o.x = Math.sign(o.x) * lim; o.vx = -o.vx; }
+        o.g.position.x = o.x; o.base = Hg(o.x, o.z); o.g.position.y = o.base;
+      }
+      const si = stages.findIndex(st => leadZ <= st.z0 && leadZ > st.z1);
+      if (si > stageIdx) { stageIdx = si; showToast(`${si + 1}구간 · ${stages[si].name}!`, stages[si].color); }
       // 서로 부딪히면 밀어내기
       for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
         const a = list[i], b = list[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
@@ -779,11 +941,13 @@ function startHost() {
     // 모습 갱신
     for (const p of players.values()) {
       const crash = p.crashT > 0;
-      p.mesh.position.set(p.x, 0, p.z);
+      p.mesh.position.set(p.x, p.y || 0, p.z);
       if (phase === 'lobby' || p.late) { p.body.rotation.set(0, Math.sin(t * 2 + p.x) * 0.2, 0); p.body.position.y = 0.05 + Math.abs(Math.sin(t * 3 + p.z)) * 0.25; }
       else {
-        p.body.position.y = 0.05 + (crash ? Math.abs(Math.sin(t * 14)) * 0.5 : Math.abs(Math.sin(t * 9 + p.x)) * 0.06);
+        p.body.position.y = 0.05 + (crash ? Math.abs(Math.sin(t * 14)) * 0.5 : p.air ? 0 : Math.abs(Math.sin(t * 9 + p.x)) * 0.06);
         p.body.rotation.z = -(p.steer || 0) * 0.3;
+        p.body.rotation.y = p.spin ? p.body.rotation.y + dt * 9 : 0;
+        p.mesh.rotation.x = p.air ? clamp(p.vy * 0.03, -0.35, 0.35) : 0;
         p.mesh.rotation.y = crash ? p.mesh.rotation.y + dt * 14 : p.mesh.rotation.y * 0.85 - (p.steer || 0) * 0.04;
       }
       if (p.pop) { p.popT -= dt; p.pop.position.y = 5.2 + (1 - p.popT) * 1.5; p.pop.material.opacity = clamp(p.popT * 2, 0, 1); if (p.popT <= 0) { p.mesh.remove(p.pop); p.pop = null; } }
@@ -797,7 +961,8 @@ function startHost() {
       if (r.length) { const lead = r[0].z, mid = r[Math.floor((r.length - 1) / 2)].z; focusZ = Math.min(lead * 0.6 + mid * 0.4, lead + 50); }
       else focusZ += (-L - 20 - focusZ) * Math.min(1, dt);
       if (phase === 'count') focusZ = 8;
-      pos = new THREE.Vector3(0, 21, focusZ + 32); look = new THREE.Vector3(0, 0, focusZ - 28);
+      camH += (Hg(0, focusZ) - camH) * Math.min(1, dt * 2);
+      pos = new THREE.Vector3(0, 21 + camH, focusZ + 32); look = new THREE.Vector3(0, camH, focusZ - 28);
     }
     camPos.lerp(pos, Math.min(1, dt * (phase === 'count' ? 1.6 : 3))); camLook.lerp(look, Math.min(1, dt * 3));
     camera.position.copy(loc(camPos.x, camPos.y, camPos.z)); camera.lookAt(loc(camLook.x, camLook.y, camLook.z));
@@ -811,19 +976,25 @@ function startHost() {
       hudTimer = 0.25; const r = ranking();
       $('#hudN').textContent = r.length + '명';
       $('#rows').innerHTML = r.slice(0, 24).map((p, i) => `<div class="row${p.fin ? ' fin' : ''}" style="--c:${p.color}"><b>${i + 1}</b><i style="font-style:normal">${AN[p.animal].e}</i><span>${esc(p.name)}</span></div>`).join('');
-      if (phase === 'race' && rankTimer <= 0) { rankTimer = 0.6; r.forEach((p, i) => tell(p, {t:'rank', r:i + 1, n:r.length, fin:p.fin})); }
+      $('#pdots').innerHTML = r.slice().reverse().map(p => `<i style="left:${clamp(-p.z / L, 0, 1) * 100}%;background:${p.color}"></i>`).join('');
+      if (phase === 'race' && rankTimer <= 0) {
+        rankTimer = 0.6;
+        r.forEach((p, i) => { const st = stages.find(q => p.z <= q.z0 && p.z > q.z1); tell(p, {t:'rank', r:i + 1, n:r.length, fin:p.fin, s:st ? st.name : ''}); });
+      }
     }
   }
 
   function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
   addEventListener('resize', resize); resize();
+  const SIM = clamp(Math.round(+Q.get('sim') || 1), 1, 8); // 시험용: 빨리 돌리기
   let last = performance.now();
   function loop(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    step(dt, now / 1000); renderer.render(scene, camera); requestAnimationFrame(loop);
+    for (let i = 0; i < SIM; i++) step(dt, now / 1000 + i * dt);
+    renderer.render(scene, camera); requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
-  openRoom(); drawLobby();
+  buildCourse(); openRoom(); drawLobby();
 }
 }
 </script>
