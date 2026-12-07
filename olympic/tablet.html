@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>교실 올림픽 - 모둠 태블릿</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap">
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="net.js"></script>
+<style>
+:root{--tc:#2C78D4;--ink:#12264A;--muted:#5D6F92;--display:'Black Han Sans','Pretendard','Malgun Gothic',sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;color:var(--ink);font-family:Pretendard,'Malgun Gothic',sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+body{background:var(--tc);display:flex;flex-direction:column;padding:2.5vmin;gap:2.5vmin;transition:background .4s}
+#top{display:flex;align-items:center;gap:2.5vmin;color:#fff}
+#chip{flex:none;width:12vmin;height:12vmin;border-radius:50%;background:#fff;color:var(--ink);display:grid;place-items:center;font-family:var(--display);font-size:8vmin}
+#name{font-family:var(--display);font-size:9vmin;text-shadow:.5vmin .5vmin 0 rgba(0,0,0,.25);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#info{margin-left:auto;text-align:right;flex:none}
+#place{font-family:var(--display);font-size:7vmin;text-shadow:.4vmin .4vmin 0 rgba(0,0,0,.25)}
+#conn{font-weight:800;font-size:3.2vmin;background:rgba(0,0,0,.18);border-radius:99px;padding:.6vmin 2vmin}
+main{flex:1;min-height:0;display:flex;flex-direction:column;gap:2.5vmin}
+.panel{background:#fff;border-radius:3vmin;padding:3vmin 4vmin;box-shadow:0 1.2vmin 0 rgba(0,0,0,.2)}
+.wait{flex:1;display:grid;place-content:center;text-align:center;gap:2vmin}
+.wait .em{font-size:22vmin;line-height:1}
+.wait h1{font-family:var(--display);font-weight:400;font-size:10vmin;margin:0;word-break:keep-all}
+.wait p{font-size:4.4vmin;color:var(--muted);margin:0;font-weight:800;word-break:keep-all}
+.pads{flex:1;display:flex;gap:2.5vmin;min-height:0}
+.pad{flex:1;border:0;border-radius:4vmin;background:#fff;color:var(--ink);font-family:var(--display);font-size:16vmin;box-shadow:0 1.8vmin 0 rgba(0,0,0,.25);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1vmin;touch-action:none;transition:transform .05s}
+.pad small{font-family:Pretendard,sans-serif;font-weight:800;font-size:4vmin;color:var(--muted)}
+.pad.hit{transform:translateY(1.4vmin);box-shadow:0 .4vmin 0 rgba(0,0,0,.25)}
+.pad.no{animation:no .3s}
+@keyframes no{25%{transform:translateX(-2.5vmin)}75%{transform:translateX(2.5vmin)}}
+#count{color:#fff;text-align:center;font-family:var(--display);font-size:7vmin;text-shadow:.4vmin .4vmin 0 rgba(0,0,0,.25);min-height:8vmin}
+.qt{font-size:5vmin;font-weight:900;word-break:keep-all;line-height:1.3}
+.qt em{display:block;font-style:normal;font-size:3.8vmin;color:var(--muted)}
+.chs{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:2.5vmin;min-height:0}
+.ch{border:0;border-radius:3vmin;background:var(--cc);color:#fff;font-family:inherit;font-weight:900;font-size:5vmin;display:flex;align-items:center;gap:2.5vmin;padding:2vmin 3vmin;
+  text-align:left;word-break:keep-all;line-height:1.2;box-shadow:0 1.4vmin 0 rgba(0,0,0,.25);text-shadow:.2vmin .2vmin 0 rgba(0,0,0,.2)}
+.ch b{flex:none;width:11vmin;height:11vmin;border-radius:2vmin;background:#fff;color:var(--cc);display:grid;place-items:center;font-family:var(--display);font-weight:400;font-size:8vmin;text-shadow:none}
+.ch:active{transform:translateY(1vmin)}
+</style>
+</head>
+<body>
+<div id="top"><b id="chip">?</b><span id="name">교실 올림픽</span><div id="info"><div id="place"></div><span id="conn">연결하는 중…</span></div></div>
+<main id="main"></main>
+<script>
+const COLORS = ['#E8432E', '#2F8BFF', '#FFC928', '#22B35E', '#A77BFF', '#FF8A1F'];   // TV와 같은 모둠 색
+const CHOICE_COLORS = ['#E8432E', '#2F6BFF', '#F2A900', '#1E9E52'];
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const prm = new URLSearchParams(location.search), room = prm.get('room'), me = (+prm.get('team') || 0) - 1;
+const my = { sid: Math.random().toString(36).slice(2), at: Date.now(), taps: 0, jump: 0, ans: null };   // TV로 보내는 내 상태
+let st = null, dirty = true, lastSide = null, screenKey = '', base = 0;
+
+const wait = (em, h, p) => `<div class="panel wait"><div class="em">${em}</div><h1>${h}</h1><p>${p}</p></div>`;
+function show(key, html) { if (key === screenKey) return; screenKey = key; $('#main').innerHTML = html; }
+const answered = () => my.ans && st && my.ans.k === st.qk;
+
+function render() {
+  if (!st) return;
+  if (!st.names || me >= st.names.length) return show('none', wait('🙅', '오늘 경기에 없는 모둠이에요', '선생님께 QR 코드를 다시 받아요'));
+  document.body.style.setProperty('--tc', st.cols[me]);
+  $('#name').textContent = st.names[me];
+  $('#conn').textContent = '✅ 연결됐어요';
+  const P = st.phase, live = ['countdown', 'tap', 'question', 'reveal', 'sprint'].includes(P);
+  const place = (st.rank || []).indexOf(me) + 1;
+  $('#place').textContent = place && (live || P === 'done') ? `${P === 'done' ? '' : '지금 '}${place}등` : '';
+
+  if (live && !st.run) return show('pause', wait('⏸', '잠깐 멈췄어요', '선생님이 다시 시작할 때까지 기다려요'));
+  if (P === 'countdown') return show('cd', wait('🏁', '준비하세요!', 'TV를 봐요. 곧 출발해요!'));
+  if (P === 'tap') {
+    const pads = {
+      tap: `<button class="pad" data-s="T">톡톡!<small>빨리빨리 두드려요 · 흔들어도 돼요</small></button>`,
+      alt: `<button class="pad" data-s="L">◀<small>왼발</small></button><button class="pad" data-s="R">▶<small>오른발</small></button>`,
+      jump: `<button class="pad" data-s="J">점프!<small>허들 바로 앞에서 눌러요</small></button>`,
+    }[st.mode];
+    if (screenKey !== 'tap' + st.ev) { base = st.mode === 'jump' ? my.jump : my.taps; lastSide = null; }
+    show('tap' + st.ev, `<div class="pads">${pads}</div><div id="count"></div>`);
+    return showCount();
+  }
+  if (P === 'question') {
+    if (answered()) return show('ans' + st.qk, wait('✋', `${my.ans.pick + 1}번을 골랐어요!`, esc(st.c[my.ans.pick] || '') + '<br>TV를 보며 기다려요'));
+    return show('q' + st.qk, `<div class="panel qt">${st.runner ? `<em>🏃 ${st.runner}번 주자 차례예요!</em>` : ''}${esc(st.q)}</div>
+      <div class="chs">${st.c.map((c, i) => `<button class="ch" data-i="${i}" style="--cc:${CHOICE_COLORS[i]}"><b>${i + 1}</b>${esc(c)}</button>`).join('')}</div>`);
+  }
+  if (P === 'reveal') {
+    const pick = answered() ? my.ans.pick : -1, right = `정답은 ${st.a + 1}번이에요.`;
+    if (pick === st.a) return show('rv' + st.qk, wait('🎉', '정답이에요!', '부스터로 슝~ 빨라져요!'));
+    if (pick < 0) return show('rv' + st.qk, wait('⏰', '시간이 지났어요', right + ' 다음 문제는 빨리 눌러 봐요!'));
+    return show('rv' + st.qk, wait('💪', '아쉬워요!', right + ' 조금만 더 힘내요!'));
+  }
+  if (P === 'sprint') return show('sp', wait('🔥', '마지막 스퍼트!', 'TV를 보며 응원해요!'));
+  if (P === 'done') return show('done' + st.ev, wait('🏅', place ? `${place}등으로 들어왔어요!` : '경기가 끝났어요!', '모두 수고했어요. TV를 봐요.'));
+  if (P === 'final') return show('final', wait('🏆', '종합 시상식', 'TV에서 메달을 확인해요!'));
+  show('ready' + st.ev, wait('📺', esc(st.title || '교실 올림픽'), 'TV를 봐 주세요! 곧 시작해요'));
+}
+function showCount() {
+  const el = $('#count'); if (!el) return;
+  const n = (st.mode === 'jump' ? my.jump : my.taps) - base;
+  el.textContent = st.mode === 'jump' ? `점프 ${n}번` : `${n}번 눌렀어요`;
+}
+
+// 누르기 → 내 상태 숫자만 올려 두면 0.15초마다 TV로 보내요
+function act(pad) {
+  if (!st || st.phase !== 'tap' || !st.run) return;
+  if (st.mode === 'alt') {
+    if (pad.dataset.s === lastSide) { pad.classList.remove('no'); void pad.offsetWidth; pad.classList.add('no'); return; }   // 같은 발 두 번은 안 돼요
+    lastSide = pad.dataset.s;
+  }
+  if (st.mode === 'jump') my.jump++; else my.taps++;
+  dirty = true; showCount();
+  pad.classList.add('hit'); setTimeout(() => pad.classList.remove('hit'), 70);
+  if (navigator.vibrate) navigator.vibrate(8);
+}
+$('#main').addEventListener('pointerdown', e => {
+  const pad = e.target.closest('.pad'), ch = e.target.closest('.ch');
+  if (pad) { e.preventDefault(); act(pad); }
+  if (ch && st && st.phase === 'question' && st.run && !answered()) {
+    my.ans = { k: st.qk, pick: +ch.dataset.i }; dirty = true;
+    if (navigator.vibrate) navigator.vibrate(30);
+    render();
+  }
+});
+
+// 흔들기 (탭탭 경기에서만). 아이폰·아이패드는 처음 한 번 허락이 필요해요.
+let lastShake = 0;
+addEventListener('devicemotion', e => {
+  const a = e.accelerationIncludingGravity;
+  if (!a || !st || st.phase !== 'tap' || st.mode !== 'tap' || !st.run) return;
+  const g = Math.hypot(a.x || 0, a.y || 0, a.z || 0), now = performance.now();
+  if (Math.abs(g - 9.8) > 9 && now - lastShake > 150) { lastShake = now; my.taps++; dirty = true; showCount(); }
+});
+let wl = null, asked = false;
+document.addEventListener('click', () => {
+  if (!asked && window.DeviceMotionEvent && DeviceMotionEvent.requestPermission) { asked = true; DeviceMotionEvent.requestPermission().catch(() => {}); }
+  if (!wl && navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { wl = l; l.onrelease = () => wl = null; }).catch(() => {});   // 화면 꺼짐 방지
+});
+
+// ---------- 시작 ----------
+if (!room || !(me >= 0 && me < 6)) {
+  $('#main').innerHTML = wait('🙈', 'QR 코드를 다시 찍어 주세요', 'TV 화면의 자기 모둠 QR 코드를 찍으면 들어올 수 있어요');
+} else {
+  document.body.style.setProperty('--tc', COLORS[me]);
+  $('#chip').textContent = me + 1; $('#name').textContent = `${me + 1}모둠`;
+  $('#main').innerHTML = wait('📡', 'TV와 연결하는 중…', 'TV 화면이 켜져 있는지 확인해요');
+  NET.onError = msg => { $('#conn').textContent = '⚠️ 연결이 안 돼요'; screenKey = ''; $('#main').innerHTML = wait('⚠️', '연결이 안 돼요', '인터넷을 확인하고 새로고침해 주세요<br><small>' + esc(msg) + '</small>'); };
+  NET.on(`rooms/${room}/s`, v => { st = v; render(); });
+  NET.join(room, false);
+  setInterval(() => {
+    if (Date.now() - my.at > 3000) { my.at = Date.now(); dirty = true; }   // 3초마다 "저 여기 있어요"
+    if (dirty) { dirty = false; NET.set(`rooms/${room}/t/${me}`, my); }
+  }, 200);
+}
+</script>
+</body>
+</html>
