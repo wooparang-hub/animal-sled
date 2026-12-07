@@ -111,6 +111,20 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--hot);outline-of
 #jumpBtn:active{transform:translateY(4px);box-shadow:0 2px 0 #4b33b8}
 #btns button{font-size:34px;min-height:84px}
 .tip{text-align:center;font-size:16px;color:#4a6a85}
+#liteBtn{font-size:16px;min-height:40px;padding:6px 14px;align-self:center}
+/* 폰에서 3D로 달릴 때: 화면 가득 내 썰매, 버튼은 아래에 */
+body.view #lobby,body.view #topbar,body.view #hud,body.view #mission,body.view #prog,body.view #toast,body.view #count,body.view #results{display:none!important}
+body.racing #pad{background:transparent;pointer-events:none;padding:0}
+body.racing #pad section{overflow:visible}
+body.racing #pWait > *{display:none}
+body.racing #pWait > #rankTxt,body.racing #pWait > #btns,body.racing #pWait > #jumpBtn,body.racing #pWait > #wordCard:not([hidden]){display:block}
+body.racing #rankTxt{position:fixed;top:max(10px,env(safe-area-inset-top));left:10px;font-size:24px;background:rgba(255,255,255,.9);padding:4px 14px;border-radius:14px}
+body.racing #rankTxt[hidden]{display:none}
+#padMission{display:none}
+body.racing #pWait > #padMission:not([hidden]){display:block;position:fixed;top:max(10px,env(safe-area-inset-top));right:10px;max-width:52vw;font-size:17px;line-height:1.25;text-align:center;color:#fff;background:var(--mc,#2f80ed);padding:6px 12px;border-radius:14px}
+body.racing #jumpBtn{position:fixed;right:12px;bottom:max(14px,env(safe-area-inset-bottom));width:40vw;min-height:110px;margin:0;pointer-events:auto}
+body.racing #btns{position:fixed;left:12px;bottom:max(14px,env(safe-area-inset-bottom));width:calc(60vw - 36px);display:grid;pointer-events:auto}
+body.racing #btns button{min-height:110px;background:rgba(255,255,255,.75)}
 </style>
 </head>
 <body>
@@ -172,10 +186,12 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--hot);outline-of
     <div id="wheelBox"><div id="wheel"><span id="wheelE"></span></div></div>
     <div class="tip" id="tiltTip">폰을 왼쪽, 오른쪽으로 기울여 연습해 보세요</div>
     <div id="rankTxt" hidden></div>
+    <div id="padMission" hidden></div>
     <div id="wordCard" hidden><b></b><span></span></div>
     <button id="jumpBtn">⬆ 점프!</button>
     <div id="btns"><button data-d="-1" aria-label="왼쪽">◀</button><button data-d="1" aria-label="오른쪽">▶</button></div>
     <div class="tip">기울이기가 안 되면 버튼을 꾹 누르세요 · <a href="#" id="calib">가운데 다시 맞추기</a></div>
+    <button id="liteBtn">내 폰 3D 화면: 켜짐</button>
   </section>
   <section id="pErr" hidden>
     <h1>앗!</h1>
@@ -307,6 +323,16 @@ function startPad() {
     return Math.abs(v) < 0.08 ? 0 : v;
   };
   $('#calib').onclick = e => { e.preventDefault(); if (sensor != null) offset = sensor; };
+  // 내 폰 3D 화면 (오래된 폰은 꺼서 가볍게)
+  let W = null, lite = false;
+  try { lite = store.getItem('sledLite') === '1'; } catch (_) {}
+  const liteLabel = () => { $('#liteBtn').textContent = lite ? '내 폰 3D 화면: 꺼짐 (가볍게)' : '내 폰 3D 화면: 켜짐'; };
+  liteLabel();
+  const setRacing = () => {
+    const on = !lite && !!W && (phase === 'count' || phase === 'race');
+    document.body.classList.toggle('racing', on); $('#host').hidden = !on;
+  };
+  $('#liteBtn').onclick = () => { lite = !lite; try { store.setItem('sledLite', lite ? '1' : '0'); } catch (_) {} liteLabel(); setRacing(); };
   const jump = e => { e.preventDefault(); if (net) net.send({t:'jump'}); try { navigator.vibrate && navigator.vibrate(30); } catch (_) {} };
   $('#jumpBtn').addEventListener('pointerdown', jump);
   for (const b of document.querySelectorAll('#btns button')) {
@@ -352,15 +378,23 @@ function startPad() {
         else if (m.t === 'rank') {
           $('#rankTxt').hidden = false; $('#rankTxt').textContent = (m.fin ? `도착! ${m.r}등` : `${m.r}등 / ${m.n}명`) + (m.st ? `  📖${m.st}` : '');
           if (phase === 'race') $('#waitSay').textContent = m.fin ? '도착했어요! 친구들을 응원해요' : (m.m ? `미션: ${m.m} 단어를 점프해서 잡아요!` : '달려라!');
+          const pm = $('#padMission'); pm.hidden = !m.m || m.fin; if (m.m) pm.textContent = `미션: ${m.m}`;
+          const mc = {'운동 기관':'#2f80ed', '소화 기관':'#27ae60', '호흡·순환 기관':'#9b51e0', '배설·감각 기관':'#ff5e57'}[m.m]; if (mc) pm.style.setProperty('--mc', mc);
         }
+        else if (m.t === 'course') {
+          if (!lite || W) { try { if (!W) W = startHost({view:true}); W.course(m, cid); W.phase(phase); } catch (err) { W = null; lite = true; liteLabel(); } }
+          setRacing();
+        }
+        else if (m.t === 's') { if (W) W.snap(m); }
         else if (m.t === 'word') {
+          if (W) W.pop((m.ok ? '' : '앗! ') + m.w + (m.ok ? ' 정답!' : ''), m.ok);
           const c = $('#wordCard'); c.className = m.ok ? 'ok' : 'no'; c.hidden = false;
           c.querySelector('b').textContent = m.sup ? '슈퍼 부스터! 🚀' : (m.ok ? '정답! ' : '앗! ') + m.w;
           c.querySelector('span').textContent = (m.ok ? (m.sup ? `${m.w} 정답! 3개 연속! ` : `연속 ${m.c}개${m.c === 2 ? ', 하나 더!' : ''} · `) : '연속 기록이 0이 됐어요. ') + m.d;
           try { navigator.vibrate && navigator.vibrate(m.sup ? [80, 40, 80, 40, 200] : m.ok ? 120 : [200, 80, 200]); } catch (_) {}
           clearTimeout(c._t); c._t = setTimeout(() => c.hidden = true, 3000);
         }
-        else if (m.t === 'fx') { try { navigator.vibrate && navigator.vibrate(m.k === 'crash' ? [120, 60, 120] : m.k === 'boost' ? 150 : 60); } catch (_) {} }
+        else if (m.t === 'fx') { if (W) W.fx(m.k); try { navigator.vibrate && navigator.vibrate(m.k === 'crash' ? [120, 60, 120] : m.k === 'boost' ? 150 : 60); } catch (_) {} }
         else if (m.t === 'full') fail('방이 꽉 찼어요 (24명). 선생님께 말해 주세요.');
         else if (m.t === 'kicked') fail('선생님이 이름을 지웠어요. 다시 들어가 주세요.');
       },
@@ -374,27 +408,30 @@ function startPad() {
     });
   }
   function setPhase(p, late, sit) {
-    phase = p;
+    phase = p; if (W) W.phase(p); setRacing();
     const say = {lobby:'선생님이 출발을 누를 때까지 기다려요', count:'곧 출발해요! 준비!', race:'달려라! 기울여서 피하고, 점프해서 단어를 잡아요!', done:'경기 끝! 큰 화면을 보세요'};
     $('#waitSay').textContent = sit && p !== 'lobby' ? (p === 'done' ? '경기 끝! 다음은 우리 조 차례예요' : '지금은 다른 조가 달려요. 큰 화면을 보며 응원해요! 📣') : late && p !== 'lobby' ? '이번 판이 끝나면 같이 달려요' : (say[p] || '');
     $('#jumpBtn').hidden = !!sit;
     if (p === 'lobby') $('#rankTxt').hidden = true;
+    if (p !== 'race') $('#padMission').hidden = true;
   }
   $('#joinBtn').onclick = join;
   $('#retryBtn').onclick = () => { show('#pJoin'); $('#joinBtn').disabled = false; join(); };
 }
 
 /* =================== 큰 화면 =================== */
-function startHost() {
-  $('#host').hidden = false;
+function startHost(V) {
+  // V가 있으면 폰 화면 모드: 시뮬레이션은 TV가 하고, 폰은 받은 위치로 내 썰매 뒤 화면만 그려요
+  const VIEW = !!V;
+  if (!VIEW) $('#host').hidden = false; else document.body.classList.add('view');
   let L = 1640; const HW = 17, VMAX = 27, G = 17;
   let code, net = null, phase = 'lobby', players = new Map(), raceT = 0, firstFin = 0, kb = {l:0, r:0};
   let obstacles = [], pads = [], courseGroup = null;
 
   /* ---------- 3D 장면 ---------- */
   const renderer = new THREE.WebGLRenderer({antialias:true});
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-  renderer.shadowMap.enabled = true;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, VIEW ? 1.25 : 1.5));
+  renderer.shadowMap.enabled = !VIEW;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   $('#stage').appendChild(renderer.domElement);
   const scene = new THREE.Scene();
@@ -404,7 +441,7 @@ function startHost() {
   const world = new THREE.Group(); world.rotation.x = -0.16; scene.add(world);
   scene.add(new THREE.HemisphereLight(0xeaf6ff, 0x9fb6c8, 0.75));
   const sun = new THREE.DirectionalLight(0xffffff, 0.75);
-  sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+  sun.castShadow = !VIEW; sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, {left:-70, right:70, top:70, bottom:-70, near:1, far:200});
   world.add(sun); world.add(sun.target);
   const loc = (x, y, z) => world.localToWorld(new THREE.Vector3(x, y, z));
@@ -527,6 +564,9 @@ function startHost() {
   const catOf = w => BODY.find(b => w in b.w);
   let mode = 1, stages = [], hillZones = [], ramps = [], groundMesh = null;
   // 땅 높이 (언덕, 길가 눈둑). 점프대는 H에서 더해요
+  // 코스는 씨앗 번호로 만들어요: TV와 폰이 같은 번호로 똑같은 코스를 그려요
+  let rnd = Math.random, courseSeed = 0;
+  const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   function Hg(x, z) {
     let h = 0; const ax = Math.abs(x);
     for (const q of hillZones) if (z < q.z0 && z > q.z1) {
@@ -592,13 +632,13 @@ function startHost() {
   function buildCity(parent) {
     for (const s of [-1, 1]) {
       for (let z = 60; z > -L - 200;) {
-        const w = 10 + Math.random() * 8, d = 10 + Math.random() * 6, h = 8 + Math.random() * 22;
-        const g = new THREE.Group(), zc = z - w / 2, x = s * (HW + 12 + d / 2 + Math.random() * 6);
-        const b = new THREE.Mesh(BOX, bMat(BCOL[Math.floor(Math.random() * BCOL.length)], Math.min(9, Math.round(h / 4) - 1)));
+        const w = 10 + rnd() * 8, d = 10 + rnd() * 6, h = 8 + rnd() * 22;
+        const g = new THREE.Group(), zc = z - w / 2, x = s * (HW + 12 + d / 2 + rnd() * 6);
+        const b = new THREE.Mesh(BOX, bMat(BCOL[Math.floor(rnd() * BCOL.length)], Math.min(9, Math.round(h / 4) - 1)));
         b.scale.set(d, h, w); b.position.y = h / 2; b.castShadow = b.receiveShadow = true; g.add(b);
         part(BOX, '#ffffff', 0, h + 0.3, 0, d + 0.4, 0.6, w + 0.4, g);
         g.position.set(x + cx(zc), 0, zc); g.rotation.y = yawAt(zc); parent.add(g);
-        z -= w + 1 + Math.random() * 3;
+        z -= w + 1 + rnd() * 3;
       }
     }
   }
@@ -637,7 +677,7 @@ function startHost() {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(tri.flat()), 3));
     g.computeVertexNormals(); return g;
   })();
-  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const pick = a => a[Math.floor(rnd() * a.length)];
   const STAR = (() => {
     const sh = new THREE.Shape();
     for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.55 : 1.25; i ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
@@ -656,7 +696,8 @@ function startHost() {
   }
   setTimeout(() => { for (const k in wMats) delete wMats[k]; }, 1500);
   let stars = [], puffs = [];
-  function buildCourse() {
+  function buildCourse(seed) {
+    courseSeed = seed ?? Math.floor(Math.random() * 1e9); rnd = mulberry(courseSeed);
     if (courseGroup) world.remove(courseGroup);
     courseGroup = new THREE.Group(); world.add(courseGroup);
     obstacles = []; pads = []; ramps = []; hillZones = []; stages = [];
@@ -664,7 +705,7 @@ function startHost() {
     let z = 0;
     for (const st of STAGES) { const len = Math.round(st.len * k); stages.push(Object.assign({}, st, {z0:z, z1:z - len})); z -= len; }
     L = -z;
-    curveP = [Math.random() * Math.PI * 2, Math.random() * Math.PI * 2];
+    curveP = [rnd() * Math.PI * 2, rnd() * Math.PI * 2];
     for (const st of stages) {
       if (st.kind === 'hills') {
         const kinds = [[3, 30], [7.5, 64], [4.8, 42]], seg = (st.z0 - st.z1) / 3;
@@ -676,7 +717,7 @@ function startHost() {
     const free = (x, z, hw, hd, noRamp) => obstacles.every(o => Math.abs(o.x - x) > o.hw + hw + 3.2 || Math.abs(o.z - z) > o.hd + hd + 3)
       && pads.every(o => Math.abs(o.x - x) > o.hw + hw + 1 || Math.abs(o.z - z) > o.hd + hd + 1)
       && (noRamp || ramps.every(r => Math.abs(r.x - x) > r.hw + hw + 1 || z > r.z + r.len + 4 + hd || z < r.z - 48 - hd));
-    const rx = hw => -HW + hw + 1 + Math.random() * (HW * 2 - hw * 2 - 2);
+    const rx = hw => -HW + hw + 1 + rnd() * (HW * 2 - hw * 2 - 2);
     function addObs(kind, x, z, opt = {}) {
       let g, hw, hd, top;
       if (kind === 'car') { g = makeCar(pick(['#e74c3c', '#27ae60', '#f2c94c', '#2f80ed', '#9b51e0']), false); top = 2.2;
@@ -714,7 +755,7 @@ function startHost() {
       {
         const n = Math.max(2, Math.round((zA - zB) / 110)), gap = (zA - zB - 40) / n;
         for (let g = 0; g < n; g++) {
-          const z = zA - 14 - g * gap - Math.random() * gap * 0.3, okL = Math.random() < 0.5;
+          const z = zA - 14 - g * gap - rnd() * gap * 0.3, okL = rnd() < 0.5;
           for (const sd of [-1, 1]) {
             const r = addRamp(sd * 8.5, z, 8);
             if (r) r.word = (sd < 0) === okL ? 'ok' : 'no';
@@ -723,26 +764,26 @@ function startHost() {
       }
       if (st.kind === 'city' || st.kind === 'final') {
         const fin = st.kind === 'final';
-        for (let z = zA; z > zB; z -= (fin ? 19 : 22) + Math.random() * 12) {
-          const n = Math.random() < 0.45 ? 2 : 1;
+        for (let z = zA; z > zB; z -= (fin ? 19 : 22) + rnd() * 12) {
+          const n = rnd() < 0.45 ? 2 : 1;
           for (let j = 0; j < n; j++) {
-            const r = Math.random(), zz = z - Math.random() * 6;
-            if (r < 0.42) { const side = Math.random() < 0.6, mv = side && Math.random() < (fin ? 0.6 : 0.35);
-              addObs('car', null, zz, {side, vx:mv ? (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 4) : 0}); }
+            const r = rnd(), zz = z - rnd() * 6;
+            if (r < 0.42) { const side = rnd() < 0.6, mv = side && rnd() < (fin ? 0.6 : 0.35);
+              addObs('car', null, zz, {side, vx:mv ? (rnd() < 0.5 ? -1 : 1) * (4 + rnd() * 4) : 0}); }
             else if (r < 0.54) addObs('bus', null, zz);
             else if (r < 0.82) addObs('snowman', null, zz); else addObs('tree', null, zz);
           }
-          if (Math.random() < (fin ? 0.3 : 0.2)) addPad(rx(3), z - 11);
-          if (fin && Math.random() < 0.15) { const w = 8; addRamp(rx(w / 2), z - 14, w); }
+          if (rnd() < (fin ? 0.3 : 0.2)) addPad(rx(3), z - 11);
+          if (fin && rnd() < 0.15) { const w = 8; addRamp(rx(w / 2), z - 14, w); }
         }
       } else if (st.kind === 'hills') {
-        for (let z = zA; z > zB; z -= 28 + Math.random() * 22) addObs(Math.random() < 0.6 ? 'snowman' : 'tree', null, z);
+        for (let z = zA; z > zB; z -= 28 + rnd() * 22) addObs(rnd() < 0.6 ? 'snowman' : 'tree', null, z);
       } else {
-        for (let z = zA - 8; z > zB + 40; z -= 58 + Math.random() * 16) {
-          const w = 7 + Math.random() * 5, x = rx(w / 2), r = addRamp(x, z, w);
+        for (let z = zA - 8; z > zB + 40; z -= 58 + rnd() * 16) {
+          const w = 7 + rnd() * 5, x = rx(w / 2), r = addRamp(x, z, w);
           if (!r) continue;
-          if (Math.random() < 0.6) addPad(x, z + r.len + 7, true);
-          if (Math.random() < 0.55) addObs('bus', clamp(x, -HW + 5.6, HW - 5.6), z - 18, {force:true});
+          if (rnd() < 0.6) addPad(x, z + r.len + 7, true);
+          if (rnd() < 0.55) addObs('bus', clamp(x, -HW + 5.6, HW - 5.6), z - 18, {force:true});
           else addObs('car', clamp(x, -HW + 3.2, HW - 3.2), z - 17, {side:true, force:true});
         }
       }
@@ -760,15 +801,15 @@ function startHost() {
       const m = new THREE.Mesh(WBOX, wordMat(w)); m.position.set(x + cx(z), y, z); m.rotation.y = yawAt(z); m.castShadow = true; courseGroup.add(m);
       const o = {x, y, z, m, w, ok}; stars.push(o); return o;
     };
-    for (const r of ramps) r.item = addWord(r.x, Hg(r.x, r.z) + 8.6, r.z - 15, r.word ? r.word === 'ok' : Math.random() < 0.65);
+    for (const r of ramps) r.item = addWord(r.x, Hg(r.x, r.z) + 8.6, r.z - 15, r.word ? r.word === 'ok' : rnd() < 0.65);
     for (const q of hillZones) if (q.amp >= 7) {
-      for (let t = q.per / 2; t < q.z0 - q.z1 - 20; t += q.per) { const x = rx(3), z = q.z0 - t; addWord(x, Hg(x, z) + 2.2, z, Math.random() < 0.65); }
+      for (let t = q.per / 2; t < q.z0 - q.z1 - 20; t += q.per) { const x = rx(3), z = q.z0 - t; addWord(x, Hg(x, z) + 2.2, z, rnd() < 0.65); }
     }
     // 점프 단어: 머리 위에 둥둥 (점프 버튼을 눌러야 닿아요). 두 개씩, 하나는 맞고 하나는 틀려요
     for (const st of stages) {
-      for (let z = st.z0 - 40; z > st.z1 + 25; z -= 48 + Math.random() * 20) {
+      for (let z = st.z0 - 40; z > st.z1 + 25; z -= 48 + rnd() * 20) {
         if (ramps.some(r => z > r.z - 30 && z < r.z + r.len + 12)) continue;
-        const okL = Math.random() < 0.5;
+        const okL = rnd() < 0.5;
         for (const sd of [-1, 1]) { const x = sd * 7, o = addWord(x, Hg(x, z) + 5.2, z, (sd < 0) === okL); o.low = true; }
       }
     }
@@ -786,6 +827,7 @@ function startHost() {
       part(CONE, '#2f8f5b', wx, y + 3.6, z, 1.6, 3.6, 1.6, courseGroup);
       S(courseGroup, '#ffffff', wx, y + 4.6, z, 0.7, 1.4, 0.6, 1.4);
     }
+    rnd = Math.random;
     drawProg();
   }
 
@@ -904,6 +946,7 @@ function startHost() {
       windF.frequency.setTargetAtTime(400 + level * 3000, ac.currentTime, 0.25);
     }
     function toggle() { on = !on; if (master) master.gain.value = on ? 0.7 : 0; return on; }
+    if (VIEW) return {init() {}, play() {}, music() {}, wind() {}, toggle() {}, isOn:() => false};
     return {init, play, music, wind, toggle, isOn:() => on};
   })();
   addEventListener('pointerdown', () => SND.init(), true);
@@ -919,7 +962,7 @@ function startHost() {
   }
   function addPlayer(o) {
     const p = Object.assign({tilt:0, x:0, y:0, vy:0, air:false, z:0, speed:0, crashT:0, boostT:0, popT:0, fin:false, time:0, late:phase !== 'lobby'}, o);
-    p.color = nextColor();
+    p.color = o.color || nextColor();
     p.mesh = makeRacer(p); world.add(p.mesh);
     players.set(p.cid, p); placeGrid(); drawLobby(); return p;
   }
@@ -967,6 +1010,7 @@ function startHost() {
       }
       drawLobby();
       net.send(conn, {t:'welcome', color:p.color, phase, late:p.late || p.sit});
+      if (phase === 'count' || phase === 'race') net.send(conn, courseMsg());
     } else if (m.t === 'jump') {
       for (const p of players.values()) if (p.conn === conn) p.jumpReq = true;
     } else if (m.t === 'tilt') {
@@ -1067,7 +1111,9 @@ function startHost() {
   }
   $('#startBtn').onclick = () => {
     if (!players.size) return;
-    buildCourse(); setPhase('count'); raceT = -3.5; firstFin = 0;
+    buildCourse(); raceT = -3.5; firstFin = 0;
+    rosterList = racers(); tellAll(courseMsg());
+    setPhase('count');
     for (const p of players.values()) { p.fin = false; p.time = 0; p.speed = 0; p.crashT = 0; p.boostT = 0; p.y = 0; p.vy = 0; p.air = false; p.stars = 0; p.got = new Set(); p.airT = 0; p.wobT = 0; p.combo = 0; p.superT = 0; }
     stageIdx = -1;
     let n = 3; const cnt = $('#count'); cnt.hidden = false;
@@ -1080,6 +1126,31 @@ function startHost() {
     setTimeout(tick, 400);
   };
   $('#endBtn').onclick = finishRace;
+  let rosterList = [], snapT = 0, me = null;
+  const r2 = v => Math.round(v * 100) / 100;
+  const courseMsg = () => ({t:'course', seed:courseSeed, mode, T:raceT, roster:rosterList.map(p => ({c:p.cid, n:p.name, a:p.animal, col:p.color}))});
+  function sendSnap() {
+    const a = [];
+    for (const p of rosterList) {
+      const f = (p.air ? 1 : 0) | (p.crashT > 0 ? 2 : 0) | (p.spin ? 4 : 0) | (p.wobT > 0 ? 8 : 0) | (p.boostT > 0 ? 16 : 0) | (p.superT > 0 ? 32 : 0) | (p.fin ? 64 : 0);
+      a.push(r2(p.x), r2(p.y || 0), r2(p.z), r2(p.speed), r2(p.vy || 0), f, r2(p.steer || 0));
+    }
+    tellAll({t:'s', T:r2(raceT), p:a, o:obstacles.filter(o => o.vx).map(o => r2(o.x))});
+  }
+  // 폰: 받은 위치로 부드럽게 따라가요
+  function viewUpdate(dt) {
+    if (phase === 'race') raceT += dt;
+    const now = performance.now() / 1000, k = Math.min(1, dt * 12);
+    for (const p of rosterList) {
+      if (p.tts == null) continue;
+      const tz = p.tz - p.speed * Math.min(0.3, now - p.tts);
+      if (Math.abs(tz - p.z) > 20) { p.z = tz; p.x = p.tx; p.y = p.ty; }
+      p.z += (tz - p.z) * k; p.x += (p.tx - p.x) * k; p.y += (p.ty - p.y) * k;
+    }
+    if (me) { if (me.wasAir && !me.air && me.vy < -9) shakeA = 0.3; me.wasAir = me.air; }
+    for (const o of obstacles) if (o.tx != null) { o.x += (o.tx - o.x) * k; o.g.position.x = o.x + cx(o.z); o.base = Hg(o.x, o.z); o.g.position.y = o.base; }
+    for (const p of rosterList) if (p.superT > 0 && Math.random() < 0.4) puff(p.x, p.y + 0.3, p.z + 1.5, pick(['#ff9ff3', '#ffd23f', '#5ec8ff']), 1, 1.2, 0.6);
+  }
   function racers() { return [...players.values()].filter(p => !p.late && !p.sit); }
   function ranking() {
     return racers().sort((a, b) => (a.fin && b.fin) ? a.time - b.time : a.fin ? -1 : b.fin ? 1 : a.z - b.z);
@@ -1150,7 +1221,8 @@ function startHost() {
   const camPos = new THREE.Vector3(0, 9, -16), camLook = new THREE.Vector3(0, 1.5, 12);
   function step(dt, t) {
     const list = racers();
-    if (phase === 'race') {
+    if (VIEW) viewUpdate(dt);
+    if (phase === 'race' && !VIEW) {
       raceT += dt;
       const alive = list.filter(p => !p.fin);
       SND.wind(alive.length ? clamp(Math.max(...alive.map(p => p.speed)) / 38, 0, 1) * 0.22 : 0);
@@ -1246,7 +1318,7 @@ function startHost() {
       $('#timeTxt').textContent = Math.max(0, raceT).toFixed(1) + '초';
     }
     // 별 돌리기, 착지 먼지
-    for (const st of stars) { st.m.visible = phase === 'lobby' || st.z < camPos.z - 12; st.m.rotation.z = Math.sin(t * 2 + st.z) * 0.06; st.m.position.y = st.y + Math.sin(t * 3 + st.z) * 0.3; }
+    for (const st of stars) { st.m.visible = phase === 'lobby' || st.z < camPos.z - (VIEW ? 3 : 12); st.m.rotation.z = Math.sin(t * 2 + st.z) * 0.06; st.m.position.y = st.y + Math.sin(t * 3 + st.z) * 0.3; }
     for (let i = puffs.length - 1; i >= 0; i--) {
       const f = puffs[i]; f.life -= dt; const k = 1 - f.life / 0.6;
       f.m.scale.setScalar((0.4 + k * 2.2) * f.size); f.m.material.opacity = Math.max(0, f.life / 0.6) * 0.8;
@@ -1268,9 +1340,20 @@ function startHost() {
       if (p.pop) { p.popT -= dt; p.pop.position.y = 5.2 + (1 - p.popT) * 1.5; p.pop.material.opacity = clamp(p.popT * 2, 0, 1); if (p.popT <= 0) { p.mesh.remove(p.pop); p.pop = null; } }
     }
     // 카메라
-    if (startTop) startTop.visible = phase !== 'lobby';
+    if (startTop) startTop.visible = phase !== 'lobby' && !VIEW;
     let pos, look;
-    if (phase === 'lobby') { pos = new THREE.Vector3(-7, 17, -15); look = new THREE.Vector3(-7, 0, 15); focusZ = 10; }
+    const m0 = VIEW ? (me && rosterList.includes(me) ? me : ranking()[0]) : null;
+    if (VIEW && m0) {
+      // 폰: 내 썰매 바로 뒤에서 따라가요
+      const z = m0.z, x = m0.x, back = 12.5;
+      const gh = Math.max(Hg(x, z + back), Hg(x, z), (m0.y || 0) - 2.2);
+      camH += (gh - camH) * Math.min(1, dt * 5);
+      pos = new THREE.Vector3(cx(z + back) + x * 0.8, camH + 5.6, z + back); look = new THREE.Vector3(cx(z - 18) + x * 0.95, camH + 1, z - 18);
+      focusZ = z - 10;
+      speedK += ((phase === 'race' ? m0.speed / VMAX : 0) - speedK) * Math.min(1, dt * 3);
+      if (phase === 'race') camRoll += (clamp(curv(z - 16) * 9, -0.09, 0.09) - camRoll) * Math.min(1, dt * 2);
+    }
+    else if (phase === 'lobby') { pos = new THREE.Vector3(-7, 17, -15); look = new THREE.Vector3(-7, 0, 15); focusZ = 10; }
     else {
       const r = list.filter(p => !p.fin).sort((a, b) => a.z - b.z);
       // 1등부터 꼴등까지 모두 화면에 들어오게: 무리가 길어지면 카메라가 뒤로 물러나요
@@ -1280,23 +1363,18 @@ function startHost() {
       else { focusZ += (-L - 20 - focusZ) * Math.min(1, dt); tailZ = focusZ + 10; }
       if (phase === 'count') { focusZ = 8; tailZ = 22; span = 18; }
       const wantZ = clamp(0.9 + span / 70, 1, 2.1); camZoom += (wantZ - camZoom) * Math.min(1, dt * (wantZ > camZoom ? 5 : 1));
-      // 낮고 가까운 카메라: 꼴등 바로 뒤에서 무리를 따라가요. 무리가 길어지면 조금만 올라가요
-      const zf = camZoom, hgt = 5.5 * zf + 1, cz = tailZ + 9 * zf, lz = cz - hgt * 4.2;
-      let hMax = -99; for (let k = 0; k <= 6; k++) hMax = Math.max(hMax, Hg(0, cz + (lz - cz) * k / 6));
-      camH += (hMax - camH) * Math.min(1, dt * 3);
-      const midX = r.length ? clamp(r.reduce((a, p) => a + p.x, 0) / r.length, -8, 8) * 0.6 : 0;
-      pos = new THREE.Vector3(cx(cz) + midX, hgt + camH, cz); look = new THREE.Vector3(cx(lz) + midX, camH + 1, lz);
-      const sp = r.length ? r.reduce((a, p) => a + p.speed, 0) / r.length / VMAX : 0;
-      speedK += ((phase === 'race' ? sp : 0) - speedK) * Math.min(1, dt * 2);
-      if (phase === 'race') camRoll += (clamp(curv(lz) * 9, -0.09, 0.09) - camRoll) * Math.min(1, dt * 2);
+      // TV: 위에서 내려다봐요. 꼴등이 화면 아래에 걸리고, 무리가 길어지면 높이 올라가 1등까지 보여요
+      camH += (Hg(0, focusZ) - camH) * Math.min(1, dt * 2);
+      const zf = camZoom, cz = tailZ + 5 + 14.4 * zf, lz = cz - 36 * zf - 4;
+      pos = new THREE.Vector3(cx(cz), 19 * zf + camH, cz); look = new THREE.Vector3(cx(lz), camH, lz);
     }
     if (phase !== 'race') { speedK *= 0.9; camRoll *= 0.9; }
-    camPos.lerp(pos, Math.min(1, dt * (phase === 'count' ? 1.6 : 5))); camLook.lerp(look, Math.min(1, dt * 5));
+    if (pos) { camPos.lerp(pos, Math.min(1, dt * (VIEW ? 9 : phase === 'count' ? 1.6 : 5))); camLook.lerp(look, Math.min(1, dt * (VIEW ? 9 : 5))); }
     shakeA = Math.max(0, shakeA - dt * 1.2);
-    const sh = shakeA + clamp(speedK - 1, 0, 0.5) * 0.12, rj = () => (Math.random() - 0.5) * sh;
+    const sh = VIEW ? shakeA + clamp(speedK - 1, 0, 0.5) * 0.12 : 0, rj = () => (Math.random() - 0.5) * sh;
     camera.position.copy(loc(camPos.x + rj(), camPos.y + rj(), camPos.z)); camera.lookAt(loc(camLook.x, camLook.y, camLook.z));
     camera.rotateZ(camRoll);
-    const fov = 50 + clamp(speedK - 0.6, 0, 0.8) * 14; if (Math.abs(fov - camFov) > 0.05) { camFov = fov; camera.fov = fov; camera.updateProjectionMatrix(); }
+    const fov = (VIEW ? 60 : 50) + clamp(speedK - 0.6, 0, 0.8) * 14; if (Math.abs(fov - camFov) > 0.05) { camFov = fov; camera.fov = fov; camera.updateProjectionMatrix(); }
     drawSpeed();
     const fx = cx(focusZ); sun.position.set(fx + 30, 60, focusZ + 20); sun.target.position.set(fx, 0, focusZ - 10);
     const sp = snowGeo.attributes.position.array;
@@ -1304,7 +1382,8 @@ function startHost() {
     snowGeo.attributes.position.needsUpdate = true; snow.position.z = focusZ - 30; snow.position.x = cx(focusZ - 30);
     // 순위표와 폰 알림
     hudTimer -= dt; rankTimer -= dt;
-    if ((phase === 'race' || phase === 'count') && hudTimer <= 0) {
+    if (!VIEW && (phase === 'race' || phase === 'count')) { snapT -= dt; if (snapT <= 0) { snapT = 0.1; sendSnap(); } }
+    if (!VIEW && (phase === 'race' || phase === 'count') && hudTimer <= 0) {
       hudTimer = 0.25; const r = ranking();
       $('#hudN').textContent = r.length + '명';
       $('#rows').innerHTML = r.slice(0, 24).map((p, i) => `<div class="row${p.fin ? ' fin' : ''}" style="--c:${p.color}"><b>${i + 1}</b><i style="font-style:normal">${AN[p.animal].e}</i><span>${esc(p.name)}${p.stars ? ' 📖' + p.stars : ''}</span></div>`).join('');
@@ -1322,11 +1401,36 @@ function startHost() {
   let last = performance.now();
   function loop(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (VIEW && $('#host').hidden) { requestAnimationFrame(loop); return; }
     for (let i = 0; i < SIM; i++) step(dt, now / 1000 + i * dt);
     renderer.render(scene, camera); requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
-  buildCourse(); openRoom(); drawLobby();
+  if (!VIEW) { buildCourse(); openRoom(); drawLobby(); return; }
+  const fxTex = {crash:() => bonk, boost:() => boost, big:() => bigT, jump:() => jumpT, nice:() => niceT};
+  return {
+    course(m, myCid) {
+      for (const p of [...players.values()]) { world.remove(p.mesh); players.delete(p.cid); }
+      mode = MODES[m.mode] ? m.mode : 1; buildCourse(m.seed); raceT = m.T || 0; phase = 'lobby';
+      rosterList = (m.roster || []).map(r => addPlayer({cid:r.c, name:r.n, animal:AN[r.a] ? r.a : 'penguin', color:r.col}));
+      me = players.get(myCid) || null; phase = 'count';
+      for (const p of rosterList) { if (p === me) p.label.visible = false; else p.label.scale.multiplyScalar(0.55); }
+    },
+    snap(m) {
+      const now = performance.now() / 1000, a = m.p || []; raceT = m.T;
+      rosterList.forEach((p, i) => {
+        const b = i * 7; if (a[b + 6] == null) return;
+        p.tx = a[b]; p.ty = a[b + 1]; p.tz = a[b + 2]; p.speed = a[b + 3]; p.vy = a[b + 4]; p.steer = a[b + 6];
+        const f = a[b + 5]; p.air = !!(f & 1); p.crashT = f & 2 ? 0.3 : 0; p.spin = f & 4 ? 1 : 0; p.wobT = f & 8 ? 0.3 : 0; p.boostT = f & 16 ? 0.3 : 0; p.superT = f & 32 ? 0.3 : 0; p.fin = !!(f & 64);
+        if (p.tts == null) { p.x = p.tx; p.y = p.ty; p.z = p.tz; }
+        p.tts = now;
+      });
+      const mv = obstacles.filter(o => o.vx); (m.o || []).forEach((x, i) => { if (mv[i]) mv[i].tx = x; });
+    },
+    phase(p) { phase = p; },
+    pop(text, ok) { if (me) popText(me, wideTex(text, ok ? '#7CFC9a' : '#ff9f9f'), 'star', true); },
+    fx(k) { if (me && fxTex[k]) popText(me, fxTex[k](), k); }
+  };
 }
 }
 </script>
