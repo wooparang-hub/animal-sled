@@ -94,24 +94,31 @@ body.fz #play{background:#bfe9ff}
 #status small{display:block;font-size:15px;opacity:.8;margin-top:2px}
 #danceRow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
 #danceRow .btn{min-height:48px;font-size:15px;padding:2px;line-height:1.05;border-radius:14px}
-#padWrap{flex:1;display:grid;place-items:center;min-height:0}
-#dpad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:8px;width:min(88vw,350px,48vh);aspect-ratio:1}
-#dpad button{background:var(--blue);color:#fff;border-radius:22px;font-size:clamp(32px,10vw,50px);box-shadow:0 6px 0 #23529c;touch-action:none}
-#dpad button.on{transform:translateY(4px);box-shadow:0 2px 0 #23529c;background:#2a5db0}
-#iceBtn{background:var(--ice)!important;color:var(--ink)!important;border-radius:50%!important;font-size:clamp(20px,6vw,28px)!important;box-shadow:0 6px 0 #3d9bc9!important;line-height:1}
-#iceBtn.it{background:var(--red)!important;color:#fff!important;box-shadow:0 6px 0 #b8362d!important}
+#padWrap{flex:1;display:flex;align-items:center;justify-content:space-evenly;gap:10px;min-height:0}
+#stick{position:relative;width:min(58vw,260px,38vh);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#e9f5df 0 55%,#cfe6bf 56%);box-shadow:inset 0 0 0 5px #fff,0 6px 0 #5f9a43;touch-action:none}
+#stick::before{content:'▲';position:absolute;top:4%;left:0;right:0;text-align:center;color:#8fb87a;font-size:20px}
+#stick::after{content:'◀            ▶';position:absolute;top:44%;left:0;right:0;text-align:center;color:#8fb87a;font-size:20px;white-space:pre}
+#knob{position:absolute;left:31%;top:31%;width:38%;height:38%;border-radius:50%;background:var(--blue);box-shadow:0 6px 0 #23529c;pointer-events:none;z-index:1}
+#stick.on #knob{background:#2a5db0}
+#iceBtn{width:min(30vw,132px);aspect-ratio:1;flex:none;border-radius:50%;background:var(--ice);color:var(--ink);font-size:clamp(22px,6.5vw,30px);box-shadow:0 7px 0 #3d9bc9;line-height:1.05;touch-action:none}
+#iceBtn:active{transform:translateY(4px);box-shadow:0 3px 0 #3d9bc9}
+#iceBtn.it{background:var(--red);color:#fff;box-shadow:0 7px 0 #b8362d}
 #iceBtn[disabled]{opacity:.6}
-#dpad [data-d=u]{grid-area:1/2}#dpad [data-d=l]{grid-area:2/1}#dpad #iceBtn{grid-area:2/2}#dpad [data-d=r]{grid-area:2/3}#dpad [data-d=d]{grid-area:3/2}
+.modeRow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg{min-height:48px;border-radius:14px;background:rgba(255,255,255,.55);font-size:18px;border:3px solid transparent}
+.seg.on{background:var(--paper);border-color:var(--ink)}
+#danceRow .btn.want{background:#ffd84d;animation:want .6s ease-in-out infinite alternate}
+@keyframes want{to{transform:scale(1.08)}}
 #tiltRow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 #tiltRow .btn{min-height:44px;font-size:15px;padding:6px 14px}
-#tiltView{width:min(70vw,260px,38vh);aspect-ratio:1;border-radius:50%;background:#e4f1da;position:relative}
-#tiltDot{position:absolute;width:26%;height:26%;border-radius:50%;background:var(--blue);left:37%;top:37%;box-shadow:0 4px 0 #23529c}
-#tiltIce{position:absolute;right:-6%;bottom:-6%;width:34%;aspect-ratio:1;border-radius:50%;background:var(--ice);font-size:18px;box-shadow:0 5px 0 #3d9bc9}
+#tiltView{width:min(58vw,260px,38vh);aspect-ratio:1;border-radius:50%;background:#e4f1da;position:relative;box-shadow:inset 0 0 0 5px #fff}
+#tiltDot{position:absolute;width:30%;height:30%;border-radius:50%;background:var(--blue);left:35%;top:35%;box-shadow:0 4px 0 #23529c}
+#tiltView::after{content:'폰을 기울여요';position:absolute;bottom:10%;left:0;right:0;text-align:center;font-size:14px}
 body.flash #play{animation:fl .3s steps(2) 5}
 @keyframes fl{0%{background:#ffd84d}100%{background:var(--red)}}
 @media(prefers-reduced-motion:reduce){body.flash #play{animation:none}#banner.pop{animation:none}}
 @media(max-width:760px){#lobby{width:min(290px,52vw);padding:12px}#bigCode{font-size:34px}#bar{gap:8px;padding:0 10px}}
-@media(orientation:landscape) and (max-height:520px){#play{display:grid;grid-template-columns:1fr minmax(0,1fr);grid-template-rows:auto auto 1fr auto}.top,#danceRow,#tiltRow{grid-column:1}#padWrap{grid-column:2;grid-row:1/5}#dpad{width:min(44vw,82vh)}}
+@media(orientation:landscape) and (max-height:520px){#play{display:grid;grid-template-columns:1fr minmax(0,1fr);grid-template-rows:auto auto 1fr auto}.top,#danceRow,#tiltRow,.modeRow{grid-column:1}#padWrap{grid-column:2;grid-row:1/5}#stick,#tiltView{width:min(30vw,60vh)}}
 </style>
 </head>
 <body>
@@ -177,15 +184,13 @@ body.flash #play{animation:fl .3s steps(2) 5}
 <section id="play" class="view" hidden>
   <div class="top"><canvas id="meCv" width="108" height="124"></canvas><div id="status">연결하는 중…</div></div>
   <div id="danceRow"></div>
+  <div class="modeRow"><button class="seg on" id="modeStick">🕹️ 조이스틱</button><button class="seg" id="modeTilt">📱 기울이기</button></div>
   <div id="padWrap">
-    <div id="dpad">
-      <button data-d="u" aria-label="위">▲</button><button data-d="l" aria-label="왼쪽">◀</button>
-      <button id="iceBtn">얼음!</button>
-      <button data-d="r" aria-label="오른쪽">▶</button><button data-d="d" aria-label="아래">▼</button>
-    </div>
-    <div id="tiltView" hidden><div id="tiltDot"></div><button id="tiltIce">얼음!</button></div>
+    <div id="stick" aria-label="조이스틱: 누른 채로 밀어요"><div id="knob"></div></div>
+    <div id="tiltView" hidden><div id="tiltDot"></div></div>
+    <button id="iceBtn">얼음!</button>
   </div>
-  <div id="tiltRow"><button class="btn" id="tiltBtn">기울이기로 하기</button><button class="btn" id="calBtn" hidden>기준 다시 잡기</button><button class="btn" id="retryBtn" hidden>다시 연결하기</button></div>
+  <div id="tiltRow"><button class="btn" id="calBtn" hidden>지금 자세를 가운데로</button><button class="btn" id="retryBtn" hidden>다시 연결하기</button></div>
 </section>
 
 <script src="../sled/lib/peerjs.min.js"></script>
@@ -200,7 +205,8 @@ const HATS = [['none','없음'],['cap','모자'],['party','고깔'],['crown','�
 const FACES = [['none','없음'],['glasses','안경'],['sun','선글라스'],['stache','콧수염'],['heart','볼 하트'],['starp','별 스티커'],['band','반창고'],['mask','가면']];
 const BACKS = [['none','없음'],['angel','천사 날개'],['butter','나비 날개'],['cape','망토'],['bowtie','나비넥타이'],['scarf','목도리'],['bag','가방'],['tail','별 꼬리']];
 const DANCES = ['만세<br>점프', '빙글<br>빙글', '엉덩이<br>춤', '팔<br>흔들기', '공중<br>돌기', '캉캉<br>다리', '로봇<br>춤', '토끼<br>뛰기'];
-const PENS = [['빙글빙글 회전 벌칙!', 1], ['공중돌기 벌칙!', 4], ['엉덩이춤 벌칙!', 2], ['로봇춤 벌칙!', 6], ['캉캉춤 벌칙!', 5], ['토끼뛰기 벌칙!', 7], ['만세 점프 벌칙!', 0], ['팔 흔들기 벌칙!', 3], ['막춤 메들리 벌칙!', -1]];
+const PENS = [['빙글빙글', 1], ['공중돌기', 4], ['엉덩이춤', 2], ['로봇춤', 6], ['캉캉춤', 5], ['토끼뛰기', 7], ['만세 점프', 0], ['팔 흔들기', 3], ['아무 춤이나', -1]];
+const PEN_N = 8;
 const KEYS = {animal:ANIMALS, color:COLORS, pat:PATS, hat:HATS, face:FACES, back:BACKS};
 const VALS = k => KEYS[k].map(v => k === 'color' ? v : v[0]);
 const Q = new URLSearchParams(location.search);
@@ -572,7 +578,10 @@ function onLeave(cid) {
   renderLobby(); renderCtrl(); renderSet();
 }
 function kick(pid) { const p = H.players.get(pid); if (!p) return; if (p.conn) { H.net.send(p.conn, {t:'kick'}); H.net.close(p.conn); } H.players.delete(pid); if (H.phase === 'play') fillIt(); renderLobby(); renderCtrl(); renderSet(); }
-function dance(p, k) { const tn = now(); if (p.frozen || tn - p.lastD < 250) return; p.lastD = tn; p.dance = 1; p.kind = clamp(Number(k) | 0, 0, 7); spark(p, '♪', ['#ff5a4e', '#3d7be0', '#e8a400', '#2f9e44', '#845ef7', '#f06595', '#1098ad', '#fd7e14'][p.kind]); }
+function dance(p, k) { const tn = now(); if (p.frozen || tn - p.lastD < 300) return; p.lastD = tn; p.dance = 1; p.kind = clamp(Number(k) | 0, 0, 7);
+  if (H.phase === 'pen' && H.pen && p.it && (p.penN || 0) < PEN_N && (H.pen[1] < 0 || H.pen[1] === p.kind)) { p.penN = (p.penN || 0) + 1; sync(p);
+    if (p.penN >= PEN_N) { floatText(p, '벌칙 성공!', '#ffd43b'); sfxEnd(); for (let i = 0; i < 60; i++) setTimeout(confetti, i * 25);
+      if (list().filter(q => q.it).every(q => q.penN >= PEN_N)) setBanner('벌칙 끝! 박수 짝짝짝 👏', 'gold', H.king ? `🏅 땡 왕: ${H.king}` : ''); } } spark(p, '♪', ['#ff5a4e', '#3d7be0', '#e8a400', '#2f9e44', '#845ef7', '#f06595', '#1098ad', '#fd7e14'][p.kind]); }
 function ice(p) {
   if (p.it || p.frozen || H.t < p.iceCd || (H.phase !== 'play' && H.phase !== 'lobby')) return;
   p.frozen = H.t + (H.phase === 'lobby' ? 3 : MELT); p.ix = p.iy = 0; p.dance = 0; sfxIce(); floatText(p, '얼음!', '#7fd3ff'); sync(p);
@@ -589,7 +598,7 @@ function send(p, m) { if (p.conn) H.net.send(p.conn, m); }
 function sync(p) {
   if (p.bot || !p.conn) return;
   send(p, {t:'s', ph:H.phase, it:p.it, fz:p.frozen ? Math.max(0, Math.ceil(p.frozen - H.t)) : 0, stun:p.stun > H.t, cd:H.t < p.iceCd, left:Math.ceil(H.left), n:H.players.size,
-    its:list().filter(q => q.it).map(q => q.name).join(', '), pen:H.pen ? H.pen[0] : '', king:H.king || '', ttang:p.ttang, name:p.name});
+    its:list().filter(q => q.it).map(q => q.name).join(', '), pen:H.pen ? H.pen[0] : '', pk:H.pen ? H.pen[1] : null, pn:p.penN || 0, pg:PEN_N, king:H.king || '', ttang:p.ttang, name:p.name});
 }
 function syncAll() { for (const p of H.players.values()) sync(p); }
 const list = () => [...H.players.values()].sort((a, b) => a.order - b.order);
@@ -622,13 +631,14 @@ function endGame() {
   H.pen = null; H.roll = 0;
   setPhase('pen', '그만!', 'big', '벌칙을 뽑아요…');
   const its = list().filter(p => p.it);
-  let k = 0; const roll = () => { if (H.phase !== 'pen') return; sfxRoll(); setBanner(PENS[k++ % PENS.length][0], '', '벌칙을 뽑아요…'); if (k < 18) later(60 + k * 9, roll); else pickPen(); };
+  let k = 0; const roll = () => { if (H.phase !== 'pen') return; sfxRoll(); setBanner(PENS[k++ % PENS.length][0] + '?', '', '벌칙을 뽑아요…'); if (k < 18) later(60 + k * 9, roll); else pickPen(); };
   if (its.length) later(900, roll); else pickPen();
 }
 function pickPen(force) {
   H.pen = force || pickR(PENS); H.roll = H.t;
   const its = list().filter(p => p.it);
-  setBanner(H.pen[0], 'gold', `${its.map(p => p.name).join(', ') || '모두'} 춤춰요!` + (H.king ? `  ·  🏅 땡 왕: ${H.king}` : ''));
+  for (const p of its) p.penN = 0;
+  setBanner(`벌칙: ${H.pen[0]} ${PEN_N}번!`, 'gold', `${its.map(p => p.name).join(', ') || '모두'}, 폰에서 반짝이는 춤 버튼을 눌러요!` + (H.king ? `  ·  🏅 땡 왕: ${H.king}` : ''));
   musicOn(156); renderCtrl(); syncAll();
 }
 function backToLobby() {
@@ -680,7 +690,7 @@ function update(dt) {
   }
   const clk = $('#clock'); const L0 = Math.ceil(H.left); clk.textContent = `${Math.floor(L0 / 60)}:${String(L0 % 60).padStart(2, '0')}`; clk.classList.toggle('hurry', L0 <= 10);
   H.wph += dt * 10;
-  const ps = list(), canMove = ph === 'lobby' || ph === 'play';
+  const ps = list(), canMove = ph === 'lobby' || ph === 'play' || ph === 'pen';
   for (const p of ps) {
     if (p.frozen && H.t >= p.frozen) { melt(p); floatText(p, '스르르', '#a5d8ff'); }
     if (p.bot && canMove) botThink(p, dt);
@@ -691,7 +701,7 @@ function update(dt) {
     p.x = clamp(p.x + ix * v * dt, .5, FW - .5); p.y = clamp(p.y + iy * v * dt, .7, FH - .2);
     p.moving = Math.hypot(ix, iy) > .15;
     if (p.dance > 0) p.dance = Math.max(0, p.dance - dt / 1.1);
-    if (p.bot && !p.it && ph === 'pen' && Math.random() < dt * .8) dance(p, Math.floor(Math.random() * 8));
+    if (p.bot && ph === 'pen' && Math.random() < dt * (p.it ? 1.6 : .8)) dance(p, p.it && H.pen && H.pen[1] >= 0 ? H.pen[1] : Math.floor(Math.random() * 8));
     if (p.bot && ph === 'lobby' && Math.random() < dt * .15) dance(p, Math.floor(Math.random() * 8));
   }
   // 밀기 (얼음은 꿈쩍 안 해요)
@@ -713,8 +723,7 @@ function update(dt) {
   } else if (ph === 'lobby') {
     for (const a of ps) { if (a.frozen) continue; for (const b of ps) if (b.frozen && b !== a && Math.hypot(a.x - b.x, a.y - b.y) <= TAG_R) melt(b, a); }
   }
-  if (ph === 'pen' && H.pen) { const its = ps.filter(p => p.it); for (const p of its) if (p.dance <= 0) { p.dance = 1; p.kind = H.pen[1] < 0 ? Math.floor(Math.random() * 8) : H.pen[1]; }
-    if (Math.random() < dt * 8 && H.t - H.roll < 3) confetti(); }
+  if (ph === 'pen' && H.pen && Math.random() < dt * 8 && H.t - H.roll < 3) confetti();
   H.fx = H.fx.filter(f => { f.life -= dt; f.x += f.vx * dt; f.y += f.vy * dt; if (f.col) f.r += f.vr * dt; else f.vy += 30 * dt; return f.life > 0; });
 }
 function botThink(p, dt) {
@@ -753,10 +762,8 @@ function draw() {
   const items = [], ps = list(), its = ps.filter(p => p.it);
   ps.forEach(p => {
     let x, y, sc = 1, mode = 'idle', smooth = false;
-    if (ph === 'pen' && H.pen) { smooth = true;
-      if (p.it) { const k = its.indexOf(p); [x, y] = px(L, FW / 2 + (k - (its.length - 1) / 2) * Math.min(3.4, 12 / its.length), FH / 2 + 2.2); sc = its.length > 3 ? 1.4 : 1.9; mode = 'idle'; }
-      else { const others = ps.filter(q => !q.it), k = others.indexOf(p), a = H.t * .25 + k * Math.PI * 2 / Math.max(1, others.length); [x, y] = px(L, FW / 2 + Math.cos(a) * 6.6, FH / 2 + .6 + Math.sin(a) * 3.3); mode = 'cheer'; } }
-    else { [x, y] = px(L, p.x, p.y); mode = p.frozen ? 'frozen' : p.it && H.t < p.stun ? 'stun' : p.moving ? 'walk' : 'idle'; }
+    if (false) {}
+    else { [x, y] = px(L, p.x, p.y); mode = p.frozen ? 'frozen' : p.it && H.t < p.stun ? 'stun' : p.moving ? 'walk' : 'idle'; if (ph === 'pen' && p.it) sc = 1.6; }
     if (p.ex == null || !smooth) { p.ex = x; p.ey = y; } else { p.ex += (x - p.ex) * .1; p.ey += (y - p.ey) * .1; }
     let face = 'smile';
     if (p.dance > 0 || mode === 'cheer') face = 'happy';
@@ -765,9 +772,12 @@ function draw() {
     if (p.frozen) face = 'cold';
     if (ph === 'pen' && p.it) face = 'happy';
     items.push({y:p.ey, f:() => {
+      if (ph === 'pen' && p.it) { c.fillStyle = 'rgba(255,240,150,.55)'; c.beginPath(); c.ellipse(p.ex, p.ey, s * sc * 1.9, s * sc * .6, 0, 0, Math.PI * 2); c.fill(); }
       c.globalAlpha = p.online || p.bot ? 1 : .45;
       const jit = p.frozen ? Math.sin(H.t * 50 + p.seed) * 1.2 : 0;
       drawChar(c, p.ex + jit, p.ey, s * sc, p, {t:H.t + p.seed, mode, dance:p.dance, kind:p.kind, face, wph:H.wph + p.seed, seed:p.seed, it:p.it && ph !== 'lobby'});
+      if (ph === 'pen' && p.it && H.pen) { const done = (p.penN || 0) >= PEN_N, txt = done ? '성공! 👏' : `${p.penN || 0} / ${PEN_N}`; c.font = `${clamp(s * 1.1, 18, 34)}px Jua`; c.textAlign = 'center'; c.lineWidth = 6; c.strokeStyle = INK;
+        const ty2 = p.ey - s * sc * 4.6; c.strokeText(txt, p.ex, ty2); c.fillStyle = done ? '#ffd43b' : '#fff'; c.fillText(txt, p.ex, ty2); }
       if (p.frozen) drawIce(c, p.ex, p.ey, s * sc, clamp((p.frozen - H.t) / (ph === 'lobby' ? 3 : MELT), 0, 1), H.t);
       if (mode === 'stun') for (let i = 0; i < 3; i++) { const a = H.t * 4 + i * 2.1; star(c, p.ex + Math.cos(a) * s * 1.1, p.ey - s * 3.7 + Math.sin(a) * s * .3, s * .22, '#ffd43b'); }
       c.globalAlpha = 1;
@@ -816,6 +826,7 @@ function startPad() {
     P.me.name = n.slice(0, 8); sset('tagMe', P.me);
     const mc = $('#meCv').getContext('2d'); mc.clearRect(0, 0, 108, 124); drawChar(mc, 54, 120, 20, P.me, {t:0});
     connect();
+    if (sget('tagMode', 'stick') === 'tilt') tryTilt();
   };
 }
 function connect() {
@@ -843,11 +854,11 @@ function onState(m) {
   if (it && !prevIt && (ph === 'play' || ph === 'ready')) { document.body.classList.remove('flash'); void document.body.offsetWidth; document.body.classList.add('flash'); try { navigator.vibrate && navigator.vibrate([250, 80, 250]); } catch (_) {} }
   prevIt = it;
   document.body.classList.toggle('it', it && ph !== 'pen'); document.body.classList.toggle('fz', !!m.fz);
-  const ib = $('#iceBtn'), ti = $('#tiltIce');
+  const ib = $('#iceBtn');
   ib.classList.toggle('it', it);
-  ib.textContent = it ? '술래' : m.fz ? '얼음 ' + m.fz : m.cd ? '…' : '얼음!'; ti.textContent = ib.textContent;
-  ib.disabled = ti.disabled = it || !!m.fz || (ph !== 'play' && ph !== 'lobby');
-  $('#padWrap').style.visibility = ph === 'pen' ? 'hidden' : 'visible';
+  ib.textContent = it ? '술래' : m.fz ? '얼음 ' + m.fz : m.cd ? '…' : '얼음!'; 
+  ib.disabled = it || !!m.fz || (ph !== 'play' && ph !== 'lobby');
+  [...$('#danceRow').children].forEach((b, k) => b.classList.toggle('want', ph === 'pen' && m.it && m.pk != null && m.pn < m.pg && (m.pk === k || m.pk === -1)));
   const tm = `남은 시간 ${Math.floor(m.left / 60)}:${String(m.left % 60).padStart(2, '0')}`;
   if (ph === 'lobby') setStatus('선생님을 기다려요', `${m.n}명 들어왔어요 · 돌아다니고 얼음도 해 봐요`);
   else if (ph === 'ready') setStatus(it ? '네가 술래야!' : '곧 시작! 술래를 피해요', it ? '시작하면 친구를 잡으러 가요' : '술래: ' + m.its);
@@ -856,49 +867,54 @@ function onState(m) {
     else if (m.fz) setStatus(`얼음! ${m.fz}초 뒤에 녹아요`, '친구가 닿으면 “땡!” 하고 풀려요');
     else setStatus('도망가요!', tm + ' · 술래가 오면 가운데 얼음! · 얼음 친구를 만지면 땡!');
   }
-  else if (ph === 'pen') { if (m.it) setStatus(m.pen ? '벌칙: ' + m.pen : '벌칙 뽑는 중…', '아래 춤 버튼도 마음껏 눌러요!'); else setStatus('벌칙 춤 구경하며 응원해요!', (m.king ? '🏅 땡 왕: ' + m.king + ' · ' : '') + `나는 땡 ${m.ttang}번`); }
+  else if (ph === 'pen') { if (m.it) setStatus(!m.pen ? '벌칙 뽑는 중…' : m.pn >= m.pg ? '벌칙 성공! 짝짝짝 👏' : `벌칙: ${m.pen} ${m.pn}/${m.pg}`, m.pen && m.pn < m.pg ? '반짝이는 춤 버튼을 눌러서 직접 춤춰요! 돌아다녀도 돼요' : ''); else setStatus('벌칙 춤 구경하며 응원해요!', (m.king ? '🏅 땡 왕: ' + m.king + ' · ' : '') + `나는 땡 ${m.ttang}번`); }
 }
 // 춤 버튼 8가지
 DANCES.forEach((t, k) => { const b = document.createElement('button'); b.className = 'btn'; b.innerHTML = t; b.onclick = () => send2({t:'dance', k}); $('#danceRow').append(b); });
-// 화살표 버튼: 여러 손가락으로 누르고 있기
-const held = new Map();
-function padVec() { let x = 0, y = 0; for (const d of held.values()) { if (d === 'l') x -= 1; if (d === 'r') x += 1; if (d === 'u') y -= 1; if (d === 'd') y += 1; } return [clamp(x, -1, 1), clamp(y, -1, 1)]; }
-for (const b of document.querySelectorAll('#dpad button[data-d]')) {
-  const down = e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) {} held.set(e.pointerId, b.dataset.d); b.classList.add('on'); pushInput(true); };
-  const up = e => { held.delete(e.pointerId); if (![...held.values()].includes(b.dataset.d)) b.classList.remove('on'); pushInput(true); };
-  b.addEventListener('pointerdown', down); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
-  b.addEventListener('contextmenu', e => e.preventDefault());
+// 조이스틱: 누른 채로 어느 쪽이든 밀기
+const stick = $('#stick'), knob = $('#knob'); let sp = null, sv = [0, 0];
+function moveStick(e) {
+  const r = stick.getBoundingClientRect(), R = r.width / 2; let dx = e.clientX - (r.left + R), dy = e.clientY - (r.top + R);
+  const m = Math.hypot(dx, dy), lim = R * .62; if (m > lim) { dx *= lim / m; dy *= lim / m; }
+  knob.style.transform = `translate(${dx}px,${dy}px)`;
+  let x = dx / lim, y = dy / lim; if (Math.hypot(x, y) < .18) x = y = 0; sv = [x, y]; pushInput(true);
 }
-for (const b of [$('#iceBtn'), $('#tiltIce')]) b.addEventListener('pointerdown', e => { e.preventDefault(); if (!b.disabled) { send2({t:'ice'}); try { navigator.vibrate && navigator.vibrate(60); } catch (_) {} } });
-addEventListener('blur', () => { held.clear(); for (const b of document.querySelectorAll('#dpad button')) b.classList.remove('on'); pushInput(true); });
+stick.addEventListener('pointerdown', e => { e.preventDefault(); sp = e.pointerId; try { stick.setPointerCapture(e.pointerId); } catch (_) {} stick.classList.add('on'); moveStick(e); });
+stick.addEventListener('pointermove', e => { if (e.pointerId === sp) moveStick(e); });
+const endStick = e => { if (e.pointerId !== sp) return; sp = null; sv = [0, 0]; knob.style.transform = ''; stick.classList.remove('on'); pushInput(true); };
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) stick.addEventListener(ev, endStick);
+stick.addEventListener('contextmenu', e => e.preventDefault());
+$('#iceBtn').addEventListener('pointerdown', e => { e.preventDefault(); if (!$('#iceBtn').disabled) { send2({t:'ice'}); try { navigator.vibrate && navigator.vibrate(60); } catch (_) {} } });
+addEventListener('blur', () => { sp = null; sv = [0, 0]; knob.style.transform = ''; pushInput(true); });
 function pushInput(force) {
-  if (!P) return; let x, y;
-  if (P.tilt) { x = P.ix; y = P.iy; } else [x, y] = padVec();
+  if (!P) return; let [x, y] = P.tilt ? [P.ix, P.iy] : sv;
   x = Math.round(x * 20) / 20; y = Math.round(y * 20) / 20;
   const tn = now();
   if (force || x !== P.sentX || y !== P.sentY || (tn - P.lastSend > 400 && (x || y))) { P.sentX = x; P.sentY = y; P.lastSend = tn; send2({t:'mv', x, y}); }
 }
 setInterval(() => pushInput(false), 70);
+// 기울이기: 처음 잡은 자세가 가운데, 앞뒤·좌우로 기울이면 움직여요
 function onTilt(e) {
   if (!P || !P.tilt || e.beta == null) return;
   if (P.b0 == null) { P.b0 = e.beta; P.g0 = e.gamma; }
-  const dz = v => Math.abs(v) < .15 ? 0 : v;
-  P.ix = dz(clamp((e.gamma - P.g0) / 22, -1, 1)); P.iy = dz(clamp((e.beta - P.b0) / 22, -1, 1));
-  const dot = $('#tiltDot'); dot.style.left = (37 + P.ix * 37) + '%'; dot.style.top = (37 + P.iy * 37) + '%';
+  const f = v => { const a = Math.abs(v); return a < .12 ? 0 : Math.sign(v) * Math.min(1, (a - .12) / .7); };
+  P.ix = f(clamp((e.gamma - P.g0) / 20, -1, 1)); P.iy = f(clamp((e.beta - P.b0) / 20, -1, 1));
+  const dot = $('#tiltDot'); dot.style.left = (35 + P.ix * 35) + '%'; dot.style.top = (35 + P.iy * 35) + '%';
 }
 function setTilt(on) {
-  P.tilt = on; P.ix = P.iy = 0; P.b0 = null;
+  P.tilt = on; P.ix = P.iy = 0; P.b0 = null; sset('tagMode', on ? 'tilt' : 'stick');
   if (on) addEventListener('deviceorientation', onTilt); else removeEventListener('deviceorientation', onTilt);
-  $('#tiltBtn').textContent = on ? '화살표로 하기' : '기울이기로 하기';
-  $('#dpad').hidden = on; $('#tiltView').hidden = !on; $('#calBtn').hidden = !on; pushInput(true);
+  $('#modeTilt').classList.toggle('on', on); $('#modeStick').classList.toggle('on', !on);
+  $('#stick').hidden = on; $('#tiltView').hidden = !on; $('#calBtn').hidden = !on; pushInput(true);
 }
-$('#tiltBtn').onclick = async () => {
-  if (P.tilt) { setTilt(false); return; }
-  try { if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) { const r = await DeviceOrientationEvent.requestPermission(); if (r !== 'granted') { setStatus('기울이기를 허용하지 않았어요', '화살표로 해요'); return; } } }
-  catch (_) { setStatus('이 폰은 기울이기가 안 돼요', '화살표로 해요'); return; }
+async function tryTilt() {
+  try { if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) { const r = await DeviceOrientationEvent.requestPermission(); if (r !== 'granted') { setStatus('기울이기를 허용하지 않았어요', '조이스틱으로 해요'); setTilt(false); return; } } }
+  catch (_) { setStatus('이 폰은 기울이기가 안 돼요', '조이스틱으로 해요'); setTilt(false); return; }
   setTilt(true);
-  setTimeout(() => { if (P.tilt && P.b0 == null) { setTilt(false); setStatus('이 폰은 기울이기가 안 돼요', '화살표로 해요'); } }, 1500);
-};
+  setTimeout(() => { if (P.tilt && P.b0 == null) { setTilt(false); setStatus('이 폰은 기울이기가 안 돼요', '조이스틱으로 해요'); } }, 1500);
+}
+$('#modeTilt').onclick = () => { if (!P.tilt) tryTilt(); };
+$('#modeStick').onclick = () => setTilt(false);
 $('#calBtn').onclick = () => { P.b0 = null; };
 document.addEventListener('gesturestart', e => e.preventDefault());
 
