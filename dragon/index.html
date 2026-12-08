@@ -79,7 +79,7 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--hot);outline-of
       <button id="modeBtn">코스: 보통</button>
       <button class="sndBtn">소리</button>
       <label id="songLbl"><span>🎵 노래 고르기</span><input type="file" id="songFile" accept="audio/*"></label>
-      <span id="songName">노래 없음 · 바람 소리만</span>
+      <span id="songName">🎵 Where the Mountains End (기본)</span>
       <button id="botBtn">연습 봇 5마리</button>
       <button id="kbBtn">키보드로 같이 하기 (← → ↑ ↓)</button>
       <button id="clearBtn">새 반 시작</button>
@@ -168,7 +168,7 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--hot);outline-of
 #tools button{font-size:17px;min-height:44px;padding:6px 14px}
 #rankTxt{font-size:30px;text-align:center;color:var(--deep)}
 #padSky{font-size:20px;text-align:center;color:#fff;background:var(--deep);border-radius:16px;padding:8px 12px}
-#btns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+#btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #btns button{font-size:30px;min-height:76px}
 .tip{text-align:center;font-size:16px;color:#4a6a85}
 #fxCard{position:fixed;left:50%;top:16%;transform:translateX(-50%);padding:12px 22px;border-radius:22px;color:#fff;font-size:30px;text-align:center;box-shadow:0 8px 0 rgba(0,0,0,.18);z-index:5;white-space:nowrap}
@@ -176,7 +176,7 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--hot);outline-of
 #rotHint b{display:block;font-weight:400;font-size:80px;line-height:1.2;animation:rot 1.6s ease-in-out infinite}
 @keyframes rot{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
 @media (orientation:portrait){body.joined #rotHint{display:grid}}
-@media (orientation:landscape){#pad{padding:max(10px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left))}#pWait{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);grid-template-rows:auto auto 1fr auto;gap:8px 14px}#pWait .me{grid-row:1/3;padding:8px;margin:0}#practice{grid-column:2;grid-row:1/4}#pWait .how{grid-column:1}#tools{grid-column:1/-1}.me .big{width:60px;height:60px;font-size:38px}}
+@media (orientation:landscape){#pad{padding:max(10px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left))}#pWait{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);grid-template-rows:auto auto 1fr auto;gap:8px 14px}#pWait .me{grid-row:1/3;padding:8px;margin:0}#practice{grid-column:2;grid-row:1/4}#stick{grid-column:2;grid-row:1/4;justify-self:end;margin:10px;height:auto;z-index:2}#pWait .how{grid-column:1}#tools{grid-column:1/-1}.me .big{width:60px;height:60px;font-size:38px}}
 /* 폰 3D 화면: 화면 가득 내 용 (버튼 없이 기울기로만) */
 body.view #lobby,body.view #topbar,body.view #hud,body.view #prog,body.view #toast,body.view #count,body.view #results,body.view #skyCard{display:none!important}
 body.flying #pad{background:transparent;pointer-events:none;padding:0}
@@ -188,7 +188,13 @@ body.flying #rankTxt{position:fixed;top:max(10px,env(safe-area-inset-top));left:
 body.flying #padSky{position:fixed;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));max-width:50vw;font-size:17px}
 body.flying #calib2{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:10px;pointer-events:auto;font-size:15px;min-height:40px;padding:6px 12px;background:rgba(255,255,255,.6);box-shadow:none}
 #calib2{display:none}
-body.flying #btns{position:fixed;left:10px;right:10px;bottom:10px;pointer-events:auto}
+#stick{position:relative;width:92px;height:200px;border-radius:46px;background:rgba(255,255,255,.55);box-shadow:inset 0 0 0 3px rgba(255,255,255,.9),0 4px 12px rgba(0,0,0,.15);touch-action:none;pointer-events:auto;align-self:center}
+#stick::before,#stick::after{position:absolute;left:0;right:0;text-align:center;font-size:30px;color:#1d3b70;opacity:.75}
+#stick::before{content:"▲";top:8px}#stick::after{content:"▼";bottom:8px}
+#knob{position:absolute;left:50%;top:50%;width:70px;height:70px;margin:-35px 0 0 -35px;border-radius:50%;background:var(--c,#ff7a45);box-shadow:inset 0 -6px 0 rgba(0,0,0,.2),0 4px 10px rgba(0,0,0,.25);display:grid;place-items:center;font-size:30px;color:#fff;transition:transform .15s}
+#stick.on #knob{transition:none}
+body.flying #pWait > #stick{display:block!important;position:fixed;right:max(70px,calc(env(safe-area-inset-right) + 56px));bottom:14px;height:min(62vh,230px)}
+body.flying #btns{position:fixed;left:10px;width:min(44vw,340px);bottom:56px;pointer-events:auto}
 body.flying #btns button{min-height:80px;background:rgba(255,255,255,.6)}
 </style>
 <div id="pad" hidden>
@@ -203,11 +209,12 @@ body.flying #btns button{min-height:80px;background:rgba(255,255,255,.6)}
   </section>
   <section id="pWait" hidden>
     <div class="me card"><div class="big" id="meE">🐲</div><div class="nm" id="meN"></div><div class="say" id="waitSay">선생님이 출발을 누를 때까지 기다려요</div></div>
-    <div class="how"><div><b>↔️</b>좌우로 기울이면<br>방향 바꾸기</div><div><b>⤴️</b>폰을 세우면 위로<br>눕히면 아래로</div></div>
+    <div class="how"><div><b>↔️</b>좌우로 기울이면<br>방향 바꾸기</div><div><b>↕️</b>오른쪽 막대를 위아래로 밀거나<br>폰을 세우면 위, 눕히면 아래</div></div>
     <div id="practice"><i id="dot">🐲</i><span id="tiltTip">폰을 가로로 잡고 기울여 연습해 보세요</span></div>
     <div id="tools"><button id="calib">🎯 가운데 맞추기</button><button id="invBtn">⇅ 위아래 반대로</button><button id="liteBtn">내 폰 3D 화면: 켜짐</button></div>
     <div class="tip">⭐ 고리는 피하지 말고 가운데로 쏙 통과해요!</div>
-    <div id="btns" hidden><button data-d="-1" aria-label="왼쪽">◀</button><button data-u="1" aria-label="위로">▲</button><button data-u="-1" aria-label="아래로">▼</button><button data-d="1" aria-label="오른쪽">▶</button></div>
+    <div id="stick" aria-label="위아래 조종"><div id="knob">🐲</div></div>
+    <div id="btns" hidden><button data-d="-1" aria-label="왼쪽">◀</button><button data-d="1" aria-label="오른쪽">▶</button></div>
     <div id="rankTxt" hidden></div>
     <div id="padSky" hidden></div>
     <button id="calib2">🎯 가운데</button>
@@ -365,7 +372,15 @@ function startPad() {
   const dz = (v, d) => Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d);
   const steerV = () => btn || (sR == null ? 0 : dz(clamp((sR - offR) / 24, -1, 1), 0.07));
   // 세우면(화면이 몸 쪽으로 서면) 위로, 눕히면 아래로. 중력 값이 있으면 그걸 쓰고, 없으면 기울기 값을 써요
-  const climbV = () => vbtn || (gA != null ? dz(clamp((offG - gA) * gSign / 12 * inv, -1, 1), 0.07) : sP == null ? 0 : dz(clamp((sP - offP) / 12 * inv, -1, 1), 0.08));
+  // 위아래 조이스틱: 누르고 끌면 그만큼 오르내려요 (놓으면 기울기로 돌아가요)
+  let stickC = null;
+  { const st = $('#stick'), kn = $('#knob');
+    const set = e => { const r = st.getBoundingClientRect(), half = r.height / 2 - 30; stickC = clamp(-(e.clientY - (r.top + r.height / 2)) / half, -1, 1); kn.style.transform = `translateY(${-stickC * half}px)`; };
+    st.addEventListener('pointerdown', e => { e.preventDefault(); try { st.setPointerCapture(e.pointerId); } catch (_) {} st.classList.add('on'); set(e); });
+    st.addEventListener('pointermove', e => { if (stickC != null) set(e); });
+    const up = () => { stickC = null; st.classList.remove('on'); kn.style.transform = ''; };
+    st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up); st.addEventListener('lostpointercapture', up); }
+  const climbV = () => stickC != null ? dz(stickC, 0.08) : vbtn || (gA != null ? dz(clamp((offG - gA) * gSign / 12 * inv, -1, 1), 0.07) : sP == null ? 0 : dz(clamp((sP - offP) / 12 * inv, -1, 1), 0.08));
   $('#calib').onclick = calib; $('#calib2').onclick = calib;
   const invLabel = () => { $('#invBtn').textContent = inv < 0 ? '⇅ 위아래: 반대' : '⇅ 위아래 반대로'; };
   invLabel();
@@ -844,6 +859,7 @@ function startHost(V) {
     // 노래는 선생님이 고른 파일만 틀어요 (없으면 바람 소리만)
     function music(start) {
       songWant = !!start;
+      if (!song && start) { song = new Audio('music.mp3'); song.loop = true; song.volume = 0.7; }
       if (!song) return;
       if (start && on) { const pr = song.play(); if (pr && pr.catch) pr.catch(() => {}); } else song.pause();
     }
@@ -1262,7 +1278,7 @@ function startHost(V) {
       focusZ = m0.z;
       if (m0.fin) { pos = new THREE.Vector3(m0.x, m0.y + 2.6, m0.z + 11); look = new THREE.Vector3(m0.x * 0.8, Math.max(m0.y + 1, 8), ZF - 14); }
       else {
-        camAX += (m0.x - camAX) * Math.min(1, dt * 1.4); camAY += (m0.y - camAY) * Math.min(1, dt * 1.1);
+        camAX += (m0.x - camAX) * Math.min(1, dt * 1.6); camAY += (m0.y - camAY) * Math.min(1, dt * 1.8); camAY = clamp(camAY, m0.y - 4, m0.y + 2.5);
         pos = new THREE.Vector3(camAX, camAY + 3.2, m0.z + 10.5 + speedK * 3);
         look = new THREE.Vector3(camAX * 0.6 + m0.x * 0.4, camAY * 0.55 + m0.y * 0.45 + 1, m0.z - 24);
       }
