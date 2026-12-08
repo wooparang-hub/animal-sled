@@ -63,9 +63,19 @@ footer{text-align:center;color:#6b879d;font-size:15px;padding:0 16px 32px}
     {href:'tag/', name:'동물 얼음땡', desc:'술래를 피해 달리다 "얼음!", 친구가 닿으면 "땡!" 술래에게 닿으면 술래가 바뀌어요. 끝나면 술래는 벌칙 춤!', tags:['최대 40명', '꾸미기 50가지 넘게', '춤 8가지'], art:'tag'},
     {href:'olympic/', name:'교실 올림픽', desc:'모둠 대항 3D 올림픽! 수영·달리기·이어달리기·허들을 톡톡 누르기로 한 판, 과학 퀴즈로 한 판. 맞히면 부스터, 끝나면 메달 시상식!', tags:['최대 6모둠', '모둠 태블릿 QR', '8경기 약 15분'], art:'olympic'},
     {href:'balance/', name:'골라골라 과학 밸런스', desc:'둘 중 하나만 골라! 각자 태블릿으로 빨강·파랑을 누르면 TV에서 동물들이 우르르 달려가요. 초능력 문제, 과학 한 줄 반전, 🎤 인터뷰까지!', tags:['한 명당 태블릿 하나', '30문제 약 20분', '정답 없는 과학'], art:'balance'},
+    {href:'dragon/', name:'꼬마 용 비행 학교', desc:'폰을 기울여 꼬마 용을 날려요! 구름 바다·무지개 계곡·바람 골짜기를 지나며 고리를 통과해 별을 모으고, 마지막엔 다 같이 밤하늘 별자리를 완성해요.', tags:['최대 30명', '폰 기울이기 + 날갯짓', '별자리 함께 만들기'], art:'dragon'},
     {href:'liar/', name:'과학 라이어 게임', desc:'선생님이 단원을 고르면 모둠 태블릿이 QR로 들어와요. 태블릿을 돌려 가며 내 카드만 몰래 보고, 한 명만 다른 낱말인 라이어를 찾아라! 찾은 모둠은 점수판에 +1', tags:['최대 8모둠', '모둠 태블릿 QR', '6학년 과학 9단원'], art:'liar'}
   ];
   const ART = {
+    dragon: `<svg viewBox="0 0 320 180" aria-hidden="true">
+      <rect width="320" height="180" fill="#1c2350"/>
+      ${[[30,20],[70,50],[120,15],[250,30],[290,60],[200,12],[160,40]].map(([x,y]) => `<circle cx="${x}" cy="${y}" r="1.6" fill="#fff"/>`).join('')}
+      <polyline points="70,40 110,48 140,62 168,78 172,118 222,124 232,86 168,78" fill="none" stroke="#fff2b0" stroke-width="2" opacity=".7"/>
+      ${[[70,40],[110,48],[140,62],[168,78],[172,118],[222,124],[232,86]].map(([x,y]) => `<text x="${x}" y="${y + 6}" text-anchor="middle" font-size="18">⭐</text>`).join('')}
+      <ellipse cx="160" cy="185" rx="200" ry="30" fill="#8a93c8"/>
+      <g transform="translate(80 140)"><ellipse rx="16" ry="12" fill="#3d8bff"/><circle cx="-12" cy="-12" r="10" fill="#3d8bff"/><circle cx="-15" cy="-14" r="3" fill="#fff"/><path d="M0 -6 L26 -24 L20 -4Z" fill="#9cc6ff"/><path d="M14 4 L30 10 L16 10Z" fill="#3d8bff"/></g>
+      <g transform="translate(250 145) scale(.8)"><ellipse rx="16" ry="12" fill="#ff5a4e"/><circle cx="-12" cy="-12" r="10" fill="#ff5a4e"/><circle cx="-15" cy="-14" r="3" fill="#fff"/><path d="M0 -6 L26 -24 L20 -4Z" fill="#ffd8b0"/></g>
+    </svg>`,
     liar: `<svg viewBox="0 0 320 180" aria-hidden="true">
       <rect width="320" height="180" fill="#15131c"/>
       ${[[40,'#ff5c8a','1'],[100,'#ff5c8a','2'],[160,'#ffffff','?'],[220,'#ff5c8a','4']].map(([x,c,t]) => `<g transform="translate(${x} 40)"><rect width="56" height="76" rx="10" fill="${c}" stroke="#fff" stroke-width="3"/><text x="28" y="52" text-anchor="middle" font-family="Jua, sans-serif" font-size="36" fill="${c === '#ffffff' ? '#ff5c8a' : '#fff'}">${t}</text></g>`).join('')}
