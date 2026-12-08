@@ -53,6 +53,10 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--hot);outline-of
 #empty{color:#5d7b93;font-size:20px;padding:30px 0;text-align:center}
 #lobbyBar{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 #startBtn{font-size:30px;padding:14px 44px}
+#songLbl{position:relative;display:inline-flex;align-items:center;min-height:48px;padding:10px 20px;border-radius:16px;background:#fff;box-shadow:0 4px 0 #b9cfe0;cursor:pointer}
+#songLbl:focus-within{outline:4px solid var(--hot);outline-offset:2px}
+#songFile{position:absolute;inset:0;opacity:0;cursor:pointer}
+#songName{color:#fff;font-size:17px;text-shadow:0 2px 0 var(--deep);max-width:16em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 <div id="host" hidden>
   <div id="stage"></div>
@@ -74,6 +78,8 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--hot);outline-of
       <button id="shapeBtn">별자리: 북두칠성</button>
       <button id="modeBtn">코스: 보통</button>
       <button class="sndBtn">소리</button>
+      <label id="songLbl"><span>🎵 노래 고르기</span><input type="file" id="songFile" accept="audio/*"></label>
+      <span id="songName">노래 없음 · 바람 소리만</span>
       <button id="botBtn">연습 봇 5마리</button>
       <button id="kbBtn">키보드로 같이 하기 (← → 스페이스)</button>
       <button id="clearBtn">새 반 시작</button>
@@ -459,51 +465,92 @@ function startHost(V) {
   const sun = new THREE.DirectionalLight(0xffffff, 0.7); sun.position.set(30, 60, 20); scene.add(sun);
 
   const SPH = new THREE.SphereGeometry(1, 18, 14), CONE = new THREE.ConeGeometry(1, 1, 12), BOX = new THREE.BoxGeometry(1, 1, 1);
-  const CYL = new THREE.CylinderGeometry(1, 1, 1, 16), SCARF = new THREE.TorusGeometry(0.62, 0.14, 8, 20);
+  const TAPER = new THREE.CylinderGeometry(0.78, 1, 1, 14), CYL = new THREE.CylinderGeometry(1, 1, 1, 16), SCARF = new THREE.TorusGeometry(0.62, 0.14, 8, 20);
   const mats = {};
   const mat = c => mats[c] || (mats[c] = new THREE.MeshLambertMaterial({color:c}));
   function part(geo, c, x, y, z, sx, sy, sz, parent) {
     const m = new THREE.Mesh(geo, mat(c)); m.position.set(x, y, z); m.scale.set(sx, sy, sz); if (parent) parent.add(m); return m;
   }
   const S = (g, c, x, y, z, r, sx = 1, sy = 1, sz = 1) => part(SPH, c, x, y, z, r * sx, r * sy, r * sz, g);
-  // 날개 모양 (박쥐 날개처럼 끝이 물결)
+  // 날개 막: 뼈 세 개 끝이 뾰족한 박쥐 날개 (앞쪽이 +y, 몸에서 바깥쪽이 +x)
   const wingShape = new THREE.Shape();
-  wingShape.moveTo(0, 0.25); wingShape.lineTo(2.5, 1.1); wingShape.quadraticCurveTo(2.35, 0.3, 2.0, 0.05);
-  wingShape.quadraticCurveTo(1.8, -0.35, 1.35, -0.2); wingShape.quadraticCurveTo(1.15, -0.65, 0.7, -0.45); wingShape.quadraticCurveTo(0.45, -0.75, 0, -0.35); wingShape.lineTo(0, 0.25);
+  wingShape.moveTo(0, 0.35); wingShape.lineTo(1.5, 0.95); wingShape.lineTo(3.6, 0.55);
+  wingShape.quadraticCurveTo(2.9, 0.05, 3.2, -0.75); wingShape.quadraticCurveTo(2.5, -0.55, 2.3, -1.45);
+  wingShape.quadraticCurveTo(1.7, -1.05, 1.15, -1.5); wingShape.quadraticCurveTo(0.7, -0.9, 0, -0.75); wingShape.lineTo(0, 0.35);
   const WING = new THREE.ShapeGeometry(wingShape);
   const wmats = {};
   const wmat = c => wmats[c] || (wmats[c] = new THREE.MeshLambertMaterial({color:c, side:THREE.DoubleSide}));
+  const shade = (c, k) => '#' + new THREE.Color(c).multiplyScalar(k).getHexString();
+  // 막대기(뼈) 하나: a에서 b까지
+  function bone(g, c, ax, ay, az, bx, by, bz, r) {
+    const len = Math.hypot(bx - ax, by - ay, bz - az), m = part(CYL, c, (ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, r, len, r, g);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(bx - ax, by - ay, bz - az).normalize()); return m;
+  }
 
-  // 꼬마 용 만들기: 앞쪽이 -z
+  // 굵기가 점점 줄어드는 관 (목)
+  function tube(g, c, ax, ay, az, bx, by, bz, r) {
+    const len = Math.hypot(bx - ax, by - ay, bz - az), m = part(TAPER, c, (ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, r, len, r, g);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(bx - ax, by - ay, bz - az).normalize()); return m;
+  }
+  // 용 만들기: 긴 목, 뿔, 큰 날개, 길게 흔들리는 꼬리. 앞쪽이 -z
   function makeDragon(kind, color) {
-    const k = KD[kind] || KINDS[0], main = k.c, belly = k.b, dark = '#1d1d24';
+    const k = KD[kind] || KINDS[0], main = k.c, belly = k.b, dark = shade(main, 0.55), horn = '#f4e9cf', eye = '#ffe14d';
     const g = new THREE.Group();
-    S(g, main, 0, 1.2, 0.1, 0.92, 1, 0.9, 1.25);
-    S(g, belly, 0, 1.0, -0.35, 0.68, 0.95, 0.85, 1);
-    const head = new THREE.Group(); head.position.set(0, 2.15, -0.95); g.add(head);
-    S(head, main, 0, 0, 0, 0.74);
-    S(head, main, 0, -0.22, -0.62, 0.42, 1.12, 0.78, 1);
-    S(head, dark, -0.14, -0.12, -1.0, 0.05); S(head, dark, 0.14, -0.12, -1.0, 0.05);
-    for (const s of [-1, 1]) {
-      S(head, '#ffffff', s * 0.3, 0.14, -0.55, 0.22); S(head, dark, s * 0.3, 0.14, -0.72, 0.12); S(head, '#ffffff', s * 0.26, 0.2, -0.8, 0.04);
-      S(head, '#ff9eb0', s * 0.5, -0.18, -0.48, 0.12, 1, 0.6, 0.5);
-      part(CONE, belly, s * 0.3, 0.72, 0.12, 0.13, 0.5, 0.13, head).rotation.x = 0.35;
-      S(head, main, s * 0.62, 0.3, 0.1, 0.16, 0.5, 1, 1.4);
+    // 몸통: 날씬하고 길게
+    S(g, main, 0, 1.3, 0.25, 0.62, 0.95, 0.82, 1.75);
+    S(g, belly, 0, 1.08, -0.15, 0.5, 0.92, 0.66, 1.35);
+    S(g, main, 0, 1.45, -0.75, 0.5, 1, 0.95, 1);
+    // 목: 앞으로 올라가며 가늘어져요
+    const neck = [[0, 1.5, -0.8, 0.46], [0, 1.85, -1.25, 0.37], [0, 2.25, -1.65, 0.31], [0, 2.6, -2.0, 0.27]];
+    for (let i = 0; i < neck.length - 1; i++) { const [ax, ay, az, ar] = neck[i], [bx, by, bz] = neck[i + 1]; tube(g, main, ax, ay, az, bx, by, bz, ar); tube(g, belly, ax, ay - ar * 0.4, az - ar * 0.35, bx, by - ar * 0.35, bz - ar * 0.3, ar * 0.62); }
+    for (const [x, y, z, r] of neck) S(g, main, x, y, z, r * 0.98);
+    // 머리
+    const head = new THREE.Group(); head.position.set(0, 2.82, -2.25); g.add(head);
+    S(head, main, 0, 0, 0, 0.44, 1, 0.85, 1.1);
+    S(head, main, 0, -0.08, -0.55, 0.3, 0.95, 0.7, 1.55);
+    S(head, belly, 0, -0.26, -0.45, 0.25, 0.85, 0.38, 1.45);
+    for (const sx of [-1, 1]) {
+      S(head, dark, sx * 0.1, 0.0, -1.0, 0.045);
+      S(head, main, sx * 0.24, 0.2, -0.22, 0.15, 1.25, 0.5, 1.5);
+      S(head, eye, sx * 0.25, 0.1, -0.3, 0.1, 0.8, 0.9, 1);
+      part(BOX, '#1d1d24', sx * 0.29, 0.1, -0.37, 0.02, 0.13, 0.04, head);
+      bone(head, horn, sx * 0.17, 0.26, 0.1, sx * 0.3, 0.48, 0.48, 0.075);
+      const hc = part(CONE, horn, sx * 0.34, 0.5, 0.72, 0.075, 0.5, 0.075, head); hc.rotation.x = 1.75;
+      part(CONE, dark, sx * 0.42, -0.02, 0.18, 0.06, 0.4, 0.14, head).rotation.z = sx * -1.2;
     }
-    part(SCARF, color, 0, 1.75, -0.6, 1, 1, 1, g).rotation.x = Math.PI / 2 - 0.25;
-    for (let i = 0; i < 3; i++) part(CONE, belly, 0, 2.0 - i * 0.22, 0.25 + i * 0.4, 0.14, 0.34, 0.14, g).rotation.x = -0.5 - i * 0.2;
-    const tail = new THREE.Group(); tail.position.set(0, 1.0, 1.2); g.add(tail);
-    part(CONE, main, 0, 0, 0.75, 0.36, 1.6, 0.36, tail).rotation.x = Math.PI / 2;
-    part(CONE, belly, 0, 0, 1.62, 0.26, 0.4, 0.1, tail).rotation.x = Math.PI / 2;
-    for (const s of [-1, 1]) { S(g, main, s * 0.45, 0.4, -0.3, 0.22, 1, 1.2, 1); S(g, main, s * 0.48, 0.45, 0.55, 0.24, 1, 1.2, 1); }
+    for (let i = 0; i < 3; i++) part(CONE, dark, 0, 0.36 - i * 0.05, 0.1 + i * 0.25, 0.06, 0.26, 0.12, head).rotation.x = -0.6;
+    // 등 가시
+    for (let i = 0; i < 6; i++) { const z = -1.6 + i * 0.5, y = i < 2 ? 2.35 - i * 0.4 : 1.82 - (i - 2) * 0.05; part(CONE, dark, 0, y, z, 0.09, 0.34, 0.16, g).rotation.x = -0.55; }
+    // 목도리 (아이마다 다른 색)
+    part(SCARF, color, 0, 1.78, -1.12, 0.78, 0.78, 0.78, g).rotation.x = Math.PI / 2 - 0.6;
+    // 다리
+    for (const sx of [-1, 1]) {
+      S(g, main, sx * 0.42, 0.95, -0.75, 0.2, 1, 1.4, 1); S(g, dark, sx * 0.44, 0.62, -0.62, 0.11, 1.2, 0.6, 1.4);
+      S(g, main, sx * 0.48, 1.05, 0.85, 0.32, 0.9, 1.1, 1.3); S(g, dark, sx * 0.5, 0.62, 1.15, 0.13, 1.2, 0.6, 1.6);
+    }
+    // 꼬리: 마디마다 이어져서 물결처럼 흔들려요
+    const tailJ = []; let parent = g, pos = [0, 1.28, 1.75];
+    for (let i = 0; i < 7; i++) {
+      const j = new THREE.Group(); j.position.set(pos[0], pos[1], pos[2]); parent.add(j); tailJ.push(j);
+      const r = 0.36 - i * 0.042; const tp = part(TAPER, main, 0, 0, 0.21, r, 0.46, r * 0.9, j); tp.rotation.x = Math.PI / 2; S(j, main, 0, 0, 0, r * 1.02, 1, 0.9, 1);
+      if (i % 2 === 0) part(CONE, dark, 0, r * 0.85, 0.3, 0.07, 0.24, 0.12, j).rotation.x = -0.6;
+      parent = j; pos = [0, i < 2 ? -0.05 : 0.02, 0.42];
+    }
+    const tip = new THREE.Group(); tip.position.set(0, 0, 0.55); parent.add(tip);
+    const sp = part(CONE, dark, 0, 0, 0.25, 0.32, 0.6, 0.07, tip); sp.rotation.x = Math.PI / 2;
+    // 날개: 팔뼈 + 손가락뼈 + 막
     const wings = [];
-    for (const s of [-1, 1]) {
-      const pv = new THREE.Group(); pv.position.set(s * 0.55, 1.75, 0.2); g.add(pv);
-      const w = new THREE.Mesh(WING, wmat(main)); w.rotation.x = -Math.PI / 2; w.scale.set(s, 1, 1); pv.add(w);
-      const w2 = new THREE.Mesh(WING, wmat(belly)); w2.rotation.x = -Math.PI / 2; w2.scale.set(s * 0.7, 0.7, 1); w2.position.y = 0.02; pv.add(w2);
-      wings.push({pv, s});
+    for (const sx of [-1, 1]) {
+      const pv = new THREE.Group(); pv.position.set(sx * 0.4, 1.85, -0.55); g.add(pv);
+      const w = new THREE.Group(); w.scale.set(sx * 1.15, 1.15, 1.15); pv.add(w);
+      const mem = new THREE.Mesh(WING, wmat('#' + new THREE.Color(main).lerp(new THREE.Color(belly), 0.45).getHexString())); mem.rotation.x = -Math.PI / 2; w.add(mem);
+      // 막 위 뼈 (막은 x-y 평면을 눕혀서 y가 -z가 돼요)
+      const B = (ax, ay, bx, by, r) => bone(w, belly, ax, 0.03, -ay, bx, 0.03, -by, r);
+      B(0, 0.35, 1.5, 0.95, 0.07); B(1.5, 0.95, 3.6, 0.55, 0.05); B(1.5, 0.95, 3.2, -0.75, 0.04); B(1.5, 0.95, 2.3, -1.45, 0.04); B(1.5, 0.95, 1.15, -1.5, 0.035);
+      part(CONE, horn, 3.68, 0.03, -0.55, 0.05, 0.2, 0.05, w).rotation.z = -Math.PI / 2;
+      wings.push({pv, s:sx});
     }
-    g.userData = {wings, tail, head};
+    g.userData = {wings, tailJ, head};
     return g;
   }
   function makeLabel(text, color) {
@@ -522,7 +569,7 @@ function startHost(V) {
   function makeFlyer(p) {
     const g = new THREE.Group();
     const d = makeDragon(p.kind, p.color); g.add(d);
-    const lab = makeLabel(p.name, p.color); lab.position.y = 4.2; g.add(lab);
+    const lab = makeLabel(p.name, p.color); lab.position.y = 4.5; g.add(lab);
     p.body = d; p.label = lab; return g;
   }
 
@@ -549,12 +596,23 @@ function startHost(V) {
   const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const pick = a => a[Math.floor(rnd() * a.length)];
   const RINGG = new THREE.TorusGeometry(1, 0.16, 10, 36);
-  // 바닥 구름 바다 (구름 덩어리를 한꺼번에 그려요)
-  const PUFFN = 1400;
-  const puffMesh = new THREE.InstancedMesh(SPH, new THREE.MeshLambertMaterial({color:0xffffff}), PUFFN);
-  world.add(puffMesh);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 2600), new THREE.MeshLambertMaterial({color:0xf2f8ff}));
-  floor.rotation.x = -Math.PI / 2; floor.position.set(0, -1.2, -1100); world.add(floor);
+  // 폭신한 구름: 부드러운 솜뭉치 그림을 수백 개 뿌려요 (한꺼번에 그려서 가벼워요)
+  const cloudTx = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+    const blob = (cx, cy, r, a) => { const gr = x.createRadialGradient(cx, cy, r * 0.15, cx, cy, r); gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(0.6, `rgba(255,255,255,${a * 0.85})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fill(); };
+    [[128, 150, 70, .9], [80, 150, 52, .85], [176, 150, 54, .85], [104, 112, 50, .9], [152, 108, 56, .9], [128, 86, 44, .8], [52, 166, 34, .7], [204, 166, 36, .7]].forEach(b => blob(...b));
+    // 아래쪽은 살짝 그늘
+    const sh = x.createLinearGradient(0, 120, 0, 230); sh.addColorStop(0, 'rgba(170,195,230,0)'); sh.addColorStop(1, 'rgba(150,180,225,.55)');
+    x.globalCompositeOperation = 'source-atop'; x.fillStyle = sh; x.fillRect(0, 0, 256, 256);
+    return new THREE.CanvasTexture(c);
+  })();
+  const cloudLayers = [[34, 380], [22, 560], [14, 620], [40, 260]].map(([size, n]) => {
+    const gm = new THREE.BufferGeometry(); gm.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    const pm = new THREE.Points(gm, new THREE.PointsMaterial({map:cloudTx, size, transparent:true, depthWrite:false, alphaTest:0.03, color:0xffffff}));
+    pm.userData.n = n; pm.frustumCulled = false; world.add(pm); return pm;
+  });
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(500, 2800), new THREE.MeshBasicMaterial({color:0xe8f3ff}));
+  floor.rotation.x = -Math.PI / 2; floor.position.set(0, -4, -1100); world.add(floor);
   const starPts = (() => {
     const n = 700, pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { pos[i * 3] = (Math.random() - 0.5) * 500; pos[i * 3 + 1] = 20 + Math.random() * 160; pos[i * 3 + 2] = -1100 - Math.random() * 900; }
@@ -613,18 +671,19 @@ function startHost(V) {
         }
       }
     });
-    // 구름 바다: 길을 따라 구름 덩어리를 깔아요
-    for (let i = 0; i < PUFFN; i++) {
-      const zz = 60 - (i / PUFFN) * (L + 140), xx = (rnd() * 2 - 1) * 110, s = 2.5 + rnd() * 5;
-      dummy.position.set(xx, -1 + rnd() * 1.2, zz + rnd() * 6); dummy.scale.set(s * 1.4, s * 0.6, s); dummy.updateMatrix(); puffMesh.setMatrixAt(pi++, dummy.matrix);
-    }
-    puffMesh.instanceMatrix.needsUpdate = true;
-    // 높이 뜬 구름
-    for (let i = 0; i < 60; i++) {
-      const cg = new THREE.Group(), zz = -rnd() * L, side = rnd() < 0.5 ? -1 : 1;
-      for (let j = 0; j < 4; j++) S(cg, '#ffffff', j * 2.2 - 3, rnd(), rnd() - 0.5, 2 + rnd() * 1.5);
-      cg.position.set(side * (HW + 8 + rnd() * 60), 10 + rnd() * 35, zz); courseGroup.add(cg);
-    }
+    // 구름 바다: 아래엔 솜구름을 촘촘히, 옆 하늘엔 뭉게구름 덩어리를 띄워요
+    cloudLayers.forEach((pm, li) => {
+      const a = pm.geometry.attributes.position.array, n = pm.userData.n;
+      for (let i = 0; i < n; i++) {
+        if (li < 3) { a[i * 3] = (rnd() * 2 - 1) * 130; a[i * 3 + 1] = -2.5 + li * 0.6 + rnd() * 1.6; a[i * 3 + 2] = 80 - rnd() * (L + 260); }
+        else {
+          const c = Math.floor(i / 5), cr = mulberry(courseSeed + c * 7919), side = cr() < 0.5 ? -1 : 1;
+          const cx0 = side * (HW + 14 + cr() * 70), cy0 = 14 + cr() * 34, cz0 = 40 - cr() * (L + 200);
+          a[i * 3] = cx0 + (rnd() - 0.5) * 16; a[i * 3 + 1] = cy0 + (rnd() - 0.5) * 5; a[i * 3 + 2] = cz0 + (rnd() - 0.5) * 8;
+        }
+      }
+      pm.geometry.attributes.position.needsUpdate = true;
+    });
     buildSky();
   }
   // 밤하늘 별자리: 선 위에 인원 수만큼 별 자리를 고르게 놓아요
@@ -683,15 +742,21 @@ function startHost(V) {
 
   /* ---------- 소리: 파일 없이 게임 안에서 만들어요 ---------- */
   const SND = (() => {
-    let ac = null, master, musicG, noiseBuf, on = true, musicTimer = 0, nextT = 0, beat = 0, night = false;
+    let ac = null, master, musicG, noiseBuf, on = true, song = null, songWant = false; const windN = [];
     const last = {};
     function init() {
       if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
       try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) { ac = null; return; }
       master = ac.createGain(); master.gain.value = on ? 0.7 : 0; master.connect(ac.destination);
-      musicG = ac.createGain(); musicG.gain.value = 0.12; musicG.connect(master);
-      const len = ac.sampleRate * 2; noiseBuf = ac.createBuffer(1, len, ac.sampleRate);
+            const len = ac.sampleRate * 2; noiseBuf = ac.createBuffer(1, len, ac.sampleRate);
       const d = noiseBuf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      // 하늘을 가르는 바람 소리 (빠를수록, 바람 골짜기에서 커져요)
+      for (const [type, fq, q] of [['bandpass', 600, 0.6], ['lowpass', 220, 0.7]]) {
+        const src = ac.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+        const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = fq; f.Q.value = q;
+        const g = ac.createGain(); g.gain.value = 0; src.connect(f); f.connect(g); g.connect(master); src.start();
+        windN.push({f, g, fq});
+      }
     }
     function tone(freq, t0, dur, type, vol, to, dest) {
       const o = ac.createOscillator(), g = ac.createGain();
@@ -719,31 +784,31 @@ function startHost(V) {
         case 'bump': noise(t, 0.3, 'lowpass', 1400, 200, 0.4); tone(300, t, 0.25, 'sine', 0.3, 120); break;
         case 'stage': [523, 659, 784, 1047].forEach((f, i) => tone(f, t + i * 0.09, 0.22, 'square', 0.13)); break;
         case 'lock': [1568, 2093, 2637, 3136].forEach((f, i) => tone(f, t + i * 0.05, 0.2, 'sine', 0.16)); break;
-        case 'wind': noise(t, 0.9, 'bandpass', 300, 1200, 0.25); break;
+        case 'wind': noise(t, 1.4, 'bandpass', 250, 1400, 0.35); break;
+        case 'flap': noise(t, 0.22, 'bandpass', 900, 300, 0.12); break;
         case 'done': [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, t + i * 0.13, i === 6 ? 0.8 : 0.16, 'square', 0.16)); break;
       }
     }
-    const MEL = [76,0,79,81, 79,76,74,0, 72,74,76,79, 76,0,74,0, 76,0,79,84, 83,81,79,76, 74,76,79,76, 72,0,0,0];
-    const NMEL = [72,0,76,0, 79,0,76,0, 74,0,77,0, 81,0,77,0, 72,0,76,0, 79,0,84,0, 83,0,79,0, 77,0,0,0];
-    const BAS = [48,55,52,55, 53,57,53,57, 48,55,52,55, 43,50,47,50];
-    const mf = n => 440 * Math.pow(2, (n - 69) / 12);
+    // 노래는 선생님이 고른 파일만 틀어요 (없으면 바람 소리만)
     function music(start) {
-      clearInterval(musicTimer); musicTimer = 0;
-      if (!start || !ac) return;
-      const sp = 60 / 140 / 2; nextT = ac.currentTime + 0.05; beat = 0;
-      musicTimer = setInterval(() => {
-        while (nextT < ac.currentTime + 0.3) {
-          const mel = night ? NMEL : MEL, m = mel[beat % mel.length];
-          if (m) tone(mf(m), nextT, sp * (night ? 1.6 : 0.85), night ? 'sine' : 'square', night ? 0.5 : 0.33, null, musicG);
-          if (beat % 2 === 0) tone(mf(BAS[(beat / 2) % BAS.length]), nextT, sp * 1.7, 'triangle', 0.55, null, musicG);
-          if (!night && beat % 2 === 1) noise(nextT, 0.05, 'highpass', 7000, 6000, 0.22, musicG);
-          nextT += sp; beat++;
-        }
-      }, 80);
+      songWant = !!start;
+      if (!song) return;
+      if (start && on) { const pr = song.play(); if (pr && pr.catch) pr.catch(() => {}); } else song.pause();
     }
-    function toggle() { on = !on; if (master) master.gain.value = on ? 0.7 : 0; return on; }
-    if (VIEW) return {init() {}, play() {}, music() {}, toggle() {}, night() {}, isOn:() => false};
-    return {init, play, music, toggle, night(v) { night = v; }, isOn:() => on};
+    function setSong(file) {
+      if (song) { song.pause(); URL.revokeObjectURL(song.src); }
+      song = new Audio(URL.createObjectURL(file)); song.loop = true; song.volume = 0.75;
+      if (songWant) music(true);
+    }
+    function wind(level, gust) {
+      if (!ac || !windN.length) return;
+      const t = ac.currentTime, lv = on ? level : 0;
+      windN[0].g.gain.setTargetAtTime(lv * 0.32 + gust * 0.2, t, 0.3); windN[0].f.frequency.setTargetAtTime(380 + level * 900 + gust * 600, t, 0.3);
+      windN[1].g.gain.setTargetAtTime(lv * 0.45, t, 0.4);
+    }
+    function toggle() { on = !on; if (master) master.gain.value = on ? 0.7 : 0; if (song) { if (on && songWant) song.play().catch(() => {}); else song.pause(); } return on; }
+    if (VIEW) return {init() {}, play() {}, music() {}, toggle() {}, wind() {}, setSong() {}, isOn:() => false};
+    return {init, play, music, toggle, wind, setSong, isOn:() => on};
   })();
   addEventListener('pointerdown', () => SND.init(), true);
   addEventListener('keydown', () => SND.init(), true);
@@ -866,12 +931,13 @@ function startHost(V) {
     $('#modeBtn').onclick = () => { mode = (mode + 1) % MODES.length; modeLabel(); buildCourse(); };
     modeLabel();
     $('#endBtn').onclick = finish;
+    $('#songFile').onchange = e => { const f = e.target.files && e.target.files[0]; if (!f) return; SND.init(); SND.setSong(f); $('#songName').textContent = '🎵 ' + f.name.replace(/\.[^.]+$/, ''); };
     $('#startBtn').onclick = start;
   }
 
   /* ---------- 비행 흐름 ---------- */
   function setPhase(p) {
-    if (p !== 'fly' && p !== 'count') SND.music(false);
+    if (p === 'lobby') { SND.music(false); SND.wind(0, 0); }
     phase = p; for (const q of players.values()) tell(q, {t:'phase', p, late:q.late && p !== 'lobby'});
     if (VIEW) return;
     $('#lobby').hidden = p !== 'lobby';
@@ -905,7 +971,7 @@ function startHost(V) {
     tellAll(courseMsg()); setPhase('count'); drawProg();
     let n = 3; const cnt = $('#count'); cnt.hidden = false;
     const tick = () => {
-      SND.play(n > 0 ? 'count' : 'go'); if (n === 0) { SND.night(false); SND.music(true); }
+      SND.play(n > 0 ? 'count' : 'go'); if (n === 0) SND.music(true);
       cnt.textContent = n > 0 ? n : '출발!'; cnt.classList.remove('pop'); void cnt.offsetWidth; cnt.classList.add('pop');
       if (n === 0) { setPhase('fly'); setTimeout(() => cnt.hidden = true, 900); return; }
       n--; setTimeout(tick, 1000);
@@ -917,7 +983,7 @@ function startHost(V) {
   }
   function finish() {
     if (phase !== 'fly') return;
-    setPhase('done'); SND.play('done');
+    setPhase('done'); SND.play('done'); SND.wind(0.15, 0);
     const list = rosterList.slice().sort((a, b) => b.stars - a.stars);
     const on = slots.filter(s => s.who).length, sh = SHAPES[shape];
     $('#resTitle').innerHTML = on === slots.length ? `🎉 우리 반 ${esc(sh.name)} 완성!<small>걸린 시간 ${Math.round(doneT)}초 · 별 ${slots.length}개 모두 반짝</small>` : `${esc(sh.name)} 별 ${on} / ${slots.length}개 반짝!<small>다음엔 다 같이 채워 봐요</small>`;
@@ -1028,7 +1094,7 @@ function startHost(V) {
         if (d > 0.01 && d < 2.4) { const push = (2.4 - d) / 2; a.x -= dx / d * push; b.x += dx / d * push; a.y -= dy / d * push * 0.5; b.y += dy / d * push * 0.5; }
       }
       const si = stages.findIndex(st => leadZ <= st.z0 && leadZ > st.z1);
-      if (si > stageIdx) { stageIdx = si; showToast(`${si + 1}구간 ${stages[si].name}: ${stages[si].say}`, stages[si].color); if (si === 2) SND.play('wind'); if (si === 3) { SND.night(true); } }
+      if (si > stageIdx) { stageIdx = si; showToast(`${si + 1}구간 ${stages[si].name}: ${stages[si].say}`, stages[si].color); if (si === 2) SND.play('wind'); }
       if (firstFin && !skyT) {
         skyT = raceT; $('#prog').hidden = true; $('#skyCard').hidden = false;
         showToast(`⭐ ${SHAPES[shape].name}을 완성해요!`, '#1d3b70');
@@ -1044,6 +1110,10 @@ function startHost(V) {
         for (const s of slots) puff(s.x, s.y, ZF, s.who.color, 6, 4, 0.9);
         setTimeout(finish, 5500);
       }
+      const avgV = alive.length ? alive.reduce((s, p) => s + p.speed, 0) / alive.length / VF : 0.15;
+      const inWind = winds.some(w => leadZ < w.z0 && leadZ > w.z1) ? 1 : 0;
+      SND.wind(clamp(avgV, 0, 1.4) * (skyT ? 0.4 : 1), inWind);
+      if (list.some(p => p.vis && p.vis.flap && !p.bot)) SND.play('flap');
       $('#timeTxt').textContent = Math.max(0, raceT).toFixed(1) + '초';
     }
     // 고리 반짝, 바람 줄, 먼지
@@ -1065,10 +1135,11 @@ function startHost(V) {
       p.mesh.position.set(p.x, p.y, p.z);
       const u = p.body.userData, v = p.vis || {steer:0, flap:0};
       const lobby = phase === 'lobby' || p.late;
-      const fs = lobby ? 6 : v.flap ? 18 : p.slot >= 0 ? 5 : 8, amp = v.flap ? 0.75 : p.slot >= 0 ? 0.25 : 0.45;
+      const fs = lobby ? 4 : v.flap ? 13 : p.slot >= 0 ? 3.5 : 5, amp = v.flap ? 0.7 : p.slot >= 0 ? 0.22 : 0.35;
       p.wph = (p.wph || 0) + dt * fs;
-      for (const w of u.wings) w.pv.rotation.z = w.s * (Math.sin(p.wph) * amp + 0.1);
-      u.tail.rotation.y = Math.sin(t * 3 + p.x) * 0.3;
+      for (const w of u.wings) { w.pv.rotation.z = w.s * (Math.sin(p.wph) * amp + 0.38); w.pv.rotation.y = w.s * -0.18; }
+      u.tailJ.forEach((j, i) => { j.rotation.y = Math.sin(t * 3 + p.x - i * 0.7) * 0.22; j.rotation.x = Math.sin(t * 2.2 + p.z - i * 0.5) * 0.06; });
+      u.head.rotation.x = Math.sin(t * 2 + p.x) * 0.06;
       if (lobby) { p.mesh.position.y = p.y + Math.sin(t * 2 + p.x) * 0.5; p.mesh.rotation.set(0, Math.sin(t + p.z) * 0.3, 0); }
       else {
         p.mesh.rotation.order = 'YXZ';
@@ -1076,7 +1147,7 @@ function startHost(V) {
         p.mesh.rotation.x = clamp((p.vy || 0) * 0.04, -0.35, 0.35);
         p.mesh.rotation.y = -(v.steer || 0) * 0.15;
       }
-      if (p.boostT > 0 && Math.random() < 0.5) puff(p.x, p.y + 1, p.z + 2, p.color, 1, 0.6, 0.4);
+      if (p.boostT > 0 && !(VIEW && p === me) && Math.random() < 0.5) puff(p.x, p.y + 1, p.z + 2, p.color, 1, 0.6, 0.4);
       if (p.pop) { p.popT -= dt; p.pop.position.y = 5.6 + (1 - p.popT) * 1.5; p.pop.material.opacity = clamp(p.popT * 2, 0, 1); if (p.popT <= 0) { p.mesh.remove(p.pop); p.pop = null; } }
     }
     // 하늘색과 카메라
@@ -1086,7 +1157,7 @@ function startHost(V) {
       focusZ = m0.z;
       if (m0.fin) { pos = new THREE.Vector3(m0.x, m0.y + 2.6, m0.z + 11); look = new THREE.Vector3(m0.x * 0.8, Math.max(m0.y + 1, 8), ZF - 14); }
       else { pos = new THREE.Vector3(m0.x * 0.85, m0.y + 3.6, m0.z + 11); look = new THREE.Vector3(m0.x, m0.y + 0.5, m0.z - 20); }
-    } else if (phase === 'lobby') { pos = new THREE.Vector3(0, 12, 34); look = new THREE.Vector3(0, 7, 0); focusZ = 0; }
+    } else if (phase === 'lobby') { pos = Q.get('cam') === 'near' ? new THREE.Vector3(-9, 6.5, 13) : Q.get('cam') === 'side' ? new THREE.Vector3(-22, 8, -2) : new THREE.Vector3(0, 12, 34); look = Q.get('cam') === 'side' ? new THREE.Vector3(-8, 6, 4) : new THREE.Vector3(0, 7, 0); focusZ = 0; }
     else if (skyT || (phase === 'done' && firstFin)) { pos = new THREE.Vector3(0, 15, ZF + 54); look = new THREE.Vector3(0, 15, ZF - 6); focusZ = ZF; }
     else {
       const r = list.filter(p => !p.fin).sort((a, b) => a.z - b.z);
@@ -1103,7 +1174,8 @@ function startHost(V) {
     const [sk, fg, night] = skyAt(focusZ);
     skyCol.setHex(sk); scene.fog.color.setHex(fg);
     starPts.material.opacity = night * 0.95; hemi.intensity = 0.85 - night * 0.3;
-    puffMesh.material.color.setHex(night > 0.5 ? 0x9fa8d8 : 0xffffff); floor.material.color.setHex(night > 0.5 ? 0x8a93c8 : 0xf2f8ff);
+    const cc = new THREE.Color(0xffffff).lerp(new THREE.Color(0x7e88c4), night); for (const pm of cloudLayers) pm.material.color.copy(cc);
+    floor.material.color.setHex(0xe8f3ff).lerp(new THREE.Color(0x5a6399), night);
     // 순위표와 폰 알림
     hudTimer -= dt; rankTimer -= dt;
     if (!VIEW && (phase === 'fly' || phase === 'count')) { snapT -= dt; if (snapT <= 0) { snapT = 0.1; sendSnap(); } }
