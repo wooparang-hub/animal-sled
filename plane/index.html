@@ -32,7 +32,7 @@ input{font:inherit}
 #stage{position:fixed;inset:0}
 #stage canvas{display:block;width:100%;height:100%}
 .card{background:rgba(255,255,255,.93);border-radius:24px;box-shadow:0 10px 30px rgba(29,59,112,.25)}
-#lobby{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:16px;padding:20px 24px;pointer-events:none}
+#lobby{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:16px;padding:40px 24px 20px;pointer-events:none}
 #lobby > *{pointer-events:auto}
 #lobby h1{grid-column:1/-1;margin:0;font-size:clamp(32px,4.2vw,58px);line-height:1.05;color:#fff;text-shadow:0 4px 0 var(--deep),0 0 18px rgba(29,59,112,.4);font-weight:400;pointer-events:none}
 #lobby h1 small{display:block;font-size:.42em;text-shadow:0 2px 0 var(--deep)}
@@ -103,15 +103,17 @@ input{font:inherit}
   </div>
 
 <style>
-#topbar{position:fixed;top:16px;left:16px;padding:10px 18px;font-size:20px;display:flex;gap:16px;align-items:center}
+#topbar{position:fixed;top:48px;left:16px;padding:10px 18px;font-size:20px;display:flex;gap:16px;align-items:center}
 #topbar button{min-height:40px;padding:6px 14px;font-size:16px}
 #timeTxt{min-width:4.2em;font-variant-numeric:tabular-nums}
-#prog{position:fixed;top:16px;left:50%;transform:translateX(-50%);width:min(46vw,640px);padding:8px 12px 10px}
+#addr{position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:30;background:var(--deep);color:#fff;border-radius:0 0 16px 16px;padding:4px 18px 6px;font-size:clamp(15px,1.5vw,20px);white-space:nowrap;max-width:96vw;overflow:hidden;text-overflow:ellipsis;box-shadow:0 4px 14px rgba(0,0,0,.25);pointer-events:none}
+#addr b{font-weight:400;color:var(--gold);letter-spacing:2px}
+#prog{position:fixed;top:48px;left:50%;transform:translateX(-50%);width:min(46vw,640px);padding:8px 12px 10px}
 #pbar{display:flex;border-radius:10px;overflow:hidden;font-size:13px;color:#fff}
 #pbar span{padding:3px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
 #ptrack{position:relative;height:16px;margin-top:4px}
 #pdots i{position:absolute;top:2px;width:12px;height:12px;margin-left:-6px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 2px rgba(0,0,0,.3)}
-#hud{position:fixed;top:16px;right:16px;width:250px;padding:10px 12px;max-height:calc(100% - 140px);overflow:hidden}
+#hud{position:fixed;top:48px;right:16px;width:250px;padding:10px 12px;max-height:calc(100% - 170px);overflow:hidden}
 #hud h3{margin:0 0 6px;font-weight:400;font-size:18px;display:flex;justify-content:space-between}
 .row{display:grid;grid-template-columns:30px 22px minmax(0,1fr) auto;align-items:center;gap:4px;font-size:17px;line-height:1.5}
 .row b{font-weight:400;color:#5d7b93;text-align:right;padding-right:4px}
@@ -138,6 +140,7 @@ input{font:inherit}
 #count.pop{animation:pop .9s ease-out}
 @keyframes pop{0%{transform:scale(.4);opacity:0}25%{transform:scale(1.1);opacity:1}100%{transform:scale(1);opacity:.9}}
 </style>
+  <div id="addr" hidden></div>
   <div id="topbar" class="card" hidden><span id="timeTxt">0.0초</span><button class="sndBtn">소리</button><button id="endBtn">비행 끝내기</button></div>
   <div id="prog" class="card" hidden><div id="pbar"></div><div id="ptrack"><div id="pdots"></div></div></div>
   <div id="hud" class="card" hidden><h3>지금 순서 <span id="hudN"></span></h3><div id="rows"></div></div>
@@ -149,7 +152,7 @@ input{font:inherit}
   <div id="count" hidden></div>
 
 <style>
-#results{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;gap:14px;padding:22px;background:rgba(16,24,60,.6);overflow:auto}
+#results{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;gap:14px;padding:46px 22px 22px;background:rgba(16,24,60,.6);overflow:auto}
 #results h2{margin:0;color:#fff;font-size:clamp(34px,4.6vw,60px);font-weight:400;text-shadow:0 4px 0 var(--deep);text-align:center}
 #results h2 small{display:block;font-size:.45em;color:var(--gold)}
 #resStat{max-width:900px;padding:10px 22px;font-size:clamp(18px,1.8vw,24px);text-align:center}
@@ -211,7 +214,7 @@ input{font:inherit}
 #friends{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;align-content:start}
 #friends button{font-size:20px;min-height:56px;border-left:8px solid var(--c);padding:6px 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* 폰 3D 화면: 화면 가득 내 비행기, 버튼은 아래에 */
-body.view #lobby,body.view #topbar,body.view #hud,body.view #prog,body.view #toast,body.view #count,body.view #results,body.view #skyCard,body.view #feed,body.view #stats,body.view #setCard,body.view #backBtn{display:none!important}
+body.view #lobby,body.view #addr,body.view #topbar,body.view #hud,body.view #prog,body.view #toast,body.view #count,body.view #results,body.view #skyCard,body.view #feed,body.view #stats,body.view #setCard,body.view #backBtn{display:none!important}
 body.view #finale{top:3%}
 body.view #finale b{font-size:24px}body.view #finale span{font-size:16px}
 body.flying #pad{background:transparent;pointer-events:none;padding:0}
@@ -1222,9 +1225,10 @@ function startHost(V) {
     $('#codeTxt').textContent = code;
     const url = location.origin + location.pathname + '?room=' + code + (LOCAL ? '&local=1' : '');
     $('#url').textContent = url; $('#qr').innerHTML = '';
+    const ad = $('#addr'); ad.hidden = false; ad.innerHTML = `📱 들어오는 주소: ${esc(url.replace(/^https?:\/\//, ''))} · 방 번호 <b>${code}</b>`;
     const st = $('#net'); st.className = ''; st.textContent = '연결 준비 중…';
     if (PREVIEW) {
-      $('#url').textContent = REAL;
+      $('#url').textContent = REAL; $('#addr').innerHTML = `📱 진짜 게임 주소: ${REAL}`;
       $('#qr').innerHTML = '<div class="pv">여기는 미리보기예요.<br>진짜 게임은 인터넷 창에서<br><b>' + REAL + '</b><br>을 열어 주세요</div>';
       st.className = 'bad'; st.textContent = '미리보기에서는 폰이 들어올 수 없어요. 봇으로만 연습해 보세요';
       net = {send() {}, close() {}}; return;
