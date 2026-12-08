@@ -63,10 +63,20 @@ footer{text-align:center;color:#6b879d;font-size:15px;padding:0 16px 32px}
     {href:'tag/', name:'동물 얼음땡', desc:'술래를 피해 달리다 "얼음!", 친구가 닿으면 "땡!" 술래에게 닿으면 술래가 바뀌어요. 끝나면 술래는 벌칙 춤!', tags:['최대 40명', '꾸미기 50가지 넘게', '춤 8가지'], art:'tag'},
     {href:'olympic/', name:'교실 올림픽', desc:'모둠 대항 3D 올림픽! 수영·달리기·이어달리기·허들을 톡톡 누르기로 한 판, 과학 퀴즈로 한 판. 맞히면 부스터, 끝나면 메달 시상식!', tags:['최대 6모둠', '모둠 태블릿 QR', '8경기 약 15분'], art:'olympic'},
     {href:'balance/', name:'골라골라 과학 밸런스', desc:'둘 중 하나만 골라! 각자 태블릿으로 빨강·파랑을 누르면 TV에서 동물들이 우르르 달려가요. 초능력 문제, 과학 한 줄 반전, 🎤 인터뷰까지!', tags:['한 명당 태블릿 하나', '30문제 약 20분', '정답 없는 과학'], art:'balance'},
+    {href:'plane/', name:'종이비행기 졸업 레이스', desc:'교실 창문에서 종이비행기를 날려 운동장·마을·구름 위까지! 좋은 말은 모으고 나쁜 말 먹구름은 피해요. 모은 칭찬은 친구에게 보내고, 마지막엔 다 같이 하늘에 우리 반 졸업 문구를 써요.', tags:['최대 30명', '좋은 말 · 칭찬 보내기', '1~6반 졸업 문구'], art:'plane'},
     {href:'dragon/', name:'꼬마 용 비행 학교', desc:'폰을 기울여 꼬마 용을 날려요! 구름 바다·무지개 계곡·바람 골짜기를 지나며 고리를 통과해 별을 모으고, 마지막엔 다 같이 밤하늘 별자리를 완성해요.', tags:['최대 30명', '폰 기울이기 + 날갯짓', '별자리 함께 만들기'], art:'dragon'},
     {href:'liar/', name:'과학 라이어 게임', desc:'선생님이 단원을 고르면 모둠 태블릿이 QR로 들어와요. 태블릿을 돌려 가며 내 카드만 몰래 보고, 한 명만 다른 낱말인 라이어를 찾아라! 찾은 모둠은 점수판에 +1', tags:['최대 8모둠', '모둠 태블릿 QR', '6학년 과학 9단원'], art:'liar'}
   ];
   const ART = {
+    plane: `<svg viewBox="0 0 320 180" aria-hidden="true">
+      <defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6a78d0"/><stop offset=".7" stop-color="#ffcf9e"/></linearGradient></defs>
+      <rect width="320" height="180" fill="url(#pg)"/><circle cx="70" cy="120" r="26" fill="#fff3c4" opacity=".9"/>
+      <path d="M0 150 Q40 128 80 146 T160 140 T240 144 T320 136 V180 H0Z" fill="#fff"/>
+      <text x="160" y="62" text-anchor="middle" font-family="Jua, sans-serif" font-size="34" fill="#ff8fb0" stroke="#fff" stroke-width="2" paint-order="stroke">멋진 2반</text>
+      <text x="160" y="98" text-anchor="middle" font-family="Jua, sans-serif" font-size="30" fill="#7cc4ff" stroke="#fff" stroke-width="2" paint-order="stroke">졸업 축하해</text>
+      ${[[95,140,'#ffa8c8',1],[170,128,'#8fd0ff',.85],[240,142,'#ffe066',.9]].map(([x,y,c,k]) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M-30 6 L28 -2 L-22 -14Z" fill="${c}" stroke="#fff" stroke-width="1.5"/><path d="M-30 6 L28 -2 L-12 12Z" fill="${c}" opacity=".75"/><circle cx="-4" cy="-14" r="5" fill="#ffdcbc"/><rect x="-10" y="-22" width="12" height="3" fill="#1b1b2a" transform="rotate(-8 -4 -20)"/><ellipse cx="-4" cy="-6" rx="4" ry="5" fill="#ff5c8a"/></g>`).join('')}
+      <rect x="198" y="104" width="54" height="20" rx="10" fill="#ffd23f"/><text x="225" y="119" text-anchor="middle" font-family="Jua, sans-serif" font-size="12" fill="#9a3412">♥ 고마워</text>
+    </svg>`,
     dragon: `<svg viewBox="0 0 320 180" aria-hidden="true">
       <rect width="320" height="180" fill="#1c2350"/>
       ${[[30,20],[70,50],[120,15],[250,30],[290,60],[200,12],[160,40]].map(([x,y]) => `<circle cx="${x}" cy="${y}" r="1.6" fill="#fff"/>`).join('')}
