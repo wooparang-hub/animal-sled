@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>과학 밸런스 게임 - 내 태블릿</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="net.js"></script>
+<style>
+:root{--bg:#2a1b5e;--red:#ff4f5e;--red2:#c92a3a;--blue:#3d8bff;--blue2:#1f5fc9;--sun:#ffd23f;--ink:#1d1440;--muted:#6b6194}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;color:#fff;font-family:Jua,'Malgun Gothic',sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+body{background:var(--bg);display:flex;flex-direction:column;padding:2.5vmin;gap:2.5vmin}
+button{font-family:inherit}
+#top{display:flex;align-items:center;gap:2.5vmin}
+#me{font-size:6vmin;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#me .a{font-size:9vmin;vertical-align:middle}
+#info{margin-left:auto;text-align:right;flex:none;font-size:4vmin}
+#conn{font-size:3.2vmin;background:rgba(255,255,255,.15);border-radius:99px;padding:.6vmin 2vmin}
+main{flex:1;min-height:0;display:flex;flex-direction:column;gap:2.5vmin}
+.panel{background:#fff;color:var(--ink);border-radius:3vmin;padding:3vmin 4vmin;box-shadow:0 1.2vmin 0 rgba(0,0,0,.25)}
+.wait{flex:1;display:grid;place-content:center;text-align:center;gap:2vmin}
+.wait .em{font-size:22vmin;line-height:1}
+.wait h1{font-weight:400;font-size:9vmin;margin:0;word-break:keep-all;line-height:1.2}
+.wait p{font-size:5vmin;color:var(--muted);margin:0;word-break:keep-all}
+/* 들어오기 */
+.join{flex:1;display:flex;flex-direction:column;gap:2.5vmin;overflow:auto}
+.join h1{margin:0;font-weight:400;font-size:7vmin}
+.join input{font:inherit;font-size:7vmin;padding:1.5vmin 3vmin;border-radius:2vmin;border:.6vmin solid #ddd6ff;width:100%;color:var(--ink)}
+.join input:focus{outline:none;border-color:#7a4cff}
+.anis{display:grid;grid-template-columns:repeat(6,1fr);gap:1.5vmin}
+.anis button{font-size:9vmin;border:.6vmin solid transparent;border-radius:2vmin;background:#f4f1ff;padding:1vmin 0;line-height:1.2}
+.anis button.on{border-color:#7a4cff;background:#fff3c4}
+.go{font-size:7vmin;border:0;border-radius:2.5vmin;padding:2vmin;background:var(--sun);color:var(--ink);box-shadow:0 1vmin 0 #b8901a}
+.go:disabled{opacity:.4}
+/* 고르기 */
+#count{text-align:center;font-size:6vmin;color:var(--sun)}
+#count small{color:#fff;font-size:4vmin;margin-left:2vmin}
+.sp{display:block;text-align:center;font-size:5vmin;background:var(--sun);color:var(--ink);border-radius:99px;padding:.6vmin 0}
+.picks{flex:1;display:flex;flex-direction:column;gap:3vmin;min-height:0}
+@media (orientation:landscape){.picks{flex-direction:row}}
+.pk{flex:1;border:0;border-radius:4vmin;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.5vmin;padding:2vmin 3vmin;
+  font-size:6.5vmin;line-height:1.2;word-break:keep-all;text-shadow:.3vmin .3vmin 0 rgba(0,0,0,.2);box-shadow:0 1.6vmin 0 var(--d);background:var(--c);transition:transform .1s,filter .2s,opacity .2s;position:relative}
+.pk .e{font-size:16vmin;line-height:1}
+.pk.A{--c:var(--red);--d:var(--red2)}.pk.B{--c:var(--blue);--d:var(--blue2)}
+.pk.on{transform:translateY(1vmin);box-shadow:0 .6vmin 0 var(--d),0 0 0 1.4vmin var(--sun)}
+.pk.off{filter:saturate(.3);opacity:.55}
+.pk .chk{position:absolute;top:2vmin;right:3vmin;font-size:8vmin;display:none}
+.pk.on .chk{display:block}
+.hint{text-align:center;font-size:4vmin;color:#cfc8f5;min-height:5vmin}
+.res{flex:1;display:grid;place-content:center;text-align:center;gap:2vmin;border-radius:4vmin;padding:4vmin}
+.res.A{background:var(--red)}.res.B{background:var(--blue)}.res.N{background:#5a4c99}
+.res .em{font-size:20vmin;line-height:1}
+.res h1{font-weight:400;font-size:9vmin;margin:0;word-break:keep-all}
+.res p{font-size:5.4vmin;margin:0;word-break:keep-all}
+.mic{background:var(--sun);color:var(--ink);animation:glow 1s ease-in-out infinite alternate}
+.mic p{color:var(--ink)}
+@keyframes glow{to{box-shadow:0 0 0 2vmin rgba(255,210,63,.4)}}
+.change{font-size:4vmin;color:#cfc8f5;background:none;border:0;text-decoration:underline;padding:1vmin}
+</style>
+</head>
+<body>
+<div id="top"><span id="me">⚖️ 과학 밸런스</span><div id="info"><span id="conn">연결하는 중…</span></div></div>
+<main id="main"></main>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const ANIS = ['🐶', '🐱', '🐰', '🦊', '🐻', '🐼', '🐨', '🐯', '🦁', '🐮', '🐷', '🐸', '🐵', '🐧', '🐹', '🦄', '🐙', '🦖'];
+const room = new URLSearchParams(location.search).get('room');
+const store = NET.mode === 'local' ? sessionStorage : localStorage;   // 한 컴퓨터 탭끼리 시험할 때는 탭마다 다른 아이
+const saved = JSON.parse(store.getItem('balance-me') || '{}');
+const my = { sid: saved.sid || Math.random().toString(36).slice(2), name: saved.name || '', ani: saved.ani || '', joined: saved.joined || Date.now(), at: Date.now(), v: null };
+const tally = JSON.parse(sessionStorage.getItem('balance-tally-' + room) || '{}');   // 문제별로 내가 많은 편이었는지
+let st = null, dirty = true, screenKey = '';
+
+const wait = (em, h, p) => `<div class="panel wait"><div class="em">${em}</div><h1>${h}</h1><p>${p}</p></div>`;
+function show(key, html) { if (key === screenKey) return false; screenKey = key; $('#main').innerHTML = html; return true; }
+function save() { store.setItem('balance-me', JSON.stringify({ sid: my.sid, name: my.name, ani: my.ani, joined: my.joined })); }
+
+// ---------- 이름·동물 고르기 ----------
+function joinScreen() {
+  screenKey = 'join';
+  let ani = my.ani || ANIS[Math.floor(Math.random() * ANIS.length)];
+  $('#main').innerHTML = `<div class="panel join">
+    <h1>✏️ 내 이름</h1><input id="nm" maxlength="6" placeholder="이름 (6글자까지)" value="${esc(my.name)}" autocomplete="off">
+    <h1>🐾 내 동물</h1><div class="anis">${ANIS.map(a => `<button data-a="${a}" class="${a === ani ? 'on' : ''}">${a}</button>`).join('')}</div>
+    <button class="go" id="enter">들어가기 ▶</button></div>`;
+  const nm = $('#nm'), btn = $('#enter');
+  const upd = () => { btn.disabled = !nm.value.trim(); };
+  nm.oninput = upd; upd();
+  $('.anis').onclick = e => { const b = e.target.closest('button'); if (!b) return; ani = b.dataset.a; document.querySelectorAll('.anis button').forEach(x => x.classList.toggle('on', x === b)); };
+  btn.onclick = () => { if (!nm.value.trim()) return; my.name = nm.value.trim().slice(0, 6); my.ani = ani; save(); dirty = true; screenKey = ''; render(); };
+}
+
+// ---------- 화면 ----------
+function render() {
+  if (!my.name) return screenKey === 'join' ? null : joinScreen();
+  $('#me').innerHTML = `<span class="a">${my.ani}</span> ${esc(my.name)}`;
+  if (!st) return show('conn', wait('📡', 'TV와 연결하는 중…', 'TV 화면이 켜져 있는지 확인해요'));
+  $('#conn').textContent = st.n ? `${st.n} / ${st.total}` : '✅ 연결됐어요';
+  const P = st.phase;
+  if (P === 'lobby') return show('lobby', wait(my.ani, '들어왔어요!', 'TV에 내 동물이 보이나요?<br>선생님이 시작할 때까지 기다려요') + `<button class="change" onclick="joinScreen()">이름·동물 바꾸기</button>`);
+  if (P === 'stage') return show('stage' + st.stage.no, wait(st.stage.emoji, `${st.stage.no}단계<br>${esc(st.stage.title)}`, 'TV를 봐요! 곧 문제가 나와요'));
+  if (P === 'vote') {
+    const pick = my.v && my.v.k === st.qk ? my.v.pick : -1;
+    if (show('vote' + st.qk, `<div id="count"></div>${st.sp ? '<span class="sp">🦸 초능력 문제!</span>' : ''}
+      <div class="picks">
+        <button class="pk A" data-p="0"><span class="chk">✅</span><span class="e">${st.ea}</span>${esc(st.a)}</button>
+        <button class="pk B" data-p="1"><span class="chk">✅</span><span class="e">${st.eb}</span>${esc(st.b)}</button>
+      </div><div class="hint"></div>`)) {}
+    document.querySelectorAll('.pk').forEach(b => { const p = +b.dataset.p; b.classList.toggle('on', p === pick); b.classList.toggle('off', pick >= 0 && p !== pick); });
+    $('#count').innerHTML = `⏱ ${st.left}초<small>${pick < 0 ? '하나만 골라요!' : ''}</small>`;
+    $('.hint').textContent = pick < 0 ? '' : '시간 안에는 마음을 바꿔도 돼요';
+    return;
+  }
+  if (P === 'reveal') {
+    const pick = my.v && my.v.k === st.qk ? my.v.pick : -1, r = st.res || { a: 0, b: 0 };
+    const tot = r.a + r.b, mine = pick === 0 ? r.a : r.b, other = pick === 0 ? r.b : r.a;
+    if (st.mic && st.mic.sid === my.sid) return show('mic' + st.qk + st.mic.sid, `<div class="res mic"><div class="em">🎤</div><h1>${my.ani} 네 차례!</h1><p>${esc(st.mic.ask)}<br>큰 소리로 말해 줘!</p></div>`);
+    if (pick < 0) return show('rv' + st.qk + 'n', `<div class="res N"><div class="em">⏰</div><h1>시간이 지났어요</h1><p>다음 문제는 꼭 골라 봐요!<br>TV에서 과학 한 줄을 읽어요</p></div>`);
+    if (tot > 1 && mine !== other) { tally[st.qk] = mine > other ? 'same' : 'brave'; sessionStorage.setItem('balance-tally-' + room, JSON.stringify(tally)); }
+    const pct = tot ? Math.round(mine / tot * 100) : 0;
+    const [em, h] = tot < 2 ? ['👍', '골랐어요!'] : mine === other ? ['⚖️', '딱 반반!'] : mine > other ? ['🤝', '많은 편이에요!'] : ['🦄', '용감한 소수파!'];
+    return show('rv' + st.qk + pick + tot, `<div class="res ${pick ? 'B' : 'A'}"><div class="em">${em}</div><h1>${h}</h1>
+      <p>${esc(pick ? st.b : st.a)}<br>우리 반 ${mine}명(${pct}%)이 같은 편!</p><p style="opacity:.85">🔬 TV에서 과학 한 줄을 읽어요</p></div>`);
+  }
+  if (P === 'end') {
+    const v = Object.values(tally), same = v.filter(x => x === 'same').length, brave = v.filter(x => x === 'brave').length;
+    const [em, h] = brave > same ? ['🦄', '나는 독특한 생각왕 타입!'] : brave < same ? ['🤝', '나는 우리 반 마음 읽기 타입!'] : ['⚖️', '나는 딱 균형 잡힌 타입!'];
+    return show('end', wait(em, h, `많은 편 ${same}번 · 적은 편 ${brave}번<br>TV에서 시상식을 봐요!`));
+  }
+}
+
+$('#main').addEventListener('pointerdown', e => {
+  const b = e.target.closest('.pk');
+  if (!b || !st || st.phase !== 'vote') return;
+  e.preventDefault();
+  my.v = { k: st.qk, pick: +b.dataset.p }; dirty = true;
+  if (navigator.vibrate) navigator.vibrate(25);
+  render();
+});
+let wl = null;
+document.addEventListener('click', () => {
+  if (!wl && navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { wl = l; l.onrelease = () => wl = null; }).catch(() => {});   // 화면 꺼짐 방지
+});
+
+// ---------- 시작 ----------
+if (!room) {
+  $('#main').innerHTML = wait('🙈', 'QR 코드를 다시 찍어 주세요', 'TV 화면의 QR 코드를 찍으면 들어올 수 있어요');
+} else {
+  save(); render();
+  NET.onError = msg => { $('#conn').textContent = '⚠️ 연결이 안 돼요'; };
+  NET.on(`rooms/${room}/s`, v => { st = v; render(); });
+  NET.join(room, false);
+  setInterval(() => {
+    if (!my.name) return;
+    if (Date.now() - my.at > 3000) { my.at = Date.now(); dirty = true; }   // 3초마다 "저 여기 있어요"
+    if (dirty) { dirty = false; NET.set(`rooms/${room}/k/${my.sid}`, { ...my }); }
+  }, 200);
+}
+</script>
+</body>
+</html>

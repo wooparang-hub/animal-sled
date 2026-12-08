@@ -10,3 +10,4 @@
   - `chair/index.html`은 `src/chair/index.html`을 `src/chair/build.py`로 합친 결과예요 (라이브러리는 `src/sled/lib/` 것을 같이 써요).
   - 같은 컴퓨터 탭끼리 시험하려면 주소 끝에 `?local`을 붙여요.
 - 교실 올림픽(`olympic/`): TV(`index.html`)에 3D 경기장, 모둠 태블릿(`tablet.html`)은 TV의 모둠별 QR로 들어와요. 최대 6모둠, 8경기(놀이 경기 → 퀴즈 경기). 문제는 `olympic/questions.js`만 고치면 돼요. 연결은 `net.js`(PeerJS, `?local`이면 같은 컴퓨터 탭끼리).
+- 골라골라 과학 밸런스(`balance/`): TV(`index.html`)에 둘 중 하나 문제, 아이마다 태블릿(`tablet.html`)으로 TV QR 하나를 찍고 이름·동물을 골라 들어와요. 빨강·파랑을 누르면 TV에서 동물들이 고른 편으로 달려가고, 과학 한 줄 반전 해설과 🎤 인터뷰(초능력 문제는 "제일 먼저 뭘 할래?")가 나와요. 30문제 약 20분, 끝나면 시상식. 문제는 `balance/questions.js`만 고치면 돼요. 같은 컴퓨터 탭끼리 시험: 주소 끝에 `?local`.
