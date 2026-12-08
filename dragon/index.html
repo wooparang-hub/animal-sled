@@ -142,7 +142,7 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--hot);outline-of
 </div>
 
 <style>
-#pad{position:fixed;inset:0;display:flex;flex-direction:column;background:linear-gradient(#5bb8f0,#a8dcfa 60%,#fff 60%);padding:max(16px,env(safe-area-inset-top)) 18px max(16px,env(safe-area-inset-bottom))}
+#pad{position:fixed;inset:0;display:flex;flex-direction:column;background:linear-gradient(#4aa8e8,#8fcff5);padding:max(16px,env(safe-area-inset-top)) 18px max(16px,env(safe-area-inset-bottom))}
 #pad section{flex:1;display:flex;flex-direction:column;gap:12px;overflow:auto}
 #pad h1{margin:4px 0 0;color:#fff;font-weight:400;font-size:34px;text-align:center;text-shadow:0 3px 0 var(--deep)}
 #pad label{color:#fff;font-size:20px;text-shadow:0 2px 0 var(--deep)}
@@ -152,6 +152,13 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--hot);outline-of
 #kinds button i{width:44px;height:44px;border-radius:50%;background:var(--d);box-shadow:inset 0 -6px 0 rgba(0,0,0,.18);display:grid;place-items:center;font-style:normal;font-size:26px}
 #kinds button[aria-pressed=true]{background:var(--hot);color:#fff;box-shadow:0 4px 0 #c4501f}
 #joinBtn{font-size:28px;padding:16px;margin-top:auto}
+.pick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.pick button{padding:8px 0 6px;display:flex;flex-direction:column;align-items:center;gap:4px;min-height:80px;font-size:15px}
+.pick button i{font-style:normal;font-size:30px;line-height:1.2}
+.pick button i.sw{width:34px;height:34px;border-radius:50%;background:var(--d);box-shadow:inset 0 -4px 0 rgba(0,0,0,.2)}
+.pick button[aria-pressed=true]{background:var(--hot);color:#fff;box-shadow:0 4px 0 #c4501f}
+#rndBtn{font-size:20px}
+@media (orientation:landscape){.pick,#kinds{grid-template-columns:repeat(6,minmax(0,1fr))}}
 #padMsg{text-align:center;color:#8a3200;font-size:17px;min-height:24px}
 .me{text-align:center;padding:16px;margin-top:6px}
 .me .big{width:84px;height:84px;margin:0 auto 6px;border-radius:50%;background:var(--d);display:grid;place-items:center;font-size:54px;box-shadow:inset 0 -8px 0 rgba(0,0,0,.18)}
@@ -205,6 +212,15 @@ body.flying #btns button{min-height:80px;background:rgba(255,255,255,.6)}
     <input id="nameIn" maxlength="8" autocomplete="off" placeholder="이름 (8글자까지)">
     <label>내 용 색깔을 골라요</label>
     <div id="kinds"></div>
+    <label>용을 탈 내 모습 · 머리 모양</label>
+    <div class="pick" id="hairs"></div>
+    <label>머리 색</label>
+    <div class="pick" id="hcs"></div>
+    <label>모자 · 머리 장식</label>
+    <div class="pick" id="hats"></div>
+    <label>안경</label>
+    <div class="pick" id="gls"></div>
+    <button id="rndBtn">🎲 아무거나 꾸미기</button>
     <div id="padMsg"></div>
     <button id="joinBtn" class="go">들어가기</button>
   </section>
@@ -261,6 +277,19 @@ const KINDS = [
   {id:'violet',name:'별빛',c:'#9b6bff',b:'#e8dcff'},{id:'blossom',name:'벚꽃',c:'#ff7eb6',b:'#ffe3f0'},
   {id:'ice',name:'얼음',c:'#4fd0e2',b:'#e6fbff'},{id:'choco',name:'초코',c:'#a8714a',b:'#f2dcc4'}];
 const KD = Object.fromEntries(KINDS.map(k => [k.id, k]));
+// 용 위에 타는 아이 꾸미기 (종이비행기 졸업 레이스와 같아요)
+const HAIRS = [{id:'short', name:'짧은 머리', e:'👦'}, {id:'long', name:'긴 머리', e:'👩'}, {id:'pig', name:'양갈래', e:'👧'}, {id:'curl', name:'곱슬', e:'🧑‍🦱'},
+  {id:'bob', name:'단발', e:'💇'}, {id:'pony', name:'포니테일', e:'👱‍♀️'}, {id:'spike', name:'삐죽 머리', e:'🦔'}];
+const HD = Object.fromEntries(HAIRS.map(k => [k.id, k]));
+const HAIRCOLS = [{name:'검정', c:'#1e1a1a'}, {name:'갈색', c:'#4a2f20'}, {name:'밤색', c:'#7a4a2a'}, {name:'금발', c:'#e8c15a'}, {name:'분홍', c:'#ff8fb8'}, {name:'파랑', c:'#4f9dff'}, {name:'보라', c:'#9b6bff'}, {name:'초록', c:'#3fbf6a'}];
+const HATS = [{id:'grad', name:'학사모', e:'🎓'}, {id:'crown', name:'왕관', e:'👑'}, {id:'flower', name:'꽃 머리띠', e:'🌸'}, {id:'cat', name:'고양이 귀', e:'🐱'},
+  {id:'bunny', name:'토끼 귀', e:'🐰'}, {id:'ribbon', name:'큰 리본', e:'🎀'}, {id:'cap', name:'야구 모자', e:'🧢'}, {id:'beanie', name:'방울 모자', e:'🧶'},
+  {id:'pilot', name:'비행사', e:'🥽'}, {id:'wizard', name:'마법사', e:'🧙'}, {id:'chick', name:'병아리', e:'🐥'}, {id:'horn', name:'유니콘', e:'🦄'}];
+const HTD = Object.fromEntries(HATS.map(k => [k.id, k]));
+const GLASSES = [{id:'none', name:'없음', e:'🙂'}, {id:'round', name:'동그란 안경', e:'👓'}, {id:'sun', name:'선글라스', e:'🕶️'}, {id:'star', name:'별 안경', e:'⭐'}];
+const GLD = Object.fromEntries(GLASSES.map(k => [k.id, k]));
+const lookOf = o => { o = o || {}; return {hair:HD[o.hair] ? o.hair : 'short', hc:HAIRCOLS[o.hc] ? +o.hc : 0, hat:HTD[o.hat] ? o.hat : 'grad', gl:GLD[o.gl] ? o.gl : 'none'}; };
+const randLook = () => ({hair:HAIRS[Math.floor(Math.random() * HAIRS.length)].id, hc:Math.floor(Math.random() * HAIRCOLS.length), hat:HATS[Math.floor(Math.random() * HATS.length)].id, gl:GLASSES[Math.floor(Math.random() * GLASSES.length)].id});
 const COLORS = ['#ff4d4d','#2f80ed','#27ae60','#f2994a','#9b51e0','#ff6fb5','#00b8c4','#e6b800',
   '#7a4cff','#ff8a1f','#1abc9c','#e74c3c','#3d5afe','#8bc34a','#ff5e99','#00a3ff',
   '#c0392b','#6d4c41','#ffb300','#5e35b1','#43a047','#d81b60','#0097a7','#546e7a',
@@ -342,6 +371,16 @@ function startPad() {
   };
   drawKinds();
   $('#kinds').onclick = e => { const b = e.target.closest('button'); if (b) { kind = b.dataset.k; drawKinds(); } };
+  let look = lookOf(saved.look);
+  const drawPick = () => {
+    $('#hairs').innerHTML = HAIRS.map(k => `<button data-v="${k.id}" aria-pressed="${k.id === look.hair}"><i>${k.e}</i>${k.name}</button>`).join('');
+    $('#hcs').innerHTML = HAIRCOLS.map((k, i) => `<button data-v="${i}" aria-pressed="${i === look.hc}"><i class="sw" style="--d:${k.c}"></i>${k.name}</button>`).join('');
+    $('#hats').innerHTML = HATS.map(k => `<button data-v="${k.id}" aria-pressed="${k.id === look.hat}"><i>${k.e}</i>${k.name}</button>`).join('');
+    $('#gls').innerHTML = GLASSES.map(k => `<button data-v="${k.id}" aria-pressed="${k.id === look.gl}"><i>${k.e}</i>${k.name}</button>`).join('');
+  };
+  drawPick();
+  for (const [id, key] of [['#hairs', 'hair'], ['#hcs', 'hc'], ['#hats', 'hat'], ['#gls', 'gl']]) $(id).onclick = e => { const b = e.target.closest('button'); if (b) { look[key] = key === 'hc' ? +b.dataset.v : b.dataset.v; drawPick(); } };
+  $('#rndBtn').onclick = () => { look = randLook(); kind = KINDS[Math.floor(Math.random() * KINDS.length)].id; drawKinds(); drawPick(); };
 
   let net = null, phase = 'lobby', sR = null, sP = null, offR = 0, offP = 0, inv = 1, btn = 0, vbtn = 0, lastV = 9, lastC = 9, lastT = 0, gotSensor = false;
   try { inv = store.getItem('dragonInv') === '-1' ? -1 : 1; } catch (_) {}
@@ -417,7 +456,7 @@ function startPad() {
   async function join() {
     const name = $('#nameIn').value.trim().slice(0, 8);
     if (!name) { $('#padMsg').textContent = '이름을 먼저 써 주세요'; $('#nameIn').focus(); return; }
-    try { store.setItem('dragonMe', JSON.stringify({cid, name, kind})); } catch (_) {}
+    try { store.setItem('dragonMe', JSON.stringify({cid, name, kind, look})); } catch (_) {}
     try {
       if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) {
         const r = await DeviceOrientationEvent.requestPermission();
@@ -437,7 +476,7 @@ function startPad() {
     $('#padMsg').textContent = '연결하는 중…';
     $('#joinBtn').disabled = true;
     net = padNet(ROOM, {
-      open() { net.send({t:'join', cid, name, kind}); },
+      open() { net.send({t:'join', cid, name, kind, look}); },
       msg(m) {
         if (!m || typeof m !== 'object') return;
         if (m.t === 'welcome') {
@@ -542,6 +581,100 @@ function startHost(V) {
     m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(bx - ax, by - ay, bz - az).normalize()); return m;
   }
 
+  const HAIRG = new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.56);
+  const SKIN = ['#ffdcbc', '#f7c9a2', '#ecb88f'];
+  const hashOf = s => { let h = 7; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
+  const TORUS = new THREE.TorusGeometry(1, 0.2, 8, 20), ARC = new THREE.TorusGeometry(0.45, 0.04, 6, 18, Math.PI);
+  const STARG = (() => { const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.45 : 1; i ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); } return new THREE.ShapeGeometry(sh); })();
+  // L: {hair, hc(머리 색 번호), hat, gl(안경)}
+  function makeKid(L, shirt, seed, teacher) {
+    const g = new THREE.Group();
+    const skin = SKIN[seed % 3], hc = (HAIRCOLS[L.hc] || HAIRCOLS[0]).c, hair = L.hair, hat = teacher ? 'none' : L.hat, gl = teacher ? 'round' : L.gl;
+    S(g, shirt, 0, 0.62, 0.35, 0.44, 1, 1.15, 0.95);
+    S(g, '#ffffff', 0, 0.98, 0.14, 0.18, 1.5, 0.45, 0.6);
+    if (teacher) S(g, '#d94a4a', 0, 0.75, -0.05, 0.08, 0.8, 2.2, 0.5);
+    const head = new THREE.Group(); head.position.set(0, 1.45, 0.3); g.add(head);
+    S(head, skin, 0, 0, 0, 0.44);
+    for (const s of [-1, 1]) {
+      S(head, '#2a2030', s * 0.15, 0.04, -0.39, 0.06); S(head, '#ffffff', s * 0.13, 0.07, -0.43, 0.02);
+      S(head, '#ff9eb0', s * 0.26, -0.1, -0.34, 0.085, 1, 0.6, 0.5);
+      S(head, skin, s * 0.44, 0, 0.02, 0.1);
+    }
+    S(head, '#c0504d', 0, -0.16, -0.4, 0.05, 1.7, 0.55, 0.6);
+    // 머리 모양
+    const hm = part(HAIRG, hc, 0, 0.02, 0.04, 0.47, 0.47, 0.47, head); hm.rotation.x = 0.55;
+    if (hair === 'long') { S(head, hc, 0, -0.32, 0.25, 0.42, 1.05, 1.15, 0.5); }
+    else if (hair === 'pig') { for (const s of [-1, 1]) { S(head, hc, s * 0.5, -0.12, 0.18, 0.17, 1, 1.4, 1); S(head, '#ff5c8a', s * 0.46, 0.06, 0.16, 0.08); } }
+    else if (hair === 'curl') { for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; S(head, hc, Math.cos(a) * 0.34, 0.26, 0.1 + Math.sin(a) * 0.32, 0.17); } }
+    else if (hair === 'bob') { for (const s of [-1, 1]) S(head, hc, s * 0.36, -0.12, 0.08, 0.22, 1, 1.6, 1.7); S(head, hc, 0, -0.14, 0.26, 0.42, 1.05, 0.75, 0.5); }
+    else if (hair === 'pony') { S(head, '#ff5c8a', 0, 0.1, 0.44, 0.08); S(head, hc, 0, -0.22, 0.56, 0.14, 1, 2.6, 1); }
+    else if (hair === 'spike') { for (let i = 0; i < 7; i++) { const a = (i / 6 - 0.5) * 2.2; const c = part(CONE, hc, Math.sin(a) * 0.3, 0.38 + Math.cos(a) * 0.08, 0.12, 0.13, 0.36, 0.13, head); c.rotation.z = -a * 0.6; c.rotation.x = 0.4; } }
+    // 모자·머리 장식
+    let tas = null;
+    if (hat === 'grad') {
+      const cap = new THREE.Group(); cap.position.set(0, 0.4, 0.06); cap.rotation.x = 0.12; head.add(cap);
+      part(CYL, '#1b1b2a', 0, 0, 0, 0.34, 0.2, 0.34, cap);
+      part(BOX, '#1b1b2a', 0, 0.12, 0, 1.0, 0.07, 1.0, cap).rotation.y = Math.PI / 4;
+      S(cap, '#ffd23f', 0, 0.17, 0, 0.06);
+      tas = new THREE.Group(); tas.position.set(0.66, 0.13, 0); cap.add(tas);
+      part(BOX, '#ffd23f', 0, -0.2, 0, 0.035, 0.4, 0.035, tas); S(tas, '#ffd23f', 0, -0.44, 0, 0.08, 1, 1.4, 1);
+    } else if (hat === 'crown') {
+      part(CYL, '#ffcf33', 0, 0.42, 0.04, 0.34, 0.18, 0.34, head);
+      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; part(CONE, '#ffcf33', Math.cos(a) * 0.3, 0.6, 0.04 + Math.sin(a) * 0.3, 0.08, 0.22, 0.08, head); }
+      S(head, '#ff3b5c', 0, 0.43, -0.31, 0.06); S(head, '#3b8bff', 0.2, 0.43, -0.24, 0.045); S(head, '#3bd16f', -0.2, 0.43, -0.24, 0.045);
+    } else if (hat === 'flower') {
+      const band = part(ARC, '#3fae5a', 0, 0.02, 0.0, 1, 1, 1, head);
+      void band;
+      [[0.45, '#ff7eb6'], [0.95, '#ffe066'], [1.57, '#ffffff'], [2.2, '#ffa94d'], [2.7, '#ff7eb6']].forEach(([a, c]) => { const x = Math.cos(a) * 0.46, y = Math.sin(a) * 0.46 + 0.02; for (let k = 0; k < 5; k++) { const b = k / 5 * Math.PI * 2; S(head, c, x + Math.cos(b) * 0.07, y + Math.sin(b) * 0.07, -0.05, 0.06); } S(head, '#ffcf33', x, y, -0.09, 0.045); });
+    } else if (hat === 'cat' || hat === 'horn') {
+      for (const s of [-1, 1]) { const e = part(CONE, hat === 'cat' ? hc : '#ffffff', s * 0.27, 0.44, 0.06, 0.15, 0.3, 0.1, head); e.rotation.z = -s * 0.35; const n = part(CONE, '#ffb3c8', s * 0.26, 0.42, 0.0, 0.08, 0.18, 0.05, head); n.rotation.z = -s * 0.35; }
+      if (hat === 'horn') { const h = part(CONE, '#ffd23f', 0, 0.62, -0.2, 0.09, 0.5, 0.09, head); h.rotation.x = -0.35; for (const [y, c] of [[0.38, '#ff9ad5'], [0.3, '#9ad5ff'], [0.22, '#b8f0a0']]) S(head, c, 0, y, 0.42, 0.13, 1.2, 1, 1); }
+    } else if (hat === 'bunny') {
+      for (const s of [-1, 1]) { const e = S(head, '#ffffff', s * 0.17, 0.78, 0.1, 0.38, 0.27, 1, 0.16); e.rotation.z = -s * 0.12; const n = S(head, '#ffb3c8', s * 0.17, 0.78, 0.06, 0.28, 0.16, 1, 0.08); n.rotation.z = -s * 0.12; }
+    } else if (hat === 'ribbon') {
+      for (const s of [-1, 1]) { const b = S(head, '#ff4f8b', s * 0.22, 0.42, 0.16, 0.22, 1, 0.65, 0.4); b.rotation.z = s * 0.35; }
+      S(head, '#d81b60', 0, 0.42, 0.16, 0.08);
+    } else if (hat === 'cap') {
+      const c = part(HAIRG, '#e74c3c', 0, 0.03, 0.02, 0.49, 0.49, 0.49, head); c.rotation.x = 0.25;
+      const v = part(BOX, '#e74c3c', 0, 0.22, -0.47, 0.5, 0.04, 0.36, head); v.rotation.x = -0.18;
+      S(head, '#ffffff', 0, 0.5, -0.05, 0.05);
+    } else if (hat === 'beanie') {
+      const c = part(HAIRG, '#3d8bff', 0, 0.05, 0.03, 0.49, 0.52, 0.49, head); c.rotation.x = 0.3;
+      part(TORUS, '#ffffff', 0, 0.12, 0.0, 0.42, 0.42, 0.42, head).rotation.x = Math.PI / 2 + 0.3;
+      S(head, '#ffffff', 0, 0.58, 0.1, 0.14);
+    } else if (hat === 'pilot') {
+      const c = part(HAIRG, '#8a5a32', 0, 0.02, 0.03, 0.5, 0.5, 0.5, head); c.rotation.x = 0.4;
+      for (const s of [-1, 1]) { const r = part(TORUS, '#5a3a1a', s * 0.15, 0.28, -0.36, 0.11, 0.11, 0.11, head); r.rotation.x = -0.6; S(head, '#9fe0ff', s * 0.15, 0.28, -0.37, 0.09, 1, 1, 0.4).rotation.x = -0.6; }
+    } else if (hat === 'wizard') {
+      part(CYL, '#6a3fc8', 0, 0.36, 0.04, 0.66, 0.04, 0.66, head);
+      const c = part(CONE, '#6a3fc8', 0, 0.82, 0.1, 0.36, 0.95, 0.36, head); c.rotation.x = 0.2;
+      const st = new THREE.Mesh(STARG, new THREE.MeshBasicMaterial({color:0xffe066, side:THREE.DoubleSide})); st.scale.setScalar(0.1); st.position.set(0.05, 0.72, -0.2); head.add(st);
+    } else if (hat === 'chick') {
+      S(head, '#ffe14d', 0, 0.6, 0.05, 0.2, 1.1, 0.9, 1); S(head, '#ffe14d', 0, 0.8, -0.06, 0.13);
+      const bk = part(CONE, '#ff9f1c', 0, 0.78, -0.21, 0.04, 0.1, 0.04, head); bk.rotation.x = -Math.PI / 2;
+      for (const s of [-1, 1]) { S(head, '#222', s * 0.05, 0.83, -0.17, 0.022); S(head, '#ffd21f', s * 0.19, 0.6, 0.06, 0.07, 0.6, 1, 1.4); }
+    }
+    // 안경
+    if (gl === 'round' || gl === 'sun') {
+      for (const s of [-1, 1]) {
+        if (gl === 'round') part(TORUS, '#333344', s * 0.16, 0.05, -0.43, 0.11, 0.11, 0.11, head);
+        else S(head, '#1a1a22', s * 0.16, 0.05, -0.43, 0.13, 1, 0.8, 0.25);
+      }
+      part(BOX, '#333344', 0, 0.07, -0.44, 0.1, 0.025, 0.025, head);
+    } else if (gl === 'star') {
+      for (const s of [-1, 1]) { const st = new THREE.Mesh(STARG, new THREE.MeshBasicMaterial({color:s < 0 ? 0xffd23f : 0xff7eb6, side:THREE.DoubleSide})); st.scale.setScalar(0.15); st.position.set(s * 0.17, 0.06, -0.45); head.add(st); }
+    }
+    const arms = [];
+    for (const s of [-1, 1]) {
+      const a = new THREE.Group(); a.position.set(s * 0.42, 0.9, 0.3); g.add(a);
+      part(CYL, shirt, 0, -0.28, 0, 0.1, 0.56, 0.1, a); S(a, skin, 0, -0.6, 0, 0.12);
+      arms.push({a, s});
+    }
+    // 용 등에 다리를 벌리고 앉아요
+    for (const s of [-1, 1]) { const lg = part(CYL, '#2f4a8a', s * 0.42, 0.3, 0.05, 0.13, 0.62, 0.13, g); lg.rotation.z = s * 0.5; lg.rotation.x = -0.4; S(g, '#3a3a48', s * 0.62, 0.02, -0.12, 0.14, 1, 0.8, 1.5); }
+    g.userData = {head, tas, arms};
+    return g;
+  }
   // 굵기가 점점 줄어드는 관 (목)
   function tube(g, c, ax, ay, az, bx, by, bz, r) {
     const len = Math.hypot(bx - ax, by - ay, bz - az), m = part(TAPER, c, (ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, r, len, r, g);
@@ -630,8 +763,9 @@ function startHost(V) {
   function makeFlyer(p) {
     const g = new THREE.Group();
     const d = makeDragon(p.kind, p.color); g.add(d);
-    const lab = makeLabel(p.name, p.color); lab.position.y = 4.5; g.add(lab);
-    p.body = d; p.label = lab; return g;
+    const kid = makeKid(lookOf(p.look), p.color, hashOf(p.cid), p.teacher); kid.position.set(0, 1.66, -0.42); kid.scale.setScalar(1.0); d.add(kid);
+    const lab = makeLabel(p.name, p.color); lab.position.y = 5.2; g.add(lab);
+    p.body = d; p.kid = kid; p.label = lab; return g;
   }
 
   // 별 모양 그림 (빈 자리는 회색, 채우면 아이 색)
@@ -927,15 +1061,15 @@ function startHost(V) {
     if (!m || typeof m !== 'object') return;
     if (m.t === 'join') {
       const cid = String(m.cid || '').slice(0, 16), name = String(m.name || '').trim().slice(0, 8) || '친구';
-      const kind = KD[m.kind] ? m.kind : 'fire';
+      const kind = KD[m.kind] ? m.kind : 'fire', look = lookOf(m.look), lk = JSON.stringify(look);
       if (!cid) return;
       let p = players.get(cid);
       if (p) {
         p.conn = conn;
-        if (phase === 'lobby' && (p.name !== name || p.kind !== kind)) { removePlayer(p); p = addPlayer({cid, name, kind, conn}); }
+        if (phase === 'lobby' && (p.name !== name || p.kind !== kind || JSON.stringify(p.look) !== lk)) { removePlayer(p); p = addPlayer({cid, name, kind, look, conn}); }
       } else {
         if (players.size >= MAX) { net.send(conn, {t:'full'}); return; }
-        p = addPlayer({cid, name, kind, conn});
+        p = addPlayer({cid, name, kind, look, conn});
       }
       drawLobby();
       net.send(conn, {t:'welcome', color:p.color, phase, late:p.late});
@@ -981,12 +1115,12 @@ function startHost(V) {
     $('#botBtn').onclick = () => {
       for (let i = 0; i < 5 && players.size < MAX; i++) {
         const n = [...players.values()].filter(p => p.bot).length + 1;
-        addPlayer({cid:'bot' + Math.random().toString(36).slice(2, 7), name:'봇' + n, kind:KINDS[Math.floor(Math.random() * KINDS.length)].id, bot:true, skill:0.5 + Math.random() * 0.45});
+        addPlayer({cid:'bot' + Math.random().toString(36).slice(2, 7), name:'봇' + n, kind:KINDS[Math.floor(Math.random() * KINDS.length)].id, look:randLook(), bot:true, skill:0.5 + Math.random() * 0.45});
       }
     };
     $('#kbBtn').onclick = () => {
       if ([...players.values()].some(p => p.kb) || players.size >= MAX) return;
-      addPlayer({cid:'kb', name:'선생님', kind:'violet', kb:true});
+      addPlayer({cid:'kb', name:'선생님', kind:'violet', look:lookOf({hair:'short', hc:1, hat:'pilot', gl:'round'}), kb:true});
     };
     addEventListener('keydown', e => {
       if (e.key === 'ArrowLeft') kb.l = 1; if (e.key === 'ArrowRight') kb.r = 1;
@@ -1027,7 +1161,7 @@ function startHost(V) {
   let rosterList = [], snapT = 0, me = null, stageIdx = -1, toastT = 0;
   const r2 = v => Math.round(v * 100) / 100;
   const flyers = () => [...players.values()].filter(p => !p.late);
-  const courseMsg = () => ({t:'course', seed:courseSeed, mode, shape, T:raceT, roster:rosterList.map(p => ({c:p.cid, n:p.name, k:p.kind, col:p.color}))});
+  const courseMsg = () => ({t:'course', seed:courseSeed, mode, shape, T:raceT, roster:rosterList.map(p => ({c:p.cid, n:p.name, k:p.kind, col:p.color, lk:p.look}))});
   function showToast(text, color) {
     SND.play('stage');
     const el = $('#toast'); el.textContent = text; el.style.background = color; el.hidden = false;
@@ -1256,6 +1390,13 @@ function startHost(V) {
       p.bodyBob = -sn * amp * 0.25;
       u.tailJ.forEach((j, i) => { j.rotation.y = Math.sin(t * 1.8 + p.x - i * 0.6) * 0.12 - (p.bank || 0) * 0.08; j.rotation.x = Math.sin(t * 1.4 + p.z - i * 0.5) * 0.05; });
       u.head.rotation.x = Math.sin(t * 1.3 + p.x) * 0.04;
+      if (p.kid) {
+        const ku = p.kid.userData, cheer = p.boostT > 0.3 || doneT || (lobby && Math.sin(t * 1.3 + p.x) > 0.6) || (p.slot >= 0);
+        for (const a of ku.arms) { const tx = cheer ? Math.PI - 0.35 + Math.sin(t * 10 + a.s) * 0.2 : -1.2, tz = cheer ? a.s * 0.4 : a.s * 0.1; a.a.rotation.x += (tx - a.a.rotation.x) * 0.2; a.a.rotation.z += (tz - a.a.rotation.z) * 0.2; }
+        ku.head.rotation.y = lobby ? 0 : (p.bank || 0) * 0.6;
+        if (ku.tas) { ku.tas.rotation.x = 0.6 + Math.sin(t * 9 + p.x) * (p.boostT > 0 ? 0.5 : 0.2); ku.tas.rotation.z = Math.sin(t * 7 + p.z) * 0.3; }
+        p.kid.position.y = 1.66 + (p.bodyBob || 0) * -0.6;
+      }
       if (lobby) { p.mesh.position.y = p.y + Math.sin(t * 2 + p.x) * 0.5; p.mesh.rotation.set(0, Math.sin(t + p.z) * 0.3, 0); }
       else {
         p.mesh.rotation.order = 'YXZ';
@@ -1277,7 +1418,7 @@ function startHost(V) {
       focusZ = m0.z;
       if (m0.fin) { pos = new THREE.Vector3(m0.x, m0.y + 2.6, m0.z + 11); look = new THREE.Vector3(m0.x * 0.8, Math.max(m0.y + 1, 8), ZF - 14); }
       else {
-        pos = new THREE.Vector3(m0.x * 0.85, m0.y + 3.4, m0.z + 11 + speedK * 3);
+        pos = new THREE.Vector3(m0.x * 0.85, m0.y + 3.6, m0.z + 9.5 + speedK * 3);
         look = new THREE.Vector3(m0.x, m0.y + 0.6, m0.z - 20);
       }
     } else if (phase === 'lobby') { pos = Q.get('cam') === 'near' ? new THREE.Vector3(-9, 6.5, 13) : Q.get('cam') === 'side' ? new THREE.Vector3(-22, 8, -2) : new THREE.Vector3(0, 12, 34); look = Q.get('cam') === 'side' ? new THREE.Vector3(-8, 6, 4) : new THREE.Vector3(0, 7, 0); focusZ = 0; }
@@ -1344,14 +1485,14 @@ function startHost(V) {
   function viewUpdate(dt) {
     if (phase === 'fly') raceT += dt;
     for (const r of rings) if (r.bob) { r.y = r.y0 + Math.sin(raceT * 1.3 + r.ph) * r.bob; r.m.position.y = r.y; }
-    const now = performance.now() / 1000, k = Math.min(1, dt * 9);
+    const now = performance.now() / 1000, k = Math.min(1, dt * 8);
     for (const p of rosterList) {
       if (p.tts == null) continue;
       const age = Math.min(0.25, now - p.tts);
       const tz = p.fin ? p.tz : p.tz - p.speed * age, tx = p.tx + (p.slot >= 0 ? 0 : (p.vx || 0) * age), ty = Math.max(YMIN, p.ty + (p.slot >= 0 ? 0 : (p.vy || 0) * age));
       if (Math.abs(tz - p.z) > 20) { p.z = tz; p.x = tx; p.y = ty; }
       p.z += (tz - p.z) * k;
-      if (p === me && p.slot < 0 && phase === 'fly') {
+      if (false) {
         const c = myIn.c, want = c > 0 ? c * 8 : c < 0 ? c * 8.5 - 0.25 : -0.25;
         p.lvx = (p.lvx || 0) + (myIn.v * (p.fin ? 12 : 14) - (p.lvx || 0)) * Math.min(1, dt * 2.5);
         p.lvy = (p.lvy || 0) + (want - (p.lvy || 0)) * Math.min(1, dt * 2.8);
@@ -1381,7 +1522,7 @@ function startHost(V) {
       for (const p of [...players.values()]) { world.remove(p.mesh); players.delete(p.cid); }
       mode = MODES[m.mode] ? m.mode : 1; shape = SHAPES[m.shape] ? m.shape : 0; phase = 'lobby';
       buildCourse(m.seed); raceT = m.T || 0;
-      rosterList = (m.roster || []).map(r => addPlayer({cid:r.c, name:r.n, kind:KD[r.k] ? r.k : 'fire', color:r.col}));
+      rosterList = (m.roster || []).map(r => addPlayer({cid:r.c, name:r.n, kind:KD[r.k] ? r.k : 'fire', look:lookOf(r.lk), color:r.col}));
       buildSky(rosterList.length);
       me = players.get(myCid) || null; phase = 'count';
       for (const p of rosterList) { if (p === me) p.label.visible = false; else p.label.scale.multiplyScalar(0.6); }
