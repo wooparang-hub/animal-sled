@@ -309,6 +309,7 @@ const Q = new URLSearchParams(location.search);
 const ROOM = Q.get('room');
 const LOCAL = Q.has('local');
 const MAX = 30;
+const VER = 3; // TV와 폰이 같은 판인지 확인해요
 const PAPERS = [
   {id:'note', name:'공책', c:'#fbfbf4', line:'#9cc3ec', mg:'#f08a8a'},
   {id:'sky', name:'하늘', c:'#8fd0ff'}, {id:'pink', name:'분홍', c:'#ffa8c8'},
@@ -351,12 +352,29 @@ const FONT = 'Jua, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
 try { document.fonts && document.fonts.load('80px Jua'); } catch (_) {}
 
 /* ---------- 연결: 인터넷(PeerJS) 또는 같은 컴퓨터 탭끼리(local) ---------- */
+// 큰 메시지(코스 정보)는 잘게 나눠 보내요: 폰 브라우저마다 한 번에 받을 수 있는 크기가 달라요
+const CHUNK = 12000;
+function packOut(m, send) {
+  const str = JSON.stringify(m);
+  if (str.length <= CHUNK) { send(m); return; }
+  const id = Math.random().toString(36).slice(2, 9), n = Math.ceil(str.length / CHUNK);
+  for (let i = 0; i < n; i++) send({t:'part', id, i, n, d:str.slice(i * CHUNK, (i + 1) * CHUNK)});
+}
+function unpacker(cb) {
+  const parts = {};
+  return m => {
+    if (!m || m.t !== 'part') { cb(m); return; }
+    const P = parts[m.id] || (parts[m.id] = {got:0, a:[]});
+    if (P.a[m.i] == null) { P.a[m.i] = m.d; P.got++; }
+    if (P.got === m.n) { delete parts[m.id]; try { cb(JSON.parse(P.a.join(''))); } catch (_) {} }
+  };
+}
 function hostNet(code, h) {
   if (LOCAL || typeof Peer === 'undefined') {
     const bc = new BroadcastChannel('paper-' + code);
     bc.onmessage = e => { const d = e.data; if (d.to !== 'host') return; d.bye ? h.leave(d.from) : h.msg(d.from, d.m); };
     setTimeout(() => h.ready(LOCAL ? 'local' : 'none'), 30);
-    return {send(id, m) { bc.postMessage({to:id, m}); }, close() { bc.close(); }};
+    return {send(id, m) { packOut(m, x => bc.postMessage({to:id, m:x})); }, close() { bc.close(); }};
   }
   const peer = new Peer(PREFIX + code, {debug:0});
   const conns = new Map(); let n = 0;
@@ -370,13 +388,14 @@ function hostNet(code, h) {
     c.on('close', () => { conns.delete(id); h.leave(id); });
     c.on('error', () => {});
   });
-  return {send(id, m) { const c = conns.get(id); if (c && c.open) try { c.send(m); } catch (_) {} }, close() { peer.destroy(); }};
+  return {send(id, m) { const c = conns.get(id); if (c && c.open) packOut(m, x => { try { c.send(x); } catch (_) {} }); }, close() { peer.destroy(); }};
 }
 function padNet(code, h) {
+  const onMsg = unpacker(m => h.msg(m));
   if (LOCAL || typeof Peer === 'undefined') {
     const bc = new BroadcastChannel('paper-' + code);
     const me = 'L' + Math.random().toString(36).slice(2, 8);
-    bc.onmessage = e => { if (e.data.to === me) h.msg(e.data.m); };
+    bc.onmessage = e => { if (e.data.to === me) onMsg(e.data.m); };
     addEventListener('pagehide', () => bc.postMessage({to:'host', from:me, bye:1}));
     setTimeout(() => h.open(), 30);
     return {send(m) { bc.postMessage({to:'host', from:me, m}); }, close() { bc.postMessage({to:'host', from:me, bye:1}); bc.close(); }};
@@ -385,7 +404,7 @@ function padNet(code, h) {
   peer.on('open', () => {
     conn = peer.connect(PREFIX + code, {serialization:'json', reliable:true});
     conn.on('open', () => { opened = true; h.open(); });
-    conn.on('data', d => h.msg(d));
+    conn.on('data', d => onMsg(d));
     conn.on('close', () => h.close());
     conn.on('error', () => h.close());
   });
@@ -535,10 +554,11 @@ function startPad() {
         }
         else if (m.t === 'course') {
           roster = m.roster || [];
+          if (m.ver !== VER) { const ps = $('#padSky'); ps.hidden = false; ps.textContent = '⚠️ TV 화면이 옛날 판이에요. TV에서 새로고침(F5)을 눌러 주세요!'; }
           if (!lite || W) { try { if (!W) W = startHost({view:true}); W.course(m, cid); W.phase(phase); } catch (err) { console.error(err); W = null; lite = true; liteLabel(); } }
           setFlying();
         }
-        else if (m.t === 's') { if (W) W.snap(m); }
+        else if (m.t === 's') { if (W) try { W.snap(m); } catch (err) { console.error(err); } }
         else if (m.t === 'conv') { if (W) W.conv(m.id); }
         else if (m.t === 'pr') { if (W) W.praise(m); }
         else if (m.t === 'fx') {
@@ -567,6 +587,7 @@ function startPad() {
   }
   function setPhase(p, late) {
     phase = p; if (W) W.phase(p); setFlying();
+    if ((p === 'count' || p === 'fly') && !W && !lite && !late && net) net.send({t:'need'});
     const say = {lobby:'선생님이 "날리기!"를 누를 때까지 기다려요', count:'곧 출발해요! 준비!', fly:'좋은 말은 모으고, 나쁜 말 먹구름은 피해요!', done:'비행 끝! 큰 화면을 보세요'};
     $('#waitSay').textContent = late && p !== 'lobby' ? '이번 비행이 끝나면 같이 날아요' : (say[p] || '');
     if (p === 'lobby') { $('#rankTxt').hidden = true; $('#padSky').hidden = true; tok = []; }
@@ -1329,6 +1350,8 @@ function startHost(V) {
       drawLobby();
       net.send(conn, {t:'welcome', color:p.color, phase, late:p.late});
       if (phase === 'count' || phase === 'fly') net.send(conn, courseMsg());
+    } else if (m.t === 'need') {
+      if ((phase === 'count' || phase === 'fly') && [...players.values()].some(p => p.conn === conn)) net.send(conn, courseMsg());
     } else if (m.t === 'ctl') {
       for (const p of players.values()) if (p.conn === conn) { p.steer = clamp(+m.v || 0, -1, 1); p.flap = clamp(Math.round(+m.f || 0), -1, 1); }
     } else if (m.t === 'praise') {
@@ -1454,7 +1477,7 @@ function startHost(V) {
   }
   let rosterList = [], snapT = 0, me = null, stageIdx = -1, toastT = 0, txtData = null, convIds = [];
   const r2 = v => Math.round(v * 100) / 100;
-  const courseMsg = () => ({t:'course', seed:courseSeed, mode, set:SET, T:raceT, txt:txtData, conv:convIds, roster:rosterList.map(p => ({c:p.cid, n:p.name, k:p.paper, lk:p.look, col:p.color}))});
+  const courseMsg = () => ({t:'course', seed:courseSeed, mode, set:SET, T:raceT, txt:txtData, conv:convIds, roster:rosterList.map(p => ({c:p.cid, n:p.name, k:p.paper, lk:p.look, col:p.color})), ver:VER});
   function showToast(text, color) {
     SND.play('stage');
     const el = $('#toast'); el.textContent = text; el.style.background = color; el.hidden = false;
@@ -1840,7 +1863,7 @@ function startHost(V) {
       const f = (v.flap > 0 ? 1 : 0) | (p.boostT > 0 ? 2 : 0) | (p.bumpT > 0 ? 4 : 0) | (p.fin ? 8 : 0) | (p.armsT > 0 ? 16 : 0);
       a.push(r2(p.x), r2(p.y), r2(p.z), r2(p.vx || 0), r2(p.vy || 0), f, p.head ? r2(p.head[0]) : 0, p.head ? r2(p.head[1]) : 0, r2(p.speed || 0));
     }
-    tellAll({t:'s', T:r2(raceT), p:a, w:r2(wT), c:r2(celT), tp:teacher ? [r2(teacher.x), r2(teacher.y), r2(teacher.z)] : null});
+    tellAll({t:'s', k:9, T:r2(raceT), p:a, w:r2(wT), c:r2(celT), tp:teacher ? [r2(teacher.x), r2(teacher.y), r2(teacher.z)] : null});
   }
   // 폰: 받은 위치로 부드럽게 따라가요
   function viewUpdate(dt, t) {
@@ -1893,11 +1916,11 @@ function startHost(V) {
       if (m.w < 0) wT = -1;
       if (teacher && m.tp) { teacher.tt = m.tp; teacher.vis = {steer:0, flap:0}; }
       rosterList.forEach((p, i) => {
-        const b = i * 9; if (a[b + 5] == null) return;
-        p.tx = a[b]; p.ty = a[b + 1]; p.tz = a[b + 2]; p.vx = a[b + 3]; p.vy = a[b + 4];
-        const f = a[b + 5]; p.vis = {steer:a[b + 3] / 12, flap:f & 1}; p.boostT = f & 2 ? 0.5 : 0; p.bumpT = f & 4 ? 0.2 : 0; p.fin = !!(f & 8); p.armsT = f & 16 ? 0.3 : 0;
+        const K = m.k || 8, b = i * K; if (a[b + 5] == null || !isFinite(a[b]) || !isFinite(a[b + 2])) return;
+        p.tx = a[b]; p.ty = a[b + 1]; p.tz = a[b + 2]; p.vx = K > 8 ? a[b + 3] : a[b + 3] * 12; p.vy = a[b + 4];
+        const f = a[b + 5]; p.vis = {steer:p.vx / 12, flap:f & 1}; p.boostT = f & 2 ? 0.5 : 0; p.bumpT = f & 4 ? 0.2 : 0; p.fin = !!(f & 8); p.armsT = f & 16 ? 0.3 : 0;
         p.head = p.fin ? [a[b + 6], a[b + 7]] : null;
-        p.speed = p.fin ? 0 : (a[b + 8] || VF);
+        p.speed = p.fin ? 0 : (K > 8 && a[b + 8] > 0 ? a[b + 8] : VF);
         if (p.tts == null) { p.x = p.tx; p.y = p.ty; p.z = p.tz; }
         p.tts = now;
       });
