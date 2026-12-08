@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>과학 라이어 게임 · 모둠</title>
+<meta name="claude:search" content="과학 라이어 게임 모둠 태블릿 화면. 태블릿을 돌려 가며 자기 번호 카드만 몰래 보고, 설명을 들은 뒤 라이어를 찾아 결과를 선생님 화면에 올려요.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap">
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="net.js"></script>
+<style>
+/* VOICE: 교실 파티 게임
+   IDEA: 탁자 위에 엎어 둔 비밀 카드
+   PICTURE: 크게 뒤집히는 번호 카드
+   COLOUR and TYPE: 먹색 바탕, 핑크·민트·노랑 / Black Han Sans + Pretendard
+   LAYOUT: 위 모둠 이름·점수, 가운데 카드, 아래 큰 버튼 */
+:root{color-scheme:dark;--bg:#15131c;--card:#221f2e;--ink:#fff;--sub:#b9b4cc;--pink:#ff5c8a;--mint:#3ef0c0;--yel:#ffd84a;--line:#3a3550}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:20px/1.45 Pretendard,system-ui,sans-serif;overflow-x:clip;min-height:100vh;
+ background-image:radial-gradient(circle at 15% 10%,#ff5c8a22,transparent 40%),radial-gradient(circle at 90% 90%,#3ef0c022,transparent 40%)}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+button:focus-visible{outline:4px solid var(--yel);outline-offset:3px}
+main{padding:clamp(14px,3vw,32px) max(4vw,14px);max-width:1100px;margin:0 auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.me{font-family:"Black Han Sans";font-size:clamp(34px,5vw,48px)}
+.me b{font-weight:400;color:var(--pink)}
+.pts{background:#2e2a3e;border-radius:999px;padding:8px 20px;font-weight:800;font-size:24px}
+.pts b{color:var(--yel)}
+.tag{display:inline-block;background:#2e2a3e;border-radius:999px;padding:8px 18px;font-weight:800;font-size:20px;margin-bottom:12px}
+.tag b{color:var(--mint)}
+.conn{color:var(--yel);font-weight:800;font-size:18px;text-align:center;min-height:1em}
+.wait{text-align:center;padding:12vh 10px}
+.wait .e{font-size:110px;line-height:1}
+.wait h2{font-family:"Black Han Sans";font-weight:400;font-size:clamp(32px,5vw,48px);margin:16px 0 6px}
+.wait p{color:var(--sub);font-size:24px;margin:0}
+.msg{text-align:center;font-size:clamp(24px,3.6vw,34px);font-weight:800;margin:4px 0 18px}
+.msg em{font-style:normal;color:var(--yel)}
+.grid{display:grid;gap:clamp(12px,2vw,20px);grid-template-columns:repeat(var(--c),minmax(0,1fr))}
+.card{perspective:1200px;aspect-ratio:3/4;max-height:56vh}
+.in{position:relative;width:100%;height:100%;transition:transform .5s;transform-style:preserve-3d}
+.card.open .in{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;border-radius:26px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:10px;border:4px solid #fff3}
+.back{background:linear-gradient(150deg,var(--pink),#ff9a5c);box-shadow:0 10px 0 #0006}
+.back .n{font-family:"Black Han Sans";font-size:clamp(70px,12vw,130px);line-height:1}
+.back .t{font-size:clamp(18px,2.4vw,24px);font-weight:800;margin-top:6px}
+.card.done .back{background:#2e2a3e;color:var(--sub)}
+.card.done .back .t{color:var(--mint)}
+.front{transform:rotateY(180deg);background:#fff;color:#15131c}
+.front .e{font-size:clamp(60px,11vw,120px);line-height:1.1}
+.front .w{font-family:"Black Han Sans";font-size:clamp(34px,6vw,64px);line-height:1.1;word-break:keep-all;overflow-wrap:anywhere;max-width:100%}
+.front .w.l5{font-size:clamp(26px,4.2vw,46px)}.front .w.l7{font-size:clamp(22px,3.4vw,38px)}
+.front .x{margin-top:10px;font-size:clamp(15px,2vw,20px);font-weight:800;color:var(--pink)}
+.front .x2{font-size:clamp(14px,1.8vw,18px);color:#666;margin-top:4px}
+.card.liar .front{background:var(--pink);color:#fff;box-shadow:0 0 0 6px var(--yel)}
+.card.liar .front .x{color:#fff}
+.btn{width:100%;height:100%;background:none;padding:0;border-radius:26px}
+.go{display:block;width:100%;background:var(--pink);color:#fff;font-family:"Black Han Sans";font-size:clamp(32px,5vw,46px);padding:20px;border-radius:28px;box-shadow:0 8px 0 #b8325a;margin-top:8px}
+.go:active{transform:translateY(6px);box-shadow:0 2px 0 #b8325a}
+.speak{background:var(--yel);color:#111;border-radius:28px;padding:16px;text-align:center;font-family:"Black Han Sans";font-size:clamp(28px,4.6vw,44px);margin:20px 0 14px}
+.hints{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-bottom:14px}
+.hints span{background:#2e2a3e;border-radius:999px;padding:10px 20px;font-size:22px;font-weight:800}
+.rule{text-align:center;color:var(--sub);font-size:21px;margin:0 0 14px}
+.ans{background:var(--card);border-radius:28px;padding:18px;text-align:center;font-size:clamp(24px,3.6vw,32px);font-weight:800;margin:20px 0 14px}
+.ans b{color:var(--mint)}.ans i{font-style:normal;color:var(--pink)}
+.q{text-align:center;font-family:"Black Han Sans";font-size:clamp(28px,4.4vw,40px);margin:0 0 12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.two button{border-radius:24px;padding:18px 10px;font-family:"Black Han Sans";font-size:clamp(24px,3.6vw,34px);min-height:96px;background:#2e2a3e;border:4px solid transparent}
+.two .w1.on{background:var(--mint);color:#111;border-color:#fff}
+.two .w2.on{background:var(--pink);color:#fff;border-color:#fff}
+.sent{text-align:center;font-size:24px;font-weight:800;color:var(--mint);margin-top:14px;min-height:1.2em}
+.count{position:fixed;inset:0;background:#15131cee;display:none;align-items:center;justify-content:center;z-index:9}
+.count.on{display:flex}
+.count div{font-family:"Black Han Sans";font-size:min(40vw,260px);color:var(--yel);animation:pop .8s ease-out}
+@keyframes pop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
+.toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:var(--yel);color:#111;font-weight:800;font-size:24px;padding:14px 26px;border-radius:999px;display:none;z-index:8}
+.toast.on{display:block}
+</style>
+<main>
+ <div class="top"><div class="me" id="me"></div><div class="pts" id="pts"></div></div>
+ <div class="conn" id="conn"></div>
+ <div id="view"></div>
+</main>
+<div class="count" id="count"><div id="cn">3</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const Q=new URLSearchParams(location.search),room=Q.get('room'),g=Q.get('g');
+let st=null,L=null,t0;
+const KEY='liar-tab-'+room+'-'+g;
+function toast(t){$('toast').textContent=t;$('toast').classList.add('on');clearTimeout(t0);t0=setTimeout(()=>$('toast').classList.remove('on'),1600)}
+const loadL=r=>{try{const o=JSON.parse(sessionStorage.getItem(KEY)||'null');if(o&&o.round===r)return o}catch(e){}return null};
+const saveL=()=>{try{sessionStorage.setItem(KEY,JSON.stringify(L))}catch(e){}};
+function phase(){if(!L)return 'wait';if(L.result)return 'done';if(L.rev)return 'reveal';if(L.seen.every(Boolean))return 'talk';return 'peek'}
+function report(){NET.set(`rooms/${room}/k/${g}`,{round:st&&st.phase==='play'?st.round:0,seen:L?L.seen.filter(Boolean).length:0,phase:phase(),result:L?L.result:0})}
+
+function render(){
+ $('me').innerHTML=`<b>${esc(g)}</b>모둠`;
+ const sc=st&&st.scores?st.scores[g]||0:0;$('pts').innerHTML=`우리 모둠 <b>${sc}</b>점`;
+ if(!st||st.phase!=='play'||!st.games||!st.games[g]){
+  const end=st&&st.phase==='end';
+  $('view').innerHTML=`<div class="wait"><div class="e">${end?'🏆':'🕵️'}</div><h2>${end?'게임이 끝났어요!':'들어왔어요!'}</h2><p>${end?'선생님 화면에서 시상식을 봐요':'선생님이 시작하면 카드가 나와요'}</p></div>`;return}
+ const G=st.games[g],n=st.n,ph=phase(),rev=ph==='reveal'||ph==='done';
+ let msg='';const k=L.seen.filter(Boolean).length;
+ if(L.open>=0)msg=`<em>${L.open+1}번</em> 친구, 낱말을 외웠으면 카드를 눌러 덮어요`;
+ else if(ph==='peek')msg=`<em>${k+1}번</em> 친구 차례! 자기 번호 카드만 눌러 보세요 🤫`;
+ else if(ph==='talk')msg='모두 확인 완료! 이제 설명 시간이에요 🎤';
+ else msg=`라이어는 바로 <em>${G.liar+1}번</em>!`;
+ const cards=L.seen.map((s,i)=>{const W=i===G.liar?G.b:G.a,op=rev||i===L.open;
+  return `<div class="card${op?' open':''}${s&&!op?' done':''}${rev&&i===G.liar?' liar':''}"><button class="btn" data-k="${i}" aria-label="${i+1}번 카드"><div class="in">
+  <div class="face back"><div class="n">${i+1}</div><div class="t">${s?'✓ 확인 완료':'눌러서 확인'}</div></div>
+  <div class="face front"><div class="e">${esc(W[1])}</div><div class="w${W[0].length>=7?' l7':W[0].length>=5?' l5':''}">${esc(W[0])}</div>${rev?`<div class="x">${i===G.liar?'🕵️ 라이어!':''}</div>`:'<div class="x">낱말 이름은 절대 말하면 안 돼요!</div><div class="x2">다 봤으면 한 번 더 눌러 덮기</div>'}</div>
+  </div></button></div>`}).join('');
+ let bottom='';
+ if(ph==='talk')bottom=`<div class="speak">🎤 ${L.first+1}번 친구부터 한 마디씩!</div>
+  <p class="rule">낱말 이름은 말하면 안 돼요! 이런 걸로 설명해 보세요 👇</p>
+  <div class="hints"><span>🎨 색깔은?</span><span>🔷 모양은?</span><span>📍 어디서 봤어요?</span><span>🛠️ 무엇에 써요?</span><span>📏 크기는?</span></div>
+  <p class="rule">설명이 끝나면 "하나, 둘, 셋!" 하고 수상한 친구를 손가락으로 가리켜요</p>
+  <button class="go" id="reveal">🕵️ 정답 보기</button>`;
+ if(rev)bottom=`<div class="ans">모두의 낱말 <b>${esc(G.a[1])} ${esc(G.a[0])}</b><br>라이어 낱말 <i>${esc(G.b[1])} ${esc(G.b[0])}</i></div>
+  <div class="q">우리 모둠은 라이어를 찾았나요?</div>
+  <div class="two"><button class="w1${L.result===1?' on':''}" data-w="1">🎉 찾았다!</button><button class="w2${L.result===2?' on':''}" data-w="2">😎 못 찾았다</button></div>
+  <div class="sent">${L.result?'✓ 선생님 화면에 올렸어요! 다음 판을 기다려요':''}</div>`;
+ $('view').innerHTML=`<div class="tag">📚 <b>${esc(G.u)}</b></div><div class="msg">${msg}</div><div class="grid" style="--c:${n===4?2:3}">${cards}</div>${bottom}`;
+}
+
+$('view').onclick=e=>{
+ if(!L)return;
+ const w=e.target.closest('[data-w]');if(w){L.result=+w.dataset.w;saveL();report();render();return}
+ if(e.target.closest('#reveal')){countdown();return}
+ const b=e.target.closest('[data-k]');if(!b)return;const ph=phase();if(ph!=='peek')return;const k=+b.dataset.k;
+ if(L.open===k){L.seen[k]=true;L.open=-1;saveL();report();render();if(phase()==='talk')setTimeout(()=>window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'}),100);return}
+ if(L.open>=0){toast('먼저 열린 카드를 덮어 주세요');return}
+ if(L.seen[k]){toast('이미 확인한 카드예요');return}
+ L.open=k;render();
+};
+function countdown(){let c=3;$('count').classList.add('on');
+ const tick=()=>{if(c>0){$('cn').textContent=c;$('cn').style.animation='none';void $('cn').offsetWidth;$('cn').style.animation='';c--;setTimeout(tick,800)}
+  else{$('count').classList.remove('on');L.rev=true;saveL();report();render();window.scrollTo({top:0,behavior:'smooth'})}};tick()}
+
+if(!room||!g){$('view').innerHTML='<div class="wait"><div class="e">📱</div><h2>선생님 화면의 QR을 찍어 주세요</h2><p>우리 모둠 번호가 적힌 QR을 찍으면 들어와요</p></div>'}
+else{
+ NET.onError=()=>{$('conn').textContent='⚠️ 연결이 안 돼요. 와이파이를 확인해 주세요'};
+ NET.on(`rooms/${room}/s`,v=>{st=v;
+  if(st&&st.phase==='play'&&st.games&&st.games[g]){if(!L||L.round!==st.round){L=loadL(st.round)||{round:st.round,seen:Array(st.n).fill(false),open:-1,rev:false,result:0,first:Math.floor(Math.random()*st.n)};saveL();report()}}
+  else L=null;
+  render()});
+ NET.join(room,false);
+ report();render();
+ setInterval(()=>{if(NET.connected&&!NET.error)$('conn').textContent=''},1500);
+}
+}
+</script>
+</body>
+</html>
