@@ -205,6 +205,22 @@ body.flying #ud button{min-height:min(19vh,96px)}
 body.flying #btns{position:fixed;left:10px;width:min(44vw,340px);bottom:56px;pointer-events:auto}
 body.flying #btns button{min-height:80px;background:rgba(255,255,255,.6)}
 </style>
+<style>
+#gate{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:14px;padding:24px;background:linear-gradient(#4aa8e8,#bfe6ff);text-align:center}
+#gate[hidden]{display:none}
+#gate h1{margin:0;font-weight:400;font-size:30px;color:#fff;text-shadow:0 3px 0 var(--deep)}
+#gate p{margin:0;font-size:19px;color:#1d3b70}
+#gate input{font:inherit;font-size:34px;text-align:center;letter-spacing:8px;padding:12px;border-radius:16px;border:3px solid #9cc3ec}
+#gateGo{font-size:24px;min-height:64px}
+#gateTv{font-size:16px;min-height:44px;background:transparent;box-shadow:none;color:#1d3b70;text-decoration:underline}
+</style>
+<div id="gate" hidden>
+  <h1>🐲 꼬마 용 비행 학교</h1>
+  <p>TV 화면에 나온 <b>방 번호</b>를 넣으면<br>내 용을 타는 내 화면으로 들어가요</p>
+  <input id="gateIn" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="방 번호 4자리">
+  <button id="gateGo" class="go">내 용 타러 가기</button>
+  <button id="gateTv">이 기기를 TV(전체 화면)로 쓰기</button>
+</div>
 <div id="pad" hidden>
   <section id="pJoin">
     <h1>🐲 꼬마 용 비행 학교</h1>
@@ -355,7 +371,16 @@ function padNet(code, h) {
   return {send(m) { if (conn && conn.open) try { conn.send(m); } catch (_) {} }, close() { peer.destroy(); }};
 }
 
-if (ROOM) startPad(); else startHost();
+// 폰으로 주소만 열면 TV 전체 화면이 아니라 방 번호를 묻는 화면 (아이들은 자기 용 화면, TV만 전체 화면)
+const isPhone = matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 700;
+if (ROOM) startPad();
+else if (isPhone && !Q.has('tv')) {
+  const g = document.getElementById('gate'), inp = document.getElementById('gateIn'); g.hidden = false;
+  const go = () => { const c = inp.value.replace(/\D/g, ''); if (c.length < 4) { inp.focus(); return; } location.search = '?room=' + c + (LOCAL ? '&local=1' : ''); };
+  document.getElementById('gateGo').onclick = go; inp.onkeydown = e => { if (e.key === 'Enter') go(); };
+  document.getElementById('gateTv').onclick = () => { g.hidden = true; startHost(); };
+}
+else startHost();
 
 /* =================== 폰 조종기 =================== */
 function startPad() {
