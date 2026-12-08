@@ -179,6 +179,9 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--hot);outline-of
 #btns button{font-size:30px;min-height:76px}
 .tip{text-align:center;font-size:16px;color:#4a6a85}
 #fxCard{position:fixed;left:50%;top:16%;transform:translateX(-50%);padding:12px 22px;border-radius:22px;color:#fff;font-size:30px;text-align:center;box-shadow:0 8px 0 rgba(0,0,0,.18);z-index:5;white-space:nowrap}
+#lobbyMsg{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);background:rgba(29,59,112,.82);color:#fff;border-radius:18px;padding:8px 18px;font-size:20px;text-align:center;z-index:6;pointer-events:none;max-width:70vw}
+#lobbyMsg small{display:block;font-size:15px;opacity:.9}
+#lobbyMsg[hidden]{display:none}
 #rotHint{display:none;position:fixed;inset:0;z-index:20;background:rgba(16,24,60,.88);color:#fff;place-items:center;text-align:center;font-size:28px;padding:30px;pointer-events:none}
 #rotHint b{display:block;font-weight:400;font-size:80px;line-height:1.2;animation:rot 1.6s ease-in-out infinite}
 @keyframes rot{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
@@ -258,6 +261,7 @@ body.flying #btns button{min-height:80px;background:rgba(255,255,255,.6)}
     <button id="retryBtn" class="go">다시 들어가기</button>
   </section>
   <div id="fxCard" hidden></div>
+  <div id="lobbyMsg" hidden>🐲 선생님이 출발을 누를 때까지 연습해요!<small>기울이면 방향, 위로·아래로 버튼으로 오르내려요</small></div>
   <div id="rotHint"><div><b>📱</b>폰을 가로로 눕혀 주세요</div></div>
 </div>
 
@@ -454,14 +458,14 @@ function startPad() {
   invLabel();
   $('#invBtn').onclick = () => { inv = -inv; try { store.setItem('dragonInv', String(inv)); } catch (_) {} invLabel(); };
   let W = null, lite = false;
-  try { lite = store.getItem('dragonLite') === '1'; } catch (_) {}
   const liteLabel = () => { $('#liteBtn').textContent = lite ? '내 폰 3D 화면: 꺼짐' : '내 폰 3D 화면: 켜짐'; };
   liteLabel();
   const setFlying = () => {
-    const on = !lite && !!W && (phase === 'count' || phase === 'fly');
+    const on = !lite && !!W && (phase === 'lobby' || phase === 'count' || phase === 'fly');
+    $('#lobbyMsg').hidden = !(on && phase === 'lobby');
     document.body.classList.toggle('flying', on); $('#host').hidden = !on;
   };
-  $('#liteBtn').onclick = () => { lite = !lite; try { store.setItem('dragonLite', lite ? '1' : '0'); } catch (_) {} liteLabel(); setFlying(); };
+  $('#liteBtn').onclick = () => { lite = !lite; liteLabel(); if (!lite) make3D(); setFlying(); };
   for (const b of document.querySelectorAll('#btns button')) {
     const d = +b.dataset.d || 0, u = +b.dataset.u || 0;
     const on = e => { e.preventDefault(); if (d) btn = d; if (u) vbtn = u; }, off = e => { e.preventDefault(); if (d && btn === d) btn = 0; if (u && vbtn === u) vbtn = 0; };
@@ -475,6 +479,12 @@ function startPad() {
     if (W) W.input(v, c);
     if (net && (Math.abs(v - lastV) > 0.02 || Math.abs(c - lastC) > 0.02 || now - lastT > 600)) { net.send({t:'ctl', v, c}); lastV = v; lastC = c; lastT = now; }
   }, 50);
+  let me3D = null;
+  const show3DErr = err => { W = null; lite = true; liteLabel(); setFlying(); fxCard('3D 화면을 못 켰어요: ' + String(err && err.message || err).slice(0, 60), '#c0392b'); };
+  function make3D() {
+    if (lite || !me3D) return;
+    try { if (!W) W = startHost({view:true}); if (phase === 'lobby' || !phase) W.solo({cid, name:$('#meN').textContent, kind, look, color:me3D.color}); } catch (err) { show3DErr(err); }
+  }
   let fxT = 0;
   const fxCard = (text, color) => { const c = $('#fxCard'); c.textContent = text; c.style.background = color; c.hidden = false; clearTimeout(fxT); fxT = setTimeout(() => c.hidden = true, 2200); };
 
@@ -505,9 +515,10 @@ function startPad() {
       msg(m) {
         if (!m || typeof m !== 'object') return;
         if (m.t === 'welcome') {
+          me3D = {color:m.color};
           document.documentElement.style.setProperty('--c', m.color);
           $('#joinBtn').disabled = false; $('#padMsg').textContent = '';
-          show('#pWait'); setPhase(m.phase, m.late);
+          show('#pWait'); make3D(); setPhase(m.phase, m.late);
         } else if (m.t === 'phase') setPhase(m.p, m.late);
         else if (m.t === 'rank') {
           $('#rankTxt').hidden = false; $('#rankTxt').textContent = `⭐ ${m.st}개` + (m.lock ? ' ✨' : '');
@@ -519,7 +530,7 @@ function startPad() {
           } else { ps.hidden = true; if (phase === 'fly') $('#waitSay').textContent = '고리 안으로 쏙! 통과하면 별을 모아요'; }
         }
         else if (m.t === 'course') {
-          if (!lite || W) { try { if (!W) W = startHost({view:true}); W.course(m, cid); W.phase(phase); } catch (err) { W = null; lite = true; liteLabel(); } }
+          if (!lite || W) { try { if (!W) W = startHost({view:true}); W.course(m, cid); W.phase(phase); } catch (err) { show3DErr(err); } }
           setFlying();
         }
         else if (m.t === 's') { if (W) W.snap(m); }
@@ -1394,7 +1405,7 @@ function startHost(V) {
     for (const p of players.values()) {
       p.mesh.position.set(p.x, p.y, p.z);
       const u = p.body.userData, v = p.vis || {steer:0, flap:0};
-      const lobby = phase === 'lobby' || p.late;
+      const lobby = (phase === 'lobby' && !(VIEW && p === me)) || p.late;
       // 힘 = 올라가기 + 부스터. 힘을 쓰면 크게 퍼덕이고, 미끄러질 땐 날개를 펴고 가만히, 내려갈 땐 뒤로 접어요
       const climbV = lobby ? 0.35 : p.slot >= 0 ? 0.15 : (v.climb || 0);
       const boosting = p.boostT > 0 && !lobby && !p.fin;
@@ -1509,6 +1520,14 @@ function startHost(V) {
   // 폰: 받은 위치로 부드럽게 따라가요
   function viewUpdate(dt) {
     if (phase === 'fly') raceT += dt;
+    // 대기 중 혼자 연습: 내 손대로 움직여요 (제자리에서 둥실)
+    if (phase === 'lobby' && me) {
+      const c = myIn.c, want = c > 0 ? c * 8 : c < 0 ? c * 8.5 - 0.25 : -0.25;
+      me.vx = (me.vx || 0) + (myIn.v * 14 - (me.vx || 0)) * Math.min(1, dt * 2.5);
+      me.vy = (me.vy || 0) + (want - (me.vy || 0)) * Math.min(1, dt * 2.8);
+      me.x = clamp(me.x + me.vx * dt, -12, 12); me.y = clamp(me.y + me.vy * dt, 3, 18); me.z = 6; me.vis = {climb:c};
+      if (Math.abs(me.x) >= 12) me.vx *= 0.5;
+    }
     for (const r of rings) if (r.bob) { r.y = r.y0 + Math.sin(raceT * 1.3 + r.ph) * r.bob; r.m.position.y = r.y; }
     const now = performance.now() / 1000, k = Math.min(1, dt * 8);
     for (const p of rosterList) {
@@ -1543,6 +1562,12 @@ function startHost(V) {
   if (Q.has('debug')) window.__dbg = () => ({me:me && [me.x, me.y, me.z, me.fin], ZF, L, cam:camera.position.toArray(), slots:slots.length, phase});
   if (!VIEW) { buildCourse(); openRoom(); drawLobby(); return; }
   return {
+    solo(o) {
+      for (const p of [...players.values()]) { world.remove(p.mesh); players.delete(p.cid); }
+      phase = 'lobby'; buildCourse(); buildSky(1);
+      me = addPlayer({cid:o.cid, name:o.name, kind:KD[o.kind] ? o.kind : 'fire', look:lookOf(o.look), color:o.color});
+      me.x = 0; me.y = 8; me.z = 6; me.label.visible = false; rosterList = [me];
+    },
     course(m, myCid) {
       for (const p of [...players.values()]) { world.remove(p.mesh); players.delete(p.cid); }
       mode = MODES[m.mode] ? m.mode : 1; shape = SHAPES[m.shape] ? m.shape : 0; phase = 'lobby';
