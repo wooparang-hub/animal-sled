@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>종이비행기 졸업 레이스</title>
+<title>종이비행기 졸업 비행</title>
 <meta name="claude:search" content="졸업식 날 반 아이들이 폰을 기울여 종이비행기를 조종하는 3D 레이스. 교실 창문에서 출발해 운동장, 마을, 구름 위까지 날며 좋은 말은 모으고 나쁜 말 먹구름은 피해요. 모은 좋은 말로 친구에게 칭찬을 보내고, 마지막엔 다 같이 하늘에 우리 반 졸업 문구를 써요.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
@@ -72,7 +72,7 @@ input{font:inherit}
 <div id="host" hidden>
   <div id="stage"></div>
   <div id="lobby">
-    <h1>✈️ 종이비행기 졸업 레이스 <span class="cl" id="clsTag">2반</span><small>좋은 말은 모으고, 나쁜 말은 피해요! 마지막엔 다 같이 하늘에 글씨를 써요</small></h1>
+    <h1>✈️ 종이비행기 졸업 비행 <span class="cl" id="clsTag">2반</span><small>좋은 말은 모으고, 나쁜 말은 피해요! 마지막엔 다 같이 하늘에 글씨를 써요</small></h1>
     <div id="joinCard" class="card">
       <div id="qr"></div>
       <div class="code">방 번호 <b id="codeTxt">----</b></div>
@@ -240,10 +240,24 @@ body.flying #ud{position:fixed;right:12px;bottom:max(14px,env(safe-area-inset-bo
 body.flying #ud button{min-height:88px}
 body.flying #btns{position:fixed;left:12px;bottom:max(14px,env(safe-area-inset-bottom));width:calc(58vw - 36px);display:grid;pointer-events:auto}
 body.flying #btns button{min-height:186px;background:rgba(255,255,255,.75)}
+#gate{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:14px;padding:24px;background:linear-gradient(#bfe6ff,#fff3d6);text-align:center}
+#gate[hidden]{display:none}
+#gate h1{margin:0;font-weight:400;font-size:28px;color:#1d3b70}
+#gate p{margin:0;font-size:19px;color:#35577a}
+#gate input{font:inherit;font-size:34px;text-align:center;letter-spacing:8px;padding:12px;border-radius:16px;border:3px solid #9cc3ec}
+#gateGo{font-size:24px;min-height:64px}
+#gateTv{font-size:16px;min-height:44px;background:transparent;box-shadow:none;color:#4a6a85;text-decoration:underline}
 </style>
+<div id="gate" hidden>
+  <h1>✈️ 종이비행기 졸업 비행</h1>
+  <p>TV 화면에 나온 <b>방 번호</b>를 넣으면<br>내 비행기 화면으로 들어가요</p>
+  <input id="gateIn" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="방 번호 4자리">
+  <button id="gateGo" class="go">내 비행기 타러 가기</button>
+  <button id="gateTv">이 기기를 TV(전체 화면)로 쓰기</button>
+</div>
 <div id="pad" hidden>
   <section id="pJoin">
-    <h1>✈️ 종이비행기 졸업 레이스</h1>
+    <h1>✈️ 종이비행기 졸업 비행</h1>
     <label for="nameIn">내 이름</label>
     <input id="nameIn" maxlength="8" autocomplete="off" placeholder="이름 (8글자까지)">
     <label>내 종이비행기 종이</label>
@@ -380,7 +394,16 @@ function padNet(code, h) {
   return {send(m) { if (conn && conn.open) try { conn.send(m); } catch (_) {} }, close() { peer.destroy(); }};
 }
 
-if (ROOM) startPad(); else startHost();
+// 폰으로 주소만 열면 TV 화면이 아니라 방 번호를 묻는 화면을 보여줘요 (아이들은 자기 화면, TV만 전체 화면)
+const isPhone = matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 700;
+if (ROOM) startPad();
+else if (isPhone && !Q.has('tv')) {
+  const g = document.getElementById('gate'), inp = document.getElementById('gateIn'); g.hidden = false;
+  const go = () => { const c = inp.value.replace(/\D/g, ''); if (c.length < 4) { inp.focus(); return; } location.search = '?room=' + c + (LOCAL ? '&local=1' : ''); };
+  document.getElementById('gateGo').onclick = go; inp.onkeydown = e => { if (e.key === 'Enter') go(); };
+  document.getElementById('gateTv').onclick = () => { g.hidden = true; startHost(); };
+}
+else startHost();
 
 /* =================== 폰 조종기 =================== */
 function startPad() {
