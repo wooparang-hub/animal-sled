@@ -483,14 +483,14 @@ function startPad() {
   };
   $('#calib').onclick = e => { e.preventDefault(); if (sensor != null) offset = sensor; };
   let W = null, lite = false;
-  try { lite = store.getItem('planeLite') === '1'; } catch (_) {}
+  // 3D 화면은 언제나 켜진 채로 시작해요 (예전에 꺼 둔 값은 쓰지 않아요)
   const liteLabel = () => { $('#liteBtn').textContent = lite ? '내 폰 3D 화면: 꺼짐 (가볍게)' : '내 폰 3D 화면: 켜짐'; };
   liteLabel();
   const setFlying = () => {
     const on = !lite && !!W && (phase === 'count' || phase === 'fly');
     document.body.classList.toggle('flying', on); $('#host').hidden = !on;
   };
-  $('#liteBtn').onclick = () => { lite = !lite; try { store.setItem('planeLite', lite ? '1' : '0'); } catch (_) {} liteLabel(); setFlying(); };
+  $('#liteBtn').onclick = () => { lite = !lite; liteLabel(); setFlying(); if (!lite && !W && (phase === 'count' || phase === 'fly') && net) net.send({t:'need'}); };
   for (const [id, d] of [['#upBtn', 1], ['#dnBtn', -1]]) {
     const ub = $(id);
     const uOn = e => { e.preventDefault(); if (d > 0) up = 1; else dn = 1; ub.classList.add('on'); try { navigator.vibrate && navigator.vibrate(15); } catch (_) {} };
@@ -504,6 +504,15 @@ function startPad() {
     b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off);
     b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
   }
+  let noViewT = 0;
+  setInterval(() => {
+    const flyNow = phase === 'count' || phase === 'fly';
+    if (flyNow && !W && !lite && !lateNow) {
+      noViewT += 1;
+      if (noViewT % 3 === 0 && net) net.send({t:'need'});
+      if (noViewT >= 3) $('#waitSay').textContent = noViewT < 9 ? '내 비행기 화면을 불러오는 중이에요…' : '⚠️ 내 비행기 화면이 안 와요. 선생님, TV 화면을 새로고침(F5)한 뒤 다시 들어와 주세요';
+    } else noViewT = 0;
+  }, 1000);
   setInterval(() => {
     const v = Math.round(tilt() * 50) / 50;
     $('#wheel').style.transform = `rotate(${v * 70}deg)`;
@@ -572,7 +581,7 @@ function startPad() {
         else if (m.t === 'course') {
           roster = m.roster || [];
           if (m.ver !== VER) { const ps = $('#padSky'); ps.hidden = false; ps.textContent = '⚠️ TV 화면이 옛날 판이에요. TV에서 새로고침(F5)을 눌러 주세요!'; }
-          if (!lite || W) { try { if (!W) W = startHost({view:true}); W.course(m, cid); W.phase(phase); } catch (err) { console.error(err); W = null; lite = true; liteLabel(); } }
+          if (!lite || W) { try { if (!W) W = startHost({view:true}); W.course(m, cid); W.phase(phase); } catch (err) { console.error(err); W = null; lite = true; liteLabel(); $('#tiltTip').textContent = '⚠️ 이 폰에서는 3D 화면을 만들지 못했어요 (' + (err && err.message || err) + '). 버튼으로 조종해요'; } }
           setFlying();
         }
         else if (m.t === 's') { if (W) try { W.snap(m); } catch (err) { console.error(err); } }
@@ -602,7 +611,9 @@ function startPad() {
       }
     });
   }
+  let lateNow = false;
   function setPhase(p, late) {
+    lateNow = !!late && p !== 'lobby';
     phase = p; if (W) W.phase(p); setFlying();
     if ((p === 'count' || p === 'fly') && !W && !lite && !late && net) net.send({t:'need'});
     const say = {lobby:'선생님이 "날리기!"를 누를 때까지 기다려요', count:'곧 출발해요! 준비!', fly:'좋은 말은 모으고, 나쁜 말 먹구름은 피해요!', done:'비행 끝! 큰 화면을 보세요'};
