@@ -273,17 +273,29 @@ function padNet(code, h) {
     setTimeout(() => h.open(), 30);
     return {send(m) { bc.postMessage({to:'host', from:me, m}); }, close() { bc.postMessage({to:'host', from:me, bye:1}); bc.close(); }};
   }
-  const peer = new Peer({debug:0}); let conn = null, opened = false;
-  peer.on('open', () => {
-    conn = peer.connect(PREFIX + code, {serialization:'json', reliable:true});
-    conn.on('open', () => { opened = true; h.open(); });
-    conn.on('data', d => h.msg(d));
-    conn.on('close', () => h.close());
-    conn.on('error', () => h.close());
-  });
-  peer.on('error', e => h.error(e.type || 'error'));
-  setTimeout(() => { if (!opened) h.error('timeout'); }, 15000);
-  return {send(m) { if (conn && conn.open) try { conn.send(m); } catch (_) {} }, close() { peer.destroy(); }};
+  // 연결이 안 되면 알아서 몇 번 다시 시도해요 (아이들이 한꺼번에 들어올 때 대비)
+  let peer = null, conn = null, opened = false, tries = 0, done = false, timer = 0;
+  function attempt() {
+    const id = ++tries; clearTimeout(timer);
+    try { if (peer) peer.destroy(); } catch (_) {}
+    peer = new Peer({debug:0});
+    const again = t => {
+      if (opened || done || id !== tries) return;
+      if (tries < 5) { clearTimeout(timer); setTimeout(attempt, 600 + tries * 900 + Math.random() * 1200); }
+      else { done = true; clearTimeout(timer); h.error(t); }
+    };
+    peer.on('open', () => {
+      conn = peer.connect(PREFIX + code, {serialization:'json', reliable:true});
+      conn.on('open', () => { if (opened) return; opened = true; clearTimeout(timer); h.open(); });
+      conn.on('data', d => h.msg(d));
+      conn.on('close', () => { if (opened) h.close(); else again('timeout'); });
+      conn.on('error', () => { if (opened) h.close(); else again('error'); });
+    });
+    peer.on('error', e => { if (opened) h.error(e.type || 'error'); else again(e.type || 'error'); });
+    timer = setTimeout(() => again('timeout'), 9000);
+  }
+  attempt();
+  return {send(m) { if (conn && conn.open) try { conn.send(m); } catch (_) {} }, close() { done = true; clearTimeout(timer); try { if (peer) peer.destroy(); } catch (_) {} }};
 }
 
 if (ROOM) startPad(); else startHost();
