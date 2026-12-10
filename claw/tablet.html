@@ -154,9 +154,9 @@ function render() {
   if (my.dx || my.dz) setDir(0, 0);
   if (sl || (r && r.pend)) return show('drop', wait('<span class="drop" style="display:inline-block">🦾</span>', '집게가 내려가요…', 'TV를 봐요! 두근두근'));
   if (r && r.won != null) {
-    const z = st.pz[r.won];
+    const z = st.pz[r.won] || { c: '#ffd93b' };
     if (r.seq !== lastSeq) { lastSeq = r.seq; buzz([100, 50, 100, 50, 300]); }
-    return show('win' + r.seq, `<div class="res win"><div class="prize" style="background:${ballCss(z.c)}">${z.e}</div><h1>🎉 뽑았다!</h1><h1>${esc(z.n)}</h1><p>선생님께 이 화면을 보여 줘요</p></div>`);
+    return show('win' + r.seq, `<div class="res win"><div class="prize" style="background:${ballCss(z.c)}">🎉</div><h1>당첨!</h1><p>선생님께 이 화면을 보여 줘요</p></div>`);
   }
   if (r && r.last === 'miss' && r.seq !== lastSeq) { lastSeq = r.seq; missAt = Date.now(); }
   if (r && r.last === 'miss' && Date.now() - missAt < 3500) {

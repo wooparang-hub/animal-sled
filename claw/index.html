@@ -7,7 +7,6 @@
 <!-- 이 파일을 고친 뒤 src/claw 폴더에서 python3 build.py 를 실행하면 claw/index.html 이 만들어져요 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
-<script src="prizes.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="net.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
@@ -89,12 +88,6 @@ header{grid-column:1/3;display:flex;align-items:center;gap:1vw}
 .joined{display:flex;flex-wrap:wrap;gap:.3vw .8vw;margin-top:.8vw;font-size:1.5vw;max-height:9vw;overflow:auto;color:#3d3366}
 .big-btn{margin-top:1.2vw;font-size:2.3vw;border:0;border-radius:1vw;padding:.7vw 2.4vw;background:var(--sun);color:var(--ink);box-shadow:0 .4vw 0 #b8901a}
 .big-btn.sub{background:#ece8ff;box-shadow:0 .4vw 0 #c5bdf0;font-size:1.7vw;margin-left:.6vw}
-.ptable{display:grid;grid-template-columns:auto auto 1fr auto;gap:.6vw 1vw;align-items:center;margin:1vw 0;text-align:left;font-size:1.5vw}
-.ptable .b{width:3vw;height:3vw;border-radius:50%}
-.ptable input{font:inherit;font-size:1.6vw;padding:.3vw .6vw;border:.2vw solid #ddd6ff;border-radius:.6vw;color:var(--ink);width:100%}
-.ptable input.e{width:5vw;text-align:center}
-.ptable input.k{width:6vw;text-align:center}
-.ptable .hd{color:#7a4cff;font-size:1.3vw}
 .res{display:grid;grid-template-columns:repeat(auto-fill,minmax(19vw,1fr));gap:.6vw;margin-top:1vw;text-align:left}
 .res .r{background:#f4f1ff;border-radius:1vw;padding:.6vw 1vw;font-size:1.6vw;display:flex;gap:.6vw;align-items:center}
 .res .r .b{width:2vw;height:2vw;border-radius:50%;flex:none}
@@ -111,7 +104,6 @@ header{grid-column:1/3;display:flex;align-items:center;gap:1vw}
     <span id="conn"></span>
     <div class="ctrls">
       <button id="bMe" title="선생님이 키보드(방향키 · 스페이스)로 해 보기">🧑‍🏫 내가 해 보기</button>
-      <button id="bPrize">🎁 상품 정하기</button>
       <button id="bQr">📱 QR · 설정</button>
       <button id="bEnd">🏆 결과 보기</button>
     </div>
@@ -129,17 +121,15 @@ header{grid-column:1/3;display:flex;align-items:center;gap:1vw}
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const GAME_TITLE = '두근두근 뽑기 상자';
 $('#logo').textContent = '🎰 ' + GAME_TITLE;
 document.title = GAME_TITLE + ' - TV 화면';
 
-// ---------- 설정과 상품 ----------
+// ---------- 설정 ----------
 const S = Object.assign({ claws: 2, tries: 2, sec: 20, level: 1 }, JSON.parse(localStorage.getItem('claw-set') || '{}'));
 const saveS = () => localStorage.setItem('claw-set', JSON.stringify(S));
-let PZ = loadPrizes();
-function loadPrizes() {
-  const mine = JSON.parse(localStorage.getItem('claw-prizes') || 'null');
-  return PRIZES.map((p, i) => ({ ...p, ...(mine && mine[i] ? { e: mine[i].e, n: mine[i].n, k: mine[i].k } : {}) }));
-}
+// 공 색깔 (상품 이름은 없어요. 넣으면 모두 "당첨!") k: 상자에 들어가는 비율
+const PZ = ['#ff4f6d', '#ff9a2e', '#ffd93b', '#5ee06a', '#3ec9ff', '#a46bff', '#ff7ad9', 'gold'].map(c => ({ c, k: c === 'gold' ? 2 : 9 }));
 const ballCss = c => c === 'gold' ? 'radial-gradient(circle at 35% 30%,#fffbe0 0 10%,#ffd23f 40%,#b8860b 100%)' : `radial-gradient(circle at 35% 30%,#fff 0 8%,${c} 42%,#0005 100%)`;
 const solid = c => c === 'gold' ? '#ffc61a' : c;
 const SLOT = [{ c: '#ff9a2e', n: '주황' }, { c: '#35e0ff', n: '하늘' }, { c: '#ff6fd8', n: '분홍' }, { c: '#b7ff4a', n: '연두' }];
@@ -185,7 +175,7 @@ const fanfare = () => [523, 659, 784, 1047, 1319].forEach((f, i) => beep(f, .2, 
 const sad = () => [392, 370, 349, 311].forEach((f, i) => beep(f, .28, 'sawtooth', .04, i * .22));
 
 // ---------- 상자 속 세상 (3D, 단위는 대충 미터) ----------
-// 공이 노는 곳: x -5~5, z -3~3, 바닥 y=0. 양 끝(x ±5~±7)은 상품 구멍.
+// 공이 노는 곳: x -5~5, z -3~3, 바닥 y=0. 양 끝(x ±5~±7)은 당첨 구멍.
 const BX = 5, BZ = 3, CX = 7, HT = 9, R = .6, IDLE_Y = 7.4, TIP = 1.8, MAXB = 78;
 const CHUTE = [-(BX + CX) / 2, (BX + CX) / 2];
 let balls = [], bid = 0;
@@ -218,7 +208,7 @@ function physics(dt) {
     if (b.held != null) continue;
     b.vy -= 26 * dt; b.vx *= .995; b.vz *= .995;
     b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
-    if (b.out != null) {   // 상품 구멍으로 떨어지는 공
+    if (b.out != null) {   // 당첨 구멍으로 떨어지는 공
       const L = b.out ? BX : -CX, Rr = b.out ? CX : -BX;
       if (b.x < L + R) { b.x = L + R; b.vx = Math.abs(b.vx) * .4; } if (b.x > Rr - R) { b.x = Rr - R; b.vx = -Math.abs(b.vx) * .4; }
       b.z = Math.max(-BZ + R, Math.min(BZ - R, b.z));
@@ -381,8 +371,8 @@ function showPop(k, p) { pops.push({ k, p }); if (pops.length === 1) nextPop(); 
 function nextPop() {
   const it = pops[0]; if (!it) return;
   const z = PZ[it.p], el = $('#pop');
-  el.innerHTML = `<div class="card" style="--c:${solid(z.c)}"><div class="ball" style="background:${ballCss(z.c)}">${z.e}</div>
-    <h2>${it.k ? `${it.k.ani} ${esc(it.k.name)}` : ''} 뽑았다!</h2><h1>${esc(z.n)}</h1></div>`;
+  el.innerHTML = `<div class="card" style="--c:${solid(z.c)}"><div class="ball" style="background:${ballCss(z.c)}">🎉</div>
+    <h2>${it.k ? `${it.k.ani} ${esc(it.k.name)}` : ''}</h2><h1>당첨!</h1></div>`;
   confetti(z.c === 'gold' ? 90 : 45);
   setTimeout(() => { const c = el.firstChild; if (c) c.classList.add('out'); }, 3000);
   setTimeout(() => { el.innerHTML = ''; pops.shift(); nextPop(); }, 3400);
@@ -400,7 +390,7 @@ function confetti(n) {
 function drawWins() {
   $('#wList').innerHTML = G.wins.length ? G.wins.slice(0, 14).map(w => {
     const k = kids[w.sid] || {}, z = PZ[w.p];
-    return `<div class="w"><span class="b" style="background:${ballCss(z.c)}"></span><span>${k.ani || ''} ${esc(k.name || '')} · ${z.e} ${esc(z.n)}</span></div>`;
+    return `<div class="w"><span class="b" style="background:${ballCss(z.c)}"></span><span>${k.ani || ''} ${esc(k.name || '')} · 당첨!</span></div>`;
   }).join('') : '<span class="empty">아직 없어요</span>';
 }
 
@@ -414,7 +404,7 @@ function showLobby() {
     <a class="qr" href="${url}" target="_blank">${qrSvg(url)}</a>
     <div><h2>📱 폰 카메라로 QR을 찍어요</h2><h1>🎰 ${esc(GAME_TITLE)}</h1>
       <ol class="rules"><li>이름을 쓰고 내 동물을 골라요</li><li>내 차례가 되면 TV에 <b>내 이름표 집게</b>가 나와요</li>
-      <li>폰의 <b>◀ ▶ 좌우</b>, <b>▲ ▼ 안쪽·앞쪽</b>을 꾹 눌러 움직이고 <b style="color:#ff4fb8">뽑기!</b></li><li>공을 상품 구멍에 넣으면 공 색깔의 상품을 받아요</li></ol>
+      <li>폰의 <b>◀ ▶ 좌우</b>, <b>▲ ▼ 안쪽·앞쪽</b>을 꾹 눌러 움직이고 <b style="color:#ff4fb8">뽑기!</b></li><li>공을 구멍에 쏙 넣으면 <b>당첨!</b></li></ol>
       <div class="sets">
         ${optRow('🦾 집게', 'claws', [1, 2, 3, 4], ['1개', '2개', '3개', '4개'])}
         ${optRow('🎟️ 한 사람 기회', 'tries', [1, 2, 3], ['1번', '2번', '3번'])}
@@ -424,35 +414,19 @@ function showLobby() {
       <p style="font-size:1.3vw">뽑으면 그 친구는 끝, 못 뽑으면 기회만큼 줄 뒤에 다시 서요.</p>
       <div class="joined" id="joined">${list.length ? list.map(k => `<span>${k.ani} ${esc(k.name)}</span>`).join('') : '<span style="color:#9a92c4">아직 들어온 친구가 없어요</span>'}</div>
       <button class="big-btn" onclick="${G.phase === 'lobby' ? 'startPlay()' : "overlay('')"}">${G.phase === 'lobby' ? `<span id="startN">${list.length}</span>명, 시작! ▶` : '돌아가기 ▶'}</button>
-      <button class="big-btn sub" onclick="openPrizes()">🎁 상품 정하기</button>
       <button class="big-btn sub" onclick="$('#bMe').click()">${kids[ME] ? '🧑‍🏫 선생님 빼기' : '🧑‍🏫 선생님도 하기'}</button>
       <p style="font-size:1.2vw">선생님은 키보드 방향키로 움직이고 스페이스바로 뽑아요.</p></div>
   </div></div>`);
 }
-function openPrizes() {
-  overlay(`<div class="box"><h2>🎁 공 색깔마다 들어 있는 상품</h2><p>개수가 많을수록 잘 나와요 (0이면 안 나와요)</p>
-    <div class="ptable"><span class="hd">공</span><span class="hd">그림</span><span class="hd">상품 이름</span><span class="hd">개수</span>
-      ${PZ.map((p, i) => `<span class="b" style="background:${ballCss(p.c)}"></span><input class="e" data-i="${i}" data-f="e" value="${esc(p.e)}" maxlength="4"><input data-i="${i}" data-f="n" value="${esc(p.n)}" maxlength="20"><input class="k" type="number" min="0" max="30" data-i="${i}" data-f="k" value="${p.k}">`).join('')}
-    </div>
-    <button class="big-btn" onclick="savePrizes()">저장하고 공 다시 채우기</button><button class="big-btn sub" onclick="resetPrizes()">처음대로</button><button class="big-btn sub" onclick="G.phase === 'lobby' ? showLobby() : overlay('')">닫기</button></div>`);
-}
-function savePrizes() {
-  document.querySelectorAll('.ptable input').forEach(inp => { const p = PZ[inp.dataset.i]; p[inp.dataset.f] = inp.dataset.f === 'k' ? Math.max(0, Math.min(30, +inp.value || 0)) : inp.value.trim() || p[inp.dataset.f]; });
-  if (!PZ.some(p => p.k > 0)) PZ[0].k = 1;
-  localStorage.setItem('claw-prizes', JSON.stringify(PZ.map(p => ({ e: p.e, n: p.n, k: p.k }))));
-  fillBox(); drawWins(); G.phase === 'lobby' ? showLobby() : overlay('');
-}
-function resetPrizes() { localStorage.removeItem('claw-prizes'); PZ = loadPrizes(); openPrizes(); }
 function showEnd() {
   const list = Object.keys(G.res).map(sid => ({ sid, k: kids[sid] || { ani: '❓', name: '?' }, r: G.res[sid] })).sort((a, b) => (a.r.won == null) - (b.r.won == null));
   const nWin = list.filter(x => x.r.won != null).length;
-  overlay(`<div class="box" style="min-width:60vw"><h1>🏆 오늘의 뽑기 결과</h1><p>${list.length}명 중 ${nWin}명이 상품을 뽑았어요!</p>
+  overlay(`<div class="box" style="min-width:60vw"><h1>🏆 오늘의 뽑기 결과</h1><p>${list.length}명 중 ${nWin}명이 당첨됐어요!</p>
     <div class="res">${list.map(x => { const z = x.r.won != null ? PZ[x.r.won] : null;
-      return `<div class="r ${z ? '' : 'no'}">${z ? `<span class="b" style="background:${ballCss(z.c)}"></span>` : '<span class="b" style="background:#ddd"></span>'}<span>${x.k.ani} ${esc(x.k.name)}<small>${z ? z.e + ' ' + esc(z.n) : '다음에 꼭!'}</small></span></div>`; }).join('')}</div>
+      return `<div class="r ${z ? '' : 'no'}">${z ? `<span class="b" style="background:${ballCss(z.c)}"></span>` : '<span class="b" style="background:#ddd"></span>'}<span>${x.k.ani} ${esc(x.k.name)}<small>${z ? '🎉 당첨!' : '다음에 꼭!'}</small></span></div>`; }).join('')}</div>
     <button class="big-btn" onclick="resetAll(); startPlay()">모두 다시 하기 ▶</button><button class="big-btn sub" onclick="overlay('')">이어서 하기</button></div>`);
 }
 $('#bQr').onclick = () => showLobby();
-$('#bPrize').onclick = () => openPrizes();
 $('#bEnd').onclick = () => showEnd();
 
 // ---------- 선생님 키보드 시험 ----------
@@ -516,7 +490,7 @@ const back = new THREE.Mesh(new THREE.PlaneGeometry(CX * 2, HT + 3.2), new THREE
   g.globalAlpha = 1;
 }) }));
 back.position.set(0, (HT + 3.2) / 2 - 3.2, -BZ - .02); back.receiveShadow = true; scene.add(back);
-// 상품 구멍 (바닥 아래 깊은 칸)
+// 당첨 구멍 (바닥 아래 깊은 칸)
 const pitM = M({ color: '#120d30', roughness: 1 });
 [-1, 1].forEach(sd => {
   const cx = sd * (BX + CX) / 2, w = CX - BX;
@@ -529,7 +503,7 @@ const pitM = M({ color: '#120d30', roughness: 1 });
   box(.14, .14, BZ * 2, neonC, sd * BX, 2.4, 0);
   // 간판
   const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(256, 160, (g, W2, H2) => {
-    g.font = '64px sans-serif'; g.textAlign = 'center'; g.fillText('🎁', W2 / 2, 66); g.font = '40px Jua, sans-serif'; g.fillStyle = '#ffd93b'; g.fillText('상품 구멍', W2 / 2, 120); g.fillText('▼', W2 / 2, 156);
+    g.font = '64px sans-serif'; g.textAlign = 'center'; g.fillText('🎁', W2 / 2, 66); g.font = '40px Jua, sans-serif'; g.fillStyle = '#ffd93b'; g.fillText('당첨 구멍', W2 / 2, 120); g.fillText('▼', W2 / 2, 156);
   }), transparent: true }));
   sign.position.set(cx, 3.6, 0); sign.scale.set(2, 1.25, 1); sign.userData.bob = true; scene.add(sign);
 });
@@ -692,7 +666,7 @@ function publish(now) {
   if (now - pubAt < 120) return;
   const s = { phase: G.phase, title: GAME_TITLE, tries: S.tries, q: G.q,
     sl: slots.filter(s => s.vis).map(s => s.sid ? { sid: s.sid, st: s.st, left: Math.ceil(s.left), c: SLOT[s.i].c, cn: SLOT[s.i].n, x: Math.round(s.x / BX * 50) / 50, z: Math.round(s.z / BZ * 50) / 50 } : null),
-    res: G.res, pz: PZ.map(p => ({ e: p.e, n: p.n, c: p.c })) };
+    res: G.res, pz: PZ.map(p => ({ c: p.c })) };
   const j = JSON.stringify(s);
   if (j === pubLast) return;
   pubLast = j; pubAt = now; NET.set(ROOM + '/s', s);
