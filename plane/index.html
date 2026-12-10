@@ -235,11 +235,15 @@ body.flying #pWait > #rankTxt,body.flying #pWait > #btns,body.flying #pWait > #u
 body.flying #rankTxt{position:fixed;top:max(10px,env(safe-area-inset-top));left:10px;font-size:20px;background:rgba(255,255,255,.9);padding:4px 14px;border-radius:14px}
 body.flying #rankTxt[hidden]{display:none!important}
 body.flying #padSky{position:fixed;top:max(56px,calc(env(safe-area-inset-top) + 50px));left:10px;right:10px;font-size:18px;background:rgba(29,59,112,.85)}
-body.flying #praiseBtn{position:fixed;right:12px;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 200px);width:42vw;pointer-events:auto;min-height:60px;font-size:19px;padding:6px 10px}
-body.flying #ud{position:fixed;right:12px;bottom:max(14px,env(safe-area-inset-bottom));width:42vw;display:grid;pointer-events:auto}
-body.flying #ud button{min-height:88px}
-body.flying #btns{position:fixed;left:12px;bottom:max(14px,env(safe-area-inset-bottom));width:calc(58vw - 36px);display:grid;pointer-events:auto}
-body.flying #btns button{min-height:186px;background:rgba(255,255,255,.75)}
+/* 비행 중 버튼은 작고 반투명하게 화면 아래 구석에만: 레이스 화면이 잘 보이게 */
+body.flying #praiseBtn{position:fixed;right:10px;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 140px);width:auto;pointer-events:auto;min-height:40px;font-size:15px;padding:4px 12px;border-radius:20px;opacity:.92}
+body.flying #ud{position:fixed;right:10px;bottom:max(10px,env(safe-area-inset-bottom));width:66px;display:grid;gap:8px;pointer-events:auto}
+body.flying #ud button{display:block;margin-top:8px;min-height:0;height:60px;width:66px;padding:0;font-size:0;border-radius:50%;opacity:.8;box-shadow:0 3px 0 rgba(0,0,0,.25)}
+body.flying #ud button::before{font-size:28px;color:#fff}
+body.flying #upBtn::before{content:'▲'}
+body.flying #dnBtn::before{content:'▼'}
+body.flying #btns{position:fixed;left:10px;bottom:max(10px,env(safe-area-inset-bottom));width:160px;white-space:nowrap;display:grid;grid-template-columns:1fr 1fr;gap:8px;pointer-events:auto}
+body.flying #btns button{min-height:0;height:68px;width:68px;margin-right:8px;padding:0;font-size:26px;border-radius:50%;background:rgba(255,255,255,.55);box-shadow:0 3px 0 rgba(0,0,0,.18)}
 #gate{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:14px;padding:24px;background:linear-gradient(#bfe6ff,#fff3d6);text-align:center}
 #gate[hidden]{display:none}
 #gate h1{margin:0;font-weight:400;font-size:28px;color:#1d3b70}
