@@ -148,7 +148,7 @@ function drawHammer(ctx, x, y, r, lift, alpha) {
   ctx.save();
   ctx.globalAlpha = alpha;
   const ang = -lift * .55;
-  const px = x + r * 2.6, py = y - r * .5 - lift * r * 3.2;   // 손잡이 끝
+  const px = x + r * 2.6, py = Math.max(r * 1.1, y - r * .5 - lift * r * 3.2);   // 화면 위로 나가지 않게   // 손잡이 끝
   ctx.translate(px, py); ctx.rotate(ang);
   ctx.fillStyle = '#c98b4f'; ctx.strokeStyle = '#6b4320'; ctx.lineWidth = r * .06;
   rrect(ctx, -r * 2.6, -r * .13, r * 2.6, r * .26, r * .12); ctx.fill(); ctx.stroke();

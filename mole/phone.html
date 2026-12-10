@@ -13,7 +13,8 @@
 :root{--ink:#3b2412;--sun:#ffd23f;--leaf:#4caf3e;--paper:#fffaf0;--red:#ff5a4e;--muted:#8a7058}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;color:var(--ink);font-family:Jua,'Malgun Gothic',sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
-body{background:linear-gradient(#8fdc5e,#4cae36);display:flex;flex-direction:column;padding:3vmin;gap:2.5vmin}
+body{background:linear-gradient(#8fdc5e,#4cae36);display:flex;flex-direction:column;padding:3vmin;gap:2vmin}
+body.ham{background:linear-gradient(#ffb199,#e8553f)}
 button{font-family:inherit}
 #top{display:flex;align-items:center;gap:2vmin;color:#fff;text-shadow:0 0 1vmin rgba(0,0,0,.3)}
 #me{font-size:6vmin;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -41,32 +42,60 @@ main[hidden]{display:none}
 .accs button.on{border-color:var(--leaf);background:#e9f9de}
 .go{font-size:7vmin;border:0;border-radius:3vmin;padding:2vmin;background:var(--leaf);color:#fff;box-shadow:0 1vmin 0 #2f7a22}
 .go:disabled{opacity:.45}
-/* 놀이 */
-#play{flex:1;display:flex;flex-direction:column;gap:2.5vmin;min-height:0}
-#play[hidden]{display:none}
-#stat{display:flex;gap:2vmin}
-#stat div{flex:1;background:var(--paper);border-radius:3vmin;text-align:center;padding:1.2vmin;box-shadow:0 .8vmin 0 rgba(0,0,0,.15)}
-#stat b{display:block;font-weight:400;font-size:3.6vmin;color:var(--muted)}
-#stat span{font-size:8vmin}
-#msg{text-align:center;font-size:5.4vmin;color:#fff;text-shadow:0 0 1vmin rgba(0,0,0,.35);min-height:7vmin;word-break:keep-all}
-#hold{flex:1;min-height:40vmin;border:0;border-radius:6vmin;background:#7a4a24;color:#fff;font-size:8vmin;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1vmin;
-  box-shadow:0 2vmin 0 #4a2a10,inset 0 0 0 1.2vmin rgba(255,255,255,.12);touch-action:none;position:relative;overflow:hidden;transition:background .1s,transform .08s}
-#hold canvas{width:46vmin;height:46vmin;pointer-events:none}
-#hold .lb{pointer-events:none;line-height:1.2;text-align:center}
-#hold .lb small{display:block;font-size:4.4vmin;opacity:.85}
-#hold.up{background:var(--leaf);transform:translateY(1.2vmin);box-shadow:0 .8vmin 0 #2f7a22,inset 0 0 0 1.2vmin rgba(255,255,255,.2)}
-#hold.stun{background:#8b8b9a;box-shadow:0 2vmin 0 #5c5c68}
-#hold.off{background:#a08060;opacity:.7}
+/* 놀이 공통 */
+.screen{flex:1;display:flex;flex-direction:column;gap:2vmin;min-height:0}
+.screen[hidden]{display:none}
+.stat{display:flex;gap:2vmin}
+.stat div{flex:1;background:var(--paper);border-radius:3vmin;text-align:center;padding:1vmin;box-shadow:0 .8vmin 0 rgba(0,0,0,.15)}
+.stat b{display:block;font-weight:400;font-size:3.4vmin;color:var(--muted)}
+.stat span{font-size:7vmin}
+.msg{text-align:center;font-size:5vmin;color:#fff;text-shadow:0 0 1vmin rgba(0,0,0,.35);min-height:6vmin;word-break:keep-all;line-height:1.25}
+.msg small{font-size:3.8vmin}
+/* 두더지: 지도 + 화살표 + 꾹 버튼 */
+#map{display:block;width:100%;flex:0 1 26vh;min-height:14vh;background:rgba(0,0,0,.12);border-radius:3vmin}
+#pad{flex:1;min-height:0;display:grid;grid-template-columns:1fr 2.3fr 1fr;grid-template-rows:auto 1fr auto;grid-template-areas:". u ." "l c r" ". d .";gap:1.6vmin}
+.ar{border:0;border-radius:3vmin;background:rgba(255,250,240,.92);color:var(--ink);font-size:9vmin;box-shadow:0 1vmin 0 rgba(0,0,0,.2);touch-action:none;min-height:13vmin}
+.ar:active,.ar.on{transform:translateY(.8vmin);box-shadow:0 .2vmin 0 rgba(0,0,0,.2);background:#fff3c4}
+.ar[data-d=u]{grid-area:u}.ar[data-d=d]{grid-area:d}.ar[data-d=l]{grid-area:l}.ar[data-d=r]{grid-area:r}
+#hold{grid-area:c;min-height:0;border:0;border-radius:5vmin;background:#7a4a24;color:#fff;font-size:6vmin;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5vmin;
+  box-shadow:0 1.6vmin 0 #4a2a10,inset 0 0 0 1vmin rgba(255,255,255,.12);touch-action:none;position:relative;overflow:hidden;transition:background .1s,transform .08s}
+#hold canvas{width:34vmin;height:34vmin;max-height:70%;pointer-events:none;object-fit:contain}
+#hold .lb{pointer-events:none;line-height:1.15;text-align:center}
+#hold .lb small{display:block;font-size:3.6vmin;opacity:.85}
+#hold.up{background:var(--leaf);transform:translateY(1vmin);box-shadow:0 .6vmin 0 #2f7a22,inset 0 0 0 1vmin rgba(255,255,255,.2)}
+#hold.stun{background:#8b8b9a;box-shadow:0 1.6vmin 0 #5c5c68}
+/* 망치 당번 */
+#hgrid{flex:1;min-height:0;display:grid;gap:1.6vmin;padding:2vmin;background:rgba(80,40,20,.25);border-radius:4vmin;position:relative}
+#hgrid button{border:0;background:none;padding:0;min-height:0;touch-action:none;position:relative;display:grid;place-items:center}
+#hgrid button i{width:96%;max-height:100%;aspect-ratio:1.7;border-radius:50%;background:radial-gradient(ellipse,#3a2414 55%,#c18c5c 57%);box-shadow:0 .6vmin 0 #8a5a30;display:grid;place-items:center;font-style:normal;font-size:min(9vmin,6vh)}
+#hgrid button.O i{animation:bob .5s infinite alternate;background:radial-gradient(ellipse,#5a3a20 55%,#ffd23f 57%)}
+#hgrid button.aim i{background:radial-gradient(ellipse,#ff2a1a 55%,#ffd0c8 57%)}
+#hgrid button:active i{transform:scale(.9)}
+@keyframes bob{to{transform:translateY(-1vmin)}}
+#hgrid.cool button{opacity:.45}
+#coolMsg{position:absolute;inset:auto 0 2vmin 0;text-align:center;font-size:5vmin;color:#fff;text-shadow:0 0 1vmin rgba(0,0,0,.5);pointer-events:none}
 .change{font-size:4vmin;color:#fff;background:none;border:0;text-decoration:underline;padding:1vmin}
 </style>
 </head>
 <body>
 <div id="top"><span id="me">🐹 두더지 숨바꼭질</span><span id="conn">연결하는 중…</span></div>
 <main id="main"></main>
-<div id="play" hidden>
-  <div id="stat"><div><b>내 점수</b><span id="sc">0</span></div><div><b>지금 순위</b><span id="rk">-</span></div><div><b>남은 시간</b><span id="lf">-</span></div></div>
-  <div id="msg"></div>
-  <button id="hold"><canvas id="pv" width="300" height="300"></canvas><span class="lb" id="lb">꾹 누르면 쏙!</span></button>
+<div id="moleUI" class="screen" hidden>
+  <div class="stat"><div><b>내 점수</b><span id="sc">0</span></div><div><b>지금 순위</b><span id="rk">-</span></div><div><b>남은 시간</b><span id="lf">-</span></div></div>
+  <div class="msg" id="msg"></div>
+  <canvas id="map"></canvas>
+  <div id="pad">
+    <button class="ar" data-d="u" aria-label="위 구멍으로">⬆️</button>
+    <button class="ar" data-d="l" aria-label="왼쪽 구멍으로">⬅️</button>
+    <button id="hold"><canvas id="pv" width="300" height="300"></canvas><span class="lb" id="lb">꾹 누르면 쏙!</span></button>
+    <button class="ar" data-d="r" aria-label="오른쪽 구멍으로">➡️</button>
+    <button class="ar" data-d="d" aria-label="아래 구멍으로">⬇️</button>
+  </div>
+</div>
+<div id="hamUI" class="screen" hidden>
+  <div class="stat"><div><b>🔨 쾅! 성공</b><span id="hhit">0</span></div><div><b>남은 시간</b><span id="hlf">-</span></div></div>
+  <div class="msg" id="hmsg">🔨 망치 당번! 두더지가 올라온 구멍을 눌러요<br><small>TV에 내 이름이 달린 망치가 나와요</small></div>
+  <div id="hgrid"><div id="coolMsg"></div></div>
 </div>
 <script>
 const $ = s => document.querySelector(s);
@@ -75,20 +104,18 @@ const room = new URLSearchParams(location.search).get('room');
 const store = NET.mode === 'local' ? sessionStorage : localStorage;   // 한 컴퓨터 탭끼리 시험할 때는 탭마다 다른 아이
 const saved = JSON.parse(store.getItem('mole-me') || '{}');
 const newSid = () => Math.random().toString(36).slice(2);
-const my = { sid: saved.sid || newSid(), name: saved.name || '', fur: saved.fur ?? Math.floor(Math.random() * FURS.length), acc: saved.acc ?? 0, joined: saved.joined || Date.now(), at: Date.now(), up: false };
+const my = { sid: saved.sid || newSid(), name: saved.name || '', fur: saved.fur ?? Math.floor(Math.random() * FURS.length), acc: saved.acc ?? 0, joined: saved.joined || Date.now(), at: Date.now(),
+  up: false, mv: { k: 0, d: '' }, tap: { k: 0, h: -1 } };
 let st = null, screenKey = '', joining = false;
 const save = () => store.setItem('mole-me', JSON.stringify({ sid: my.sid, name: my.name, fur: my.fur, acc: my.acc, joined: my.joined }));
 const send = () => { if (my.name && !joining) NET.set(`rooms/${room}/k/${my.sid}`, { ...my }); };
 const wait = (em, h, p, extra = '') => `<div class="panel wait"><div class="em">${em}</div><h1>${h}</h1><p>${p}</p>${extra}</div>`;
-function show(key, html) {
-  $('#play').hidden = true; $('#main').hidden = false;
-  if (key === screenKey) return; screenKey = key; $('#main').innerHTML = html;
-}
+function only(id) { for (const x of ['main', 'moleUI', 'hamUI']) $('#' + x).hidden = x !== id; document.body.classList.toggle('ham', id === 'hamUI'); }
+function show(key, html) { only('main'); if (key === screenKey) return; screenKey = key; $('#main').innerHTML = html; }
 
 // ---------- 이름·두더지 꾸미기 ----------
 function joinScreen() {
-  joining = true; screenKey = 'join'; setUp(false);
-  $('#play').hidden = true; $('#main').hidden = false;
+  joining = true; screenKey = 'join'; setUp(false); only('main');
   $('#main').innerHTML = `<div class="panel join">
     <h2>✏️ 내 이름</h2><input id="nm" maxlength="6" placeholder="이름 (6글자까지)" value="${esc(my.name)}" autocomplete="off">
     <div class="pv"><canvas id="jpv" width="300" height="300"></canvas></div>
@@ -128,21 +155,45 @@ function render() {
   if (st.ph === 'end') {
     setUp(false);
     const aw = me.aw && me.aw.length ? me.aw.join('<br>') : '수고했어요! 👏';
-    return show('end' + me.rk + me.sc, wait(me.rk <= 3 ? ['🥇', '🥈', '🥉'][me.rk - 1] : '🎉', `${me.rk}등 · ${me.sc}점`, `${aw}<br><span style="font-size:4vmin">당근 ${me.c}개 · ${me.d}번 피함</span><br>TV에서 시상식을 봐요!`, `<button class="change" onclick="joinScreen()">이름·두더지 바꾸기</button>`));
+    const head = me.r === 'h' ? ['🔨', `망치 ${me.hit}번 성공!`] : [me.rk <= 3 ? ['🥇', '🥈', '🥉'][me.rk - 1] : '🎉', `${me.rk}등 · ${me.sc}점`];
+    const sub = me.r === 'h' ? '' : `<br><span style="font-size:4vmin">당근 ${me.c}개 · ${me.d}번 피함</span>`;
+    return show('end' + me.rk + me.sc + me.hit, wait(head[0], head[1], `${aw}${sub}<br>TV에서 시상식을 봐요!`, `<button class="change" onclick="joinScreen()">이름·두더지 바꾸기</button>`));
   }
-  // 대기실·카운트다운·놀이: 큰 버튼 화면
   screenKey = 'play';
-  $('#main').hidden = true; $('#play').hidden = false;
+  if (me.r === 'h') return renderHam(me);
+  // 두더지: 대기실(연습)·카운트다운·놀이
+  only('moleUI');
   const lobby = st.ph === 'lobby', count = st.ph === 'count', stun = me.st > 0;
   $('#sc').textContent = lobby ? '-' : me.sc;
   $('#rk').textContent = lobby ? '-' : me.rk + '등';
   $('#lf').textContent = lobby ? '-' : count ? '준비' : st.left + '초';
-  const h = $('#hold');
-  h.classList.toggle('stun', stun);
+  $('#hold').classList.toggle('stun', stun);
   if (stun && my.up) setUp(false);
-  $('#msg').innerHTML = lobby ? '들어왔어요! TV에서 내 두더지를 찾아봐요<br><small>버튼을 눌러 미리 연습해 봐요</small>'
-    : count ? `${st.cd}… 준비!` : stun ? `🌀 어질어질! ${me.st}초 쉬어요` : st.fever ? '🥕 당근 잔치! 마지막 10초!' : '👀 TV를 보면서 망치를 피해요!';
-  $('#lb').innerHTML = stun ? '어질어질…' : my.up ? '쏙! 올라왔어요<small>망치가 오면 손을 떼요!</small>' : '꾹 누르면 쏙!<small>손을 떼면 숨어요</small>';
+  $('#msg').innerHTML = lobby ? '들어왔어요! TV에서 내 두더지를 찾아요<br><small>꾹 버튼과 화살표로 미리 연습해 봐요</small>'
+    : count ? `${st.cd}… 준비!` : stun ? `🌀 어질어질! ${me.st}초 쉬어요` : me.bp ? '🚧 거긴 막혔어요! 다른 길로' : st.fever ? '🥕 당근 잔치! 마지막 10초!' : '👀 TV를 보면서 당근은 냠, 망치는 피해요!';
+  $('#lb').innerHTML = stun ? '어질어질…' : me.mv ? '땅굴 이동 중…' : my.up ? '쏙!<small>떼면 숨어요</small>' : '꾹 누르면 쏙!';
+}
+function renderHam(me) {
+  only('hamUI');
+  setUp(false);
+  $('#hhit').textContent = me.hit;
+  $('#hlf').textContent = st.ph === 'count' ? '준비' : st.ph === 'lobby' ? '-' : st.left + '초';
+  const g = $('#hgrid'), n = st.cols * st.rows;
+  if (g.dataset.n !== n + 'x' + st.cols) {
+    g.dataset.n = n + 'x' + st.cols;
+    g.style.gridTemplateColumns = `repeat(${st.cols},1fr)`;
+    g.style.gridTemplateRows = `repeat(${st.rows},1fr)`;
+    g.querySelectorAll('button').forEach(b => b.remove());
+    for (let i = 0; i < n; i++) { const b = document.createElement('button'); b.dataset.h = i; b.innerHTML = '<i></i>'; g.insertBefore(b, $('#coolMsg')); }
+  }
+  g.querySelectorAll('button').forEach(b => {
+    const c = st.b[+b.dataset.h] || '.';
+    b.className = c === 'O' ? 'O' : c === '!' ? 'aim' : '';
+    b.firstChild.textContent = c === 'O' ? '🐹' : c === 'x' ? '💫' : '';
+  });
+  g.classList.toggle('cool', !!me.cl || st.ph !== 'play');
+  $('#coolMsg').textContent = st.ph === 'count' ? `${st.cd}… 준비!` : me.cl ? '🔨 망치 드는 중…' : '';
+  $('#hmsg').innerHTML = st.fever ? '🥕 마지막 10초! 두더지들이 다 올라와요!' : '🔨 망치 당번! 두더지가 올라온 구멍을 눌러요<br><small>TV에 내 이름이 달린 망치가 나와요</small>';
 }
 
 // ---------- 누르기 ----------
@@ -157,10 +208,41 @@ function setUp(v) {
 const hold = $('#hold');
 hold.addEventListener('pointerdown', e => { e.preventDefault(); try { hold.setPointerCapture(e.pointerId); } catch (_) {} setUp(true); wake(); });
 for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) hold.addEventListener(ev, () => setUp(false));
-hold.addEventListener('contextmenu', e => e.preventDefault());
+document.querySelectorAll('.ar').forEach(b => b.addEventListener('pointerdown', e => {
+  e.preventDefault(); wake();
+  my.mv = { k: my.mv.k + 1, d: b.dataset.d }; my.at = Date.now(); send();
+  if (navigator.vibrate) navigator.vibrate(10);
+}));
+$('#hgrid').addEventListener('pointerdown', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  e.preventDefault(); wake();
+  my.tap = { k: my.tap.k + 1, h: +b.dataset.h }; my.at = Date.now(); send();
+  if (navigator.vibrate) navigator.vibrate(30);
+});
+document.addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('visibilitychange', () => { if (document.hidden) setUp(false); });
 let wl = null;
 function wake() { if (!wl && navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { wl = l; l.onrelease = () => wl = null; }).catch(() => {}); }   // 화면 꺼짐 방지
+
+// 작은 지도: 내 자리는 노랗게
+function drawMap() {
+  const c = $('#map'); if (!st || $('#moleUI').hidden) return;
+  const me = st.p[my.sid]; if (!me) return;
+  const W = c.clientWidth, H = c.clientHeight, d = Math.min(2, devicePixelRatio || 1);
+  if (c.width !== Math.round(W * d) || c.height !== Math.round(H * d)) { c.width = Math.round(W * d); c.height = Math.round(H * d); }
+  const x = c.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, W, H);
+  const cw = W / st.cols, ch = H / st.rows, r = Math.min(cw * .32, ch * .38);
+  for (let i = 0; i < st.cols * st.rows; i++) {
+    const cx = cw * (i % st.cols + .5), cy = ch * (Math.floor(i / st.cols) + .5), mine = i === me.h, ch0 = st.b[i];
+    x.fillStyle = mine ? '#ffd23f' : '#c18c5c';
+    x.beginPath(); x.ellipse(cx, cy, r * 1.25, r * .8, 0, 0, 7); x.fill();
+    x.fillStyle = '#3a2414';
+    x.beginPath(); x.ellipse(cx, cy, r * .9, r * .5, 0, 0, 7); x.fill();
+    if (mine) { x.font = `${r * 1.3}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('🐹', cx, cy - r * .2); }
+    else if (ch0 === 'o' || ch0 === 'O' || ch0 === 'x') { x.fillStyle = 'rgba(255,255,255,.75)'; x.beginPath(); x.arc(cx, cy, r * .3, 0, 7); x.fill(); }
+  }
+  x.textBaseline = 'alphabetic';
+}
 
 // 내 두더지 그림 (버튼 안, 꾸미기 화면)
 let rise = 0, t = 0, lastT = performance.now(), wasStun = false;
@@ -169,7 +251,7 @@ function frame(now) {
   const me = st && st.p[my.sid], stun = !!(me && me.st > 0);
   if (stun && !wasStun && navigator.vibrate) navigator.vibrate([120, 60, 120]);
   wasStun = stun;
-  const target = my.up ? 1 : stun ? .5 : 0;
+  const target = me && me.mv ? 0 : my.up ? 1 : stun ? .5 : 0;
   rise += (target - rise) * Math.min(1, dt * 14);
   const c = screenKey === 'join' ? $('#jpv') : $('#pv');
   if (c) {
@@ -180,6 +262,7 @@ function frame(now) {
     drawMole(x, 150, 225, 95, { fur: my.fur, acc: my.acc, rise: join ? .95 : Math.max(rise, .12), face: stun ? 'dizzy' : 'happy', t });
     drawHoleFront(x, 150, 225, 95);
   }
+  drawMap();
   requestAnimationFrame(frame);
 }
 
