@@ -654,7 +654,8 @@ function startHost(V) {
 
   /* ---------- 3D 장면 ---------- */
   const renderer = new THREE.WebGLRenderer({antialias:!VIEW});
-  renderer.setPixelRatio(Math.min(devicePixelRatio, VIEW ? 1.25 : 1.5));
+  const PR0 = Math.min(devicePixelRatio, VIEW ? 1.25 : 1.5); let PR = PR0;
+  renderer.setPixelRatio(PR);
   if ('outputEncoding' in renderer) renderer.outputEncoding = THREE.LinearEncoding;
   $('#stage').appendChild(renderer.domElement);
   const scene = new THREE.Scene();
@@ -673,8 +674,14 @@ function startHost(V) {
     fragmentShader:`uniform vec3 top; uniform vec3 hor; uniform vec3 bot; uniform vec3 sunC; uniform vec3 sunD; uniform float uStar; varying vec3 vW;
       void main(){ float h = vW.y; vec3 c = h > 0.0 ? mix(hor, top, pow(min(1.0, h * 1.6), 0.7)) : mix(hor, bot, min(1.0, -h * 4.0));
         float s = max(0.0, dot(vW, normalize(sunD))); c += sunC * (pow(s, 900.0) * 1.2 + pow(s, 60.0) * 0.45 + pow(s, 6.0) * 0.18);
-        if (uStar > 0.01) { vec3 q = floor(vW * 260.0); float hs = fract(sin(dot(q, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-          float st = step(0.9965, hs) * (0.55 + 0.45 * fract(hs * 97.0)) * smoothstep(0.02, 0.25, h); c += vec3(st) * uStar; }
+        if (uStar > 0.01) {
+          float up = smoothstep(0.0, 0.22, h);
+          vec3 q = floor(vW * 260.0); float hs = fract(sin(dot(q, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+          vec3 q2 = floor(vW * 620.0); float h2 = fract(sin(dot(q2, vec3(39.346, 11.135, 83.155))) * 43758.5453);
+          float mw = exp(-pow(dot(vW, normalize(vec3(0.55, 0.35, 0.75))), 2.0) * 26.0);
+          float st = step(0.9965, hs) * (0.55 + 0.45 * fract(hs * 97.0)) + step(0.993 - mw * 0.02, h2) * 0.45;
+          float neb = mw * (0.55 + 0.45 * sin(vW.x * 23.0 + vW.y * 17.0) * sin(vW.z * 19.0 - vW.y * 11.0));
+          c += (vec3(st) + vec3(0.55, 0.6, 0.95) * neb * 0.22) * uStar * up; }
         gl_FragColor = vec4(c, 1.0); }`}));
   skyDome.renderOrder = -10; scene.add(skyDome);
 
@@ -921,13 +928,29 @@ function startHost(V) {
   }
 
   /* ---------- 땅, 산, 구름 ---------- */
-  const grassTex = canvasTex(256, 256, (x) => { x.fillStyle = '#6dbb4f'; x.fillRect(0, 0, 256, 256); for (let i = 0; i < 3000; i++) { x.fillStyle = ['#5fae45', '#7bc85a', '#68b54b', '#86cf63'][i % 4]; x.fillRect(Math.random() * 256, Math.random() * 256, 2, 3); } });
+  const grassTex = canvasTex(512, 512, (x) => {
+    x.fillStyle = '#69b54c'; x.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 60; i++) { const gx = Math.random() * 512, gy = Math.random() * 512, r = 30 + Math.random() * 90, g = x.createRadialGradient(gx, gy, 0, gx, gy, r); const c = ['92,160,64', '120,190,80', '84,150,60', '140,190,90'][i % 4]; g.addColorStop(0, `rgba(${c},.45)`); g.addColorStop(1, `rgba(${c},0)`); x.fillStyle = g; for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) { x.save(); x.translate(ox, oy); x.fillRect(gx - r, gy - r, r * 2, r * 2); x.restore(); } }
+    for (let i = 0; i < 9000; i++) { x.fillStyle = ['rgba(70,140,50,.5)', 'rgba(140,205,95,.45)', 'rgba(95,170,65,.5)', 'rgba(180,215,120,.3)'][i % 4]; x.fillRect(Math.random() * 512, Math.random() * 512, 1.5, 3 + Math.random() * 3); }
+  });
   grassTex.wrapS = grassTex.wrapT = THREE.RepeatWrapping;
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1), new THREE.MeshLambertMaterial({map:grassTex})); ground.rotation.x = -Math.PI / 2; world.add(ground);
   const SCMAX = 3, PUFFN0 = 1900, PUFFN = PUFFN0 * SCMAX;
   const puffMesh = new THREE.InstancedMesh(SPHL, new THREE.MeshLambertMaterial({color:0xffffff, emissive:0x3a4048}), PUFFN);
   puffMesh.frustumCulled = false; world.add(puffMesh);
-  const MTN0 = 70, MTN = MTN0 * SCMAX, mtnMesh = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 7), new THREE.MeshLambertMaterial({color:0xffffff}), MTN);
+  const MTNG = (() => {
+    const g = new THREE.ConeGeometry(1, 1, 30, 12), P = g.attributes.position, col = [];
+    const nz = (a, b) => Math.sin(a * 3.1 + b * 1.7) * 0.5 + Math.sin(a * 7.3 - b * 4.1) * 0.25 + Math.sin(a * 13.7 + b * 9.3) * 0.12 + Math.sin(a * 23.1 - b * 17.9) * 0.06;
+    for (let i = 0; i < P.count; i++) {
+      const x = P.getX(i), y = P.getY(i), z = P.getZ(i), hf = y + 0.5, an = Math.atan2(z, x), r = Math.hypot(x, z), n = nz(an, hf * 3);
+      const k = r > 1e-4 ? (1 + 0.28 * n * (0.4 + hf)) : 1; P.setXYZ(i, x * k, y + 0.05 * n * hf, z * k);
+      const snow = hf + n * 0.12 > 0.68, rock = hf + n * 0.18 > 0.32;
+      const c = snow ? [0.95, 0.97, 1] : rock ? [0.5 + n * 0.05, 0.49 + n * 0.05, 0.47] : [0.33 + n * 0.04, 0.52 + n * 0.06, 0.29];
+      col.push(...c);
+    }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
+  })();
+  const MTN0 = 70, MTN = MTN0 * SCMAX, mtnMesh = new THREE.InstancedMesh(MTNG, new THREE.MeshLambertMaterial({color:0xffffff, vertexColors:true}), MTN);
   const snowMesh = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 7), new THREE.MeshLambertMaterial({color:0xffffff}), MTN);
   mtnMesh.frustumCulled = snowMesh.frustumCulled = false; world.add(mtnMesh); world.add(snowMesh);
   const TREEN0 = 260, TREEN = TREEN0 * SCMAX, trunkMesh = new THREE.InstancedMesh(CYL, mat('#7a4e2d'), TREEN), leafMesh = new THREE.InstancedMesh(SPHL, new THREE.MeshLambertMaterial({color:0xffffff}), TREEN * 2);
@@ -954,13 +977,13 @@ function startHost(V) {
   const SPV = 26; // 평균 비행 속도 (코스 길이 = 비행 시간 × 속도)
   // 하루가 흘러요: 아침 → 한낮 → 맑은 오후 → 늦은 오후 → 노을 → 밤 → (엔딩) 밤
   const PAL = [
-    {top:0x4aa3f0, hor:0xd3ecff, sun:0xfff2cc, sy:0.35, light:0xfff6e8, hemiG:0x8a9a6a, st:0},
-    {top:0x2f86e6, hor:0xbfe3ff, sun:0xffffff, sy:0.6, light:0xffffff, hemiG:0x8a9a6a, st:0},
-    {top:0x2a8ae8, hor:0xc8ecff, sun:0xffffff, sy:0.5, light:0xffffff, hemiG:0x7a9a6a, st:0},
-    {top:0x3d7fd8, hor:0xe2efff, sun:0xfff0d0, sy:0.32, light:0xfff2dc, hemiG:0x7a8a6a, st:0},
-    {top:0x4a5fb8, hor:0xffb48a, sun:0xff9050, sy:0.07, light:0xffc49a, hemiG:0x9a7a6a, st:0},
-    {top:0x0c1446, hor:0x3a4282, sun:0x2a3060, sy:0.3, light:0xb8c6ff, hemiG:0x404a80, st:1},
-    {top:0x080e36, hor:0x2e3576, sun:0x262c58, sy:0.3, light:0xc0ccff, hemiG:0x5060a0, st:1}];
+    {top:0x4aa3f0, hor:0xd3ecff, sun:0xfff2cc, sy:0.35, light:0xfff6e8, hemiG:0x8a9a6a, st:0, cl:0x3a4048},
+    {top:0x2f86e6, hor:0xbfe3ff, sun:0xffffff, sy:0.6, light:0xffffff, hemiG:0x8a9a6a, st:0, cl:0x3a4048},
+    {top:0x2a8ae8, hor:0xc8ecff, sun:0xffffff, sy:0.5, light:0xffffff, hemiG:0x7a9a6a, st:0, cl:0x3a4048},
+    {top:0x3d7fd8, hor:0xe2efff, sun:0xfff0d0, sy:0.32, light:0xfff2dc, hemiG:0x7a8a6a, st:0, cl:0x40444c},
+    {top:0x4a5fb8, hor:0xffb48a, sun:0xff9050, sy:0.07, light:0xffc49a, hemiG:0x9a7a6a, st:0, cl:0x6a3a48},
+    {top:0x0c1446, hor:0x3a4282, sun:0x2a3060, sy:0.3, light:0xb8c6ff, hemiG:0x404a80, st:1, cl:0x1a2250},
+    {top:0x080e36, hor:0x2e3576, sun:0x262c58, sy:0.3, light:0xc0ccff, hemiG:0x5060a0, st:1, cl:0x1c2458}];
   const SONG0 = 157; // 기본 노래 길이(초)
   const MODES = [{name:'짧게', t:60}, {name:'노래에 맞춤', song:true}, {name:'길게', t:180}];
   const mmss = s => `${Math.floor(s / 60)}분${Math.round(s % 60) ? ' ' + Math.round(s % 60) + '초' : ''}`;
@@ -1039,6 +1062,39 @@ function startHost(V) {
   }
   const flockPos = (f, t) => { const span = 2 * (HW + 26); let x = ((f.x0 + f.dir * f.sp * t) % span + span) % span - span / 2; return x; };
 
+  // 물: 물결 + 하늘 반사 + 햇빛(밤엔 달빛) 반짝임 + 강가 물거품
+  const waterU = {uT:{value:0}, uSky:{value:new THREE.Color(0x4aa3f0)}, uHor:{value:new THREE.Color(0xd3ecff)}, uSunC:{value:new THREE.Color(0xffffff)}, uSunD:{value:new THREE.Vector3(0, 0.3, -1)}};
+  function waterMat(deep, shallow, amp, flow, foam) {
+    return new THREE.ShaderMaterial({fog:true, uniforms:Object.assign(THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {uDeep:{value:new THREE.Color(deep)}, uShal:{value:new THREE.Color(shallow)}, uAmp:{value:amp}, uFlow:{value:flow}, uFoam:{value:foam}}]), waterU),
+      vertexShader:`varying vec3 vW; varying vec2 vUv;
+        #include <fog_pars_vertex>
+        void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0); vW = wp.xyz; vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+        }`,
+      fragmentShader:`uniform float uT; uniform vec3 uSky; uniform vec3 uHor; uniform vec3 uSunC; uniform vec3 uSunD; uniform vec3 uDeep; uniform vec3 uShal; uniform float uAmp; uniform float uFlow; uniform float uFoam; varying vec3 vW; varying vec2 vUv;
+        #include <fog_pars_fragment>
+        void W(inout vec2 g, vec2 p, vec2 d, float f, float a, float s, float t){ d = normalize(d); g += d * cos(dot(d, p) * f + t * s) * a * f; }
+        void main(){
+          vec2 p = vW.xz + vec2(0.0, uT * uFlow); float t = uT; vec2 g = vec2(0.0);
+          W(g, p, vec2(1.0, 0.3), 0.07, 0.9, 1.1, t); W(g, p, vec2(-0.4, 1.0), 0.13, 0.55, 1.5, t); W(g, p, vec2(0.7, -0.8), 0.29, 0.25, 2.3, t);
+          W(g, p, vec2(-0.9, -0.2), 0.61, 0.11, 3.2, t); W(g, p, vec2(0.25, 0.95), 1.27, 0.05, 4.3, t); W(g, p, vec2(-0.6, 0.7), 2.3, 0.025, 5.1, t);
+          vec3 n = normalize(vec3(-g.x * uAmp, 1.0, -g.y * uAmp));
+          vec3 V = normalize(cameraPosition - vW);
+          float fr = 0.04 + 0.96 * pow(1.0 - max(dot(n, V), 0.0), 4.0);
+          vec3 Rf = reflect(-V, n);
+          vec3 sky = mix(uHor, uSky, clamp(Rf.y * 1.8, 0.0, 1.0));
+          vec3 base = mix(uDeep, uShal, clamp(n.y * 0.5 + 0.2 + 0.25 * sin(p.x * 0.02 + p.y * 0.017), 0.0, 1.0));
+          vec3 col = mix(base, sky, clamp(fr * 1.3, 0.0, 0.85));
+          float sd = max(dot(Rf, normalize(uSunD)), 0.0);
+          col += uSunC * (pow(sd, 500.0) * 5.0 + pow(sd, 60.0) * 0.55 + pow(sd, 8.0) * 0.08);
+          float e = min(vUv.x, 1.0 - vUv.x);
+          col = mix(col, vec3(1.0), uFoam * smoothstep(0.09, 0.0, e) * (0.55 + 0.45 * sin(p.y * 0.9 + t * 3.0)));
+          gl_FragColor = vec4(col, 1.0);
+          #include <fog_fragment>
+        }`});
+  }
+  const sandTex = canvasTex(256, 256, (x) => { x.fillStyle = '#e8d3a0'; x.fillRect(0, 0, 256, 256); for (let i = 0; i < 6000; i++) { x.fillStyle = ['rgba(200,170,110,.45)', 'rgba(255,245,215,.5)', 'rgba(170,140,90,.3)'][i % 3]; x.fillRect(Math.random() * 256, Math.random() * 256, 1.5, 1.5); } });
+  sandTex.wrapS = sandTex.wrapT = THREE.RepeatWrapping; sandTex.repeat.set(60, 2);
   function waterTexOf(c1, c2) {
     const t = canvasTex(128, 128, (x) => { x.fillStyle = c1; x.fillRect(0, 0, 128, 128); for (let i = 0; i < 70; i++) { x.fillStyle = i % 3 ? 'rgba(255,255,255,.18)' : c2; x.fillRect(Math.random() * 128, Math.random() * 128, 8 + Math.random() * 26, 2); } });
     t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
@@ -1136,8 +1192,8 @@ function startHost(V) {
       const m = new THREE.Mesh(g, material); courseGroup.add(m); return m;
     };
     const rTex = waterTexOf('#3aa0d8', '#7fd0f5'); waterTex.push(rTex);
-    ribbon(sRiv.z0 + 30, seaZ, rivAt, z => 21 + 2 * Math.sin(z * 0.05), 0.04, mat('#d9c38f'), 0);
-    ribbon(sRiv.z0 + 30, seaZ, rivAt, z => 15 + 2 * Math.sin(z * 0.05), 0.08, new THREE.MeshLambertMaterial({map:rTex}), 0.02);
+    ribbon(sRiv.z0 + 30, seaZ, rivAt, z => 21 + 2 * Math.sin(z * 0.05), 0.04, new THREE.MeshLambertMaterial({color:0xe0cc98}), 0);
+    ribbon(sRiv.z0 + 30, seaZ, rivAt, z => 15 + 2 * Math.sin(z * 0.05), 0.08, waterMat(0x1f6f8f, 0x3fa8b8, 0.7, -6, 1), 0.02);
     for (let bz = sRiv.z0 - 120; bz > sRiv.z1 + 40; bz -= 230 + rnd() * 80) {
       const g = new THREE.Group(); g.position.set(rivAt(bz), 0, bz); courseGroup.add(g);
       part(BOX, '#c8553d', 0, 2.6, 0, 46, 0.9, 7, g); for (const s of [-1, 1]) { part(BOX, '#f2e2c4', 0, 3.6, s * 3.2, 46, 1.1, 0.35, g); part(CYL, '#9a8a7a', s * 13, 1.2, 0, 1, 2.6, 1, g); }
@@ -1151,9 +1207,9 @@ function startHost(V) {
     };
     for (let z2 = sRiv.z0 - 60; z2 > seaZ + 30; z2 -= 110 + rnd() * 90) boat(rivAt(z2) + (rnd() - 0.5) * 14, z2, false, pick(['#ff8a8a', '#ffd166', '#ffffff', '#8ad1ff']));
     // 바닷가: 모래사장, 등대, 넓은 바다
-    const sand = new THREE.Mesh(new THREE.PlaneGeometry(1400, 34), mat('#ecd9a6')); sand.rotation.x = -Math.PI / 2; sand.position.set(0, 0.03, seaZ + 8); courseGroup.add(sand);
+    const sand = new THREE.Mesh(new THREE.PlaneGeometry(1400, 34), new THREE.MeshLambertMaterial({map:sandTex})); sand.rotation.x = -Math.PI / 2; sand.position.set(0, 0.03, seaZ + 8); courseGroup.add(sand);
     const seaEnd = ZW - 900, sTex = waterTexOf('#2f6fb0', '#6fb0e0'); sTex.repeat.set(40, (seaZ - seaEnd) / 40); waterTex.push(sTex);
-    const seaM = new THREE.Mesh(new THREE.PlaneGeometry(3000, seaZ - seaEnd), new THREE.MeshLambertMaterial({map:sTex})); seaM.rotation.x = -Math.PI / 2; seaM.position.set(0, -0.05, (seaZ + seaEnd) / 2); courseGroup.add(seaM);
+    const seaM = new THREE.Mesh(new THREE.PlaneGeometry(3000, seaZ - seaEnd), waterMat(0x0d3f6e, 0x2b7aa8, 1.1, 0, 0)); seaM.rotation.x = -Math.PI / 2; seaM.position.set(0, -0.05, (seaZ + seaEnd) / 2); courseGroup.add(seaM);
     { const side = rnd() < 0.5 ? -1 : 1, lh = new THREE.Group(); lh.position.set(cxAt(seaZ) + side * 58, 0, seaZ + 4); courseGroup.add(lh);
       for (let i = 0; i < 6; i++) part(CYL, i % 2 ? '#ffffff' : '#d94a4a', 0, 2 + i * 4, 0, 3.2 - i * 0.22, 4, 3.2 - i * 0.22, lh);
       part(CYL, '#fff7c0', 0, 26.5, 0, 1.8, 3, 1.8, lh); part(CONE, '#d94a4a', 0, 29.5, 0, 2.6, 3, 2.6, lh);
@@ -1178,7 +1234,7 @@ function startHost(V) {
     const ROOFC = [0xd9534f, 0x4f7fd9, 0x3aa26b, 0xe08a2e, 0x8a5ad9, 0x6a4a3a];
     let hi = 0;
     const sc = clamp(total / 1630, 0.6, SCMAX), nHouse = Math.round(HOUSEN0 * sc), nTree = Math.round(TREEN0 * sc), nMtn = Math.round(MTN0 * sc), nPuff = Math.round(PUFFN0 * sc);
-    houseMesh.count = roofMesh.count = nHouse; trunkMesh.count = nTree; leafMesh.count = nTree * 2; mtnMesh.count = snowMesh.count = nMtn; puffMesh.count = nPuff;
+    houseMesh.count = roofMesh.count = nHouse; trunkMesh.count = nTree; leafMesh.count = nTree * 2; mtnMesh.count = nMtn; snowMesh.count = 0; puffMesh.count = nPuff;
     for (let i = 0; i < nHouse; i++) {
       const hz = sRiv.z0 - 10 - rnd() * (sRiv.z0 - sRiv.z1 + 40), under = false;
       const hx = rivAt(hz) + (rnd() < 0.5 ? -1 : 1) * (32 + rnd() * 130);
@@ -1208,8 +1264,8 @@ function startHost(V) {
       let mx, mz, h, r;
       if (valley) { mz = sMtn.z0 + 30 - rnd() * (sMtn.z0 - sMtn.z1 + 60); r = 34 + rnd() * 40; h = 80 + rnd() * 120; mx = cxAt(mz) + side * (r * 0.95 + 30 + rnd() * 50); }
       else { mz = 100 - rnd() * (100 - landEnd + 40); h = 60 + rnd() * 90; r = 60 + rnd() * 70; mx = cxAt(mz) + side * (230 + rnd() * 220); }
-      dummy.rotation.set(0, rnd() * 3, 0); dummy.position.set(mx, h / 2 - 6, mz); dummy.scale.set(r, h, r); dummy.updateMatrix(); mtnMesh.setMatrixAt(i, dummy.matrix);
-      icol.setHex(valley ? [0x5f8a5a, 0x6b9466, 0x587f60][i % 3] : [0x6f8fb8, 0x7d9cc0, 0x6a88ad][i % 3]); mtnMesh.setColorAt(i, icol);
+      dummy.rotation.set(0, rnd() * 6, 0); dummy.position.set(mx, h / 2 - 6, mz); dummy.scale.set(r * (0.85 + rnd() * 0.3), h, r * (0.85 + rnd() * 0.3)); dummy.updateMatrix(); mtnMesh.setMatrixAt(i, dummy.matrix);
+      icol.setHex(valley ? [0xffffff, 0xf2f6f0, 0xe8eee6][i % 3] : [0x9db4d4, 0xa9bedc, 0x94aacb][i % 3]); mtnMesh.setColorAt(i, icol);
       dummy.position.set(mx, h - 6 - h * 0.14, mz); dummy.scale.set(r * 0.29, h * 0.29, r * 0.29); dummy.updateMatrix(); snowMesh.setMatrixAt(i, dummy.matrix);
       icol.setHex(0xf6f9ff); snowMesh.setColorAt(i, icol);
     }
@@ -1709,7 +1765,7 @@ function startHost(V) {
     }
     const A = PAL[a], B = PAL[b], k = x => x * x * (3 - 2 * x), tt = k(t);
     const mix = (h1, h2) => cA.setHex(h1).lerp(cB.setHex(h2), tt).getHex();
-    return {top:mix(A.top, B.top), hor:mix(A.hor, B.hor), sun:mix(A.sun, B.sun), light:mix(A.light, B.light), hemiG:mix(A.hemiG, B.hemiG), sy:A.sy + (B.sy - A.sy) * tt, st:A.st + (B.st - A.st) * tt};
+    return {top:mix(A.top, B.top), hor:mix(A.hor, B.hor), sun:mix(A.sun, B.sun), light:mix(A.light, B.light), hemiG:mix(A.hemiG, B.hemiG), sy:A.sy + (B.sy - A.sy) * tt, st:A.st + (B.st - A.st) * tt, cl:mix(A.cl, B.cl)};
   }
   const caps = [];
   function throwCaps() {
@@ -1859,6 +1915,7 @@ function startHost(V) {
       for (const b of f.birds) { const o = b.userData.o; b.position.set(fx + o[0], f.y + o[1] + Math.sin(t * 3 + b.userData.ph) * 0.3, f.z + o[2]); for (const w of b.userData.ws) w.p.rotation.z = w.s * Math.sin(t * 14 + b.userData.ph) * 0.6; }
     }
     for (const tx of waterTex) tx.offset.y -= dt * 0.03;
+    waterU.uT.value = t;
     for (const d of dolphins) {
       const u = ((t * 0.55 + d.ph) % 2.4);
       if (u < 1) { const a = u * Math.PI; d.m.visible = true; d.m.position.set(d.x, Math.sin(a) * 5 - 0.6, d.z - u * 9); d.m.rotation.set(-Math.cos(a) * 0.9, 0, 0); }
@@ -1947,6 +2004,9 @@ function startHost(V) {
     sun.position.copy(skyU.sunD.value).multiplyScalar(100);
     sunSpr.position.copy(camera.position).addScaledVector(skyU.sunD.value, 1400); sunSpr.material.color.setHex(pal.sun); sunSpr.material.opacity = 1 - pal.st * 0.6;
     skyU.uStar.value = pal.st; hemi.intensity = 0.75 - pal.st * 0.15;
+    hemi.color.setHex(0xffffff).lerp(cB.setHex(pal.top), 0.3); puffMesh.material.emissive.setHex(pal.cl);
+    waterU.uSky.value.setHex(pal.top); waterU.uHor.value.setHex(pal.hor);
+    if (pal.st > 0.5) { waterU.uSunC.value.setHex(0xdfe6ff); waterU.uSunD.value.copy(MOOND); } else { waterU.uSunC.value.setHex(pal.sun); waterU.uSunD.value.copy(skyU.sunD.value); }
     moon.position.copy(camera.position).addScaledVector(MOOND, 1300); moonGlow.position.copy(moon.position);
     moon.material.opacity = pal.st; moonGlow.material.opacity = pal.st * 0.55; moon.visible = moonGlow.visible = pal.st > 0.02;
     let near = 90, far = 430;
@@ -2032,9 +2092,20 @@ function startHost(V) {
   addEventListener('resize', resize); resize();
   const SIM = clamp(Math.round(+Q.get('sim') || 1), 1, 8); // 시험용: 빨리 돌리기
   let last = performance.now();
+  // 끊기지 않게: 화면이 버거우면 해상도를 조금씩 낮추고, 여유가 생기면 다시 올려요
+  let frameMs = 16, slowT = 0, fastT = 0;
+  function adapt(ms, dt) {
+    frameMs += (ms - frameMs) * 0.05;
+    if (frameMs > 38) { slowT += dt; fastT = 0; } else if (frameMs < 21) { fastT += dt; slowT = 0; } else { slowT = 0; fastT = 0; }
+    let np = PR;
+    if (slowT > 2 && PR > 0.6) { np = Math.max(0.6, PR - 0.15); slowT = 0; }
+    else if (fastT > 8 && PR < PR0) { np = Math.min(PR0, PR + 0.1); fastT = 0; }
+    if (np !== PR) { PR = np; renderer.setPixelRatio(PR); resize(); }
+  }
   function loop(now) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const ms = now - last, dt = Math.min(0.05, ms / 1000); last = now;
     if (VIEW && $('#host').hidden) { requestAnimationFrame(loop); return; }
+    if (!Q.has('sim')) adapt(ms, dt);
     for (let i = 0; i < SIM; i++) step(dt, now / 1000 + i * dt);
     renderer.render(scene, camera); requestAnimationFrame(loop);
   }
