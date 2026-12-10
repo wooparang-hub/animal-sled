@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>두더지 숨바꼭질 - 내 폰</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="net.js"></script>
+<script src="mole.js"></script>
+<style>
+:root{--ink:#3b2412;--sun:#ffd23f;--leaf:#4caf3e;--paper:#fffaf0;--red:#ff5a4e;--muted:#8a7058}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;color:var(--ink);font-family:Jua,'Malgun Gothic',sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+body{background:linear-gradient(#8fdc5e,#4cae36);display:flex;flex-direction:column;padding:3vmin;gap:2.5vmin}
+button{font-family:inherit}
+#top{display:flex;align-items:center;gap:2vmin;color:#fff;text-shadow:0 0 1vmin rgba(0,0,0,.3)}
+#me{font-size:6vmin;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#conn{margin-left:auto;flex:none;font-size:3.6vmin;background:rgba(255,255,255,.88);color:var(--ink);text-shadow:none;border-radius:99px;padding:.6vmin 2.4vmin}
+main{flex:1;min-height:0;display:flex;flex-direction:column;gap:2.5vmin}
+main[hidden]{display:none}
+.panel{background:var(--paper);border-radius:4vmin;padding:3.5vmin 4vmin;box-shadow:0 1.2vmin 0 rgba(0,0,0,.18)}
+.wait{flex:1;display:grid;place-content:center;text-align:center;gap:2vmin}
+.wait .em{font-size:20vmin;line-height:1}
+.wait h1{font-weight:400;font-size:8.5vmin;margin:0;word-break:keep-all;line-height:1.2}
+.wait p{font-size:5vmin;color:var(--muted);margin:0;word-break:keep-all;line-height:1.4}
+.again{font-size:5.5vmin;border:0;border-radius:3vmin;padding:2vmin 5vmin;background:var(--sun);color:var(--ink);box-shadow:0 1vmin 0 #c9961a;margin-top:2vmin}
+/* 들어오기 */
+.join{flex:1;display:flex;flex-direction:column;gap:2vmin;overflow:auto}
+.join h2{margin:0;font-weight:400;font-size:5.6vmin}
+.join input{font:inherit;font-size:7vmin;padding:1.4vmin 3vmin;border-radius:2.5vmin;border:.6vmin solid #f0e2c8;width:100%;color:var(--ink);background:#fff}
+.join input:focus{outline:none;border-color:var(--leaf)}
+.pv{display:flex;justify-content:center}
+.pv canvas{width:36vmin;height:36vmin}
+.furs{display:grid;grid-template-columns:repeat(8,1fr);gap:1.5vmin}
+.furs button{aspect-ratio:1;border-radius:50%;border:.8vmin solid #fff;box-shadow:0 .6vmin 0 rgba(0,0,0,.15)}
+.furs button.on{border-color:var(--ink);transform:scale(1.1)}
+.accs{display:grid;grid-template-columns:repeat(4,1fr);gap:1.5vmin}
+.accs button{font-size:4.4vmin;border:.6vmin solid #f0e2c8;border-radius:2.5vmin;background:#fff;padding:1.2vmin 0;color:var(--ink)}
+.accs button.on{border-color:var(--leaf);background:#e9f9de}
+.go{font-size:7vmin;border:0;border-radius:3vmin;padding:2vmin;background:var(--leaf);color:#fff;box-shadow:0 1vmin 0 #2f7a22}
+.go:disabled{opacity:.45}
+/* 놀이 */
+#play{flex:1;display:flex;flex-direction:column;gap:2.5vmin;min-height:0}
+#play[hidden]{display:none}
+#stat{display:flex;gap:2vmin}
+#stat div{flex:1;background:var(--paper);border-radius:3vmin;text-align:center;padding:1.2vmin;box-shadow:0 .8vmin 0 rgba(0,0,0,.15)}
+#stat b{display:block;font-weight:400;font-size:3.6vmin;color:var(--muted)}
+#stat span{font-size:8vmin}
+#msg{text-align:center;font-size:5.4vmin;color:#fff;text-shadow:0 0 1vmin rgba(0,0,0,.35);min-height:7vmin;word-break:keep-all}
+#hold{flex:1;min-height:40vmin;border:0;border-radius:6vmin;background:#7a4a24;color:#fff;font-size:8vmin;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1vmin;
+  box-shadow:0 2vmin 0 #4a2a10,inset 0 0 0 1.2vmin rgba(255,255,255,.12);touch-action:none;position:relative;overflow:hidden;transition:background .1s,transform .08s}
+#hold canvas{width:46vmin;height:46vmin;pointer-events:none}
+#hold .lb{pointer-events:none;line-height:1.2;text-align:center}
+#hold .lb small{display:block;font-size:4.4vmin;opacity:.85}
+#hold.up{background:var(--leaf);transform:translateY(1.2vmin);box-shadow:0 .8vmin 0 #2f7a22,inset 0 0 0 1.2vmin rgba(255,255,255,.2)}
+#hold.stun{background:#8b8b9a;box-shadow:0 2vmin 0 #5c5c68}
+#hold.off{background:#a08060;opacity:.7}
+.change{font-size:4vmin;color:#fff;background:none;border:0;text-decoration:underline;padding:1vmin}
+</style>
+</head>
+<body>
+<div id="top"><span id="me">🐹 두더지 숨바꼭질</span><span id="conn">연결하는 중…</span></div>
+<main id="main"></main>
+<div id="play" hidden>
+  <div id="stat"><div><b>내 점수</b><span id="sc">0</span></div><div><b>지금 순위</b><span id="rk">-</span></div><div><b>남은 시간</b><span id="lf">-</span></div></div>
+  <div id="msg"></div>
+  <button id="hold"><canvas id="pv" width="300" height="300"></canvas><span class="lb" id="lb">꾹 누르면 쏙!</span></button>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const room = new URLSearchParams(location.search).get('room');
+const store = NET.mode === 'local' ? sessionStorage : localStorage;   // 한 컴퓨터 탭끼리 시험할 때는 탭마다 다른 아이
+const saved = JSON.parse(store.getItem('mole-me') || '{}');
+const newSid = () => Math.random().toString(36).slice(2);
+const my = { sid: saved.sid || newSid(), name: saved.name || '', fur: saved.fur ?? Math.floor(Math.random() * FURS.length), acc: saved.acc ?? 0, joined: saved.joined || Date.now(), at: Date.now(), up: false };
+let st = null, screenKey = '', joining = false;
+const save = () => store.setItem('mole-me', JSON.stringify({ sid: my.sid, name: my.name, fur: my.fur, acc: my.acc, joined: my.joined }));
+const send = () => { if (my.name && !joining) NET.set(`rooms/${room}/k/${my.sid}`, { ...my }); };
+const wait = (em, h, p, extra = '') => `<div class="panel wait"><div class="em">${em}</div><h1>${h}</h1><p>${p}</p>${extra}</div>`;
+function show(key, html) {
+  $('#play').hidden = true; $('#main').hidden = false;
+  if (key === screenKey) return; screenKey = key; $('#main').innerHTML = html;
+}
+
+// ---------- 이름·두더지 꾸미기 ----------
+function joinScreen() {
+  joining = true; screenKey = 'join'; setUp(false);
+  $('#play').hidden = true; $('#main').hidden = false;
+  $('#main').innerHTML = `<div class="panel join">
+    <h2>✏️ 내 이름</h2><input id="nm" maxlength="6" placeholder="이름 (6글자까지)" value="${esc(my.name)}" autocomplete="off">
+    <div class="pv"><canvas id="jpv" width="300" height="300"></canvas></div>
+    <h2>🎨 털 색깔</h2><div class="furs">${FURS.map((f, i) => `<button data-f="${i}" style="background:${f.c}" aria-label="${f.name}"></button>`).join('')}</div>
+    <h2>🎀 꾸미기</h2><div class="accs">${ACCS.map((a, i) => `<button data-a="${i}">${a}</button>`).join('')}</div>
+    <button class="go" id="enter">들어가기 ▶</button></div>`;
+  const nm = $('#nm'), btn = $('#enter');
+  const upd = () => {
+    btn.disabled = !nm.value.trim();
+    document.querySelectorAll('.furs button').forEach(b => b.classList.toggle('on', +b.dataset.f === my.fur));
+    document.querySelectorAll('.accs button').forEach(b => b.classList.toggle('on', +b.dataset.a === my.acc));
+  };
+  nm.oninput = upd; upd();
+  $('.furs').onclick = e => { const b = e.target.closest('button'); if (b) { my.fur = +b.dataset.f; upd(); } };
+  $('.accs').onclick = e => { const b = e.target.closest('button'); if (b) { my.acc = +b.dataset.a; upd(); } };
+  btn.onclick = () => {
+    if (!nm.value.trim()) return;
+    my.name = nm.value.trim().slice(0, 6); joining = false; save(); send(); screenKey = ''; render();
+  };
+}
+function rejoin() { my.sid = newSid(); my.joined = Date.now(); save(); send(); screenKey = ''; render(); }
+
+// ---------- 화면 ----------
+function render() {
+  if (joining) return;
+  if (!my.name) return joinScreen();
+  $('#me').textContent = '🐹 ' + my.name;
+  if (!st) return show('conn', wait('📡', 'TV와 연결하는 중…', 'TV 화면이 켜져 있는지 확인해요'));
+  const me = st.p[my.sid];
+  $('#conn').textContent = `🙋 ${st.n} / ${st.max}`;
+  if (st.ban.includes(my.sid)) { setUp(false); return show('ban', wait('🙈', '자리에서 빠졌어요', '선생님이 자리를 정리했어요', `<button class="again" onclick="rejoin()">다시 들어가기</button>`)); }
+  if (!me) {
+    setUp(false);
+    if (st.wait.includes(my.sid)) return show('full', wait('🙅', '자리가 꽉 찼어요', `지금 ${st.n}명 / 최대 ${st.max}명<br>선생님이 인원을 늘리면 바로 들어가요`));
+    return show('enter', wait('🐹', '들어가는 중…', '잠깐만 기다려요'));
+  }
+  if (st.ph === 'end') {
+    setUp(false);
+    const aw = me.aw && me.aw.length ? me.aw.join('<br>') : '수고했어요! 👏';
+    return show('end' + me.rk + me.sc, wait(me.rk <= 3 ? ['🥇', '🥈', '🥉'][me.rk - 1] : '🎉', `${me.rk}등 · ${me.sc}점`, `${aw}<br><span style="font-size:4vmin">당근 ${me.c}개 · ${me.d}번 피함</span><br>TV에서 시상식을 봐요!`, `<button class="change" onclick="joinScreen()">이름·두더지 바꾸기</button>`));
+  }
+  // 대기실·카운트다운·놀이: 큰 버튼 화면
+  screenKey = 'play';
+  $('#main').hidden = true; $('#play').hidden = false;
+  const lobby = st.ph === 'lobby', count = st.ph === 'count', stun = me.st > 0;
+  $('#sc').textContent = lobby ? '-' : me.sc;
+  $('#rk').textContent = lobby ? '-' : me.rk + '등';
+  $('#lf').textContent = lobby ? '-' : count ? '준비' : st.left + '초';
+  const h = $('#hold');
+  h.classList.toggle('stun', stun);
+  if (stun && my.up) setUp(false);
+  $('#msg').innerHTML = lobby ? '들어왔어요! TV에서 내 두더지를 찾아봐요<br><small>버튼을 눌러 미리 연습해 봐요</small>'
+    : count ? `${st.cd}… 준비!` : stun ? `🌀 어질어질! ${me.st}초 쉬어요` : st.fever ? '🥕 당근 잔치! 마지막 10초!' : '👀 TV를 보면서 망치를 피해요!';
+  $('#lb').innerHTML = stun ? '어질어질…' : my.up ? '쏙! 올라왔어요<small>망치가 오면 손을 떼요!</small>' : '꾹 누르면 쏙!<small>손을 떼면 숨어요</small>';
+}
+
+// ---------- 누르기 ----------
+function setUp(v) {
+  if (v && st && st.p[my.sid] && st.p[my.sid].st > 0) v = false;
+  if (my.up === v) return;
+  my.up = v; my.at = Date.now(); send();
+  $('#hold').classList.toggle('up', v);
+  if (v && navigator.vibrate) navigator.vibrate(15);
+  render();
+}
+const hold = $('#hold');
+hold.addEventListener('pointerdown', e => { e.preventDefault(); try { hold.setPointerCapture(e.pointerId); } catch (_) {} setUp(true); wake(); });
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) hold.addEventListener(ev, () => setUp(false));
+hold.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('visibilitychange', () => { if (document.hidden) setUp(false); });
+let wl = null;
+function wake() { if (!wl && navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { wl = l; l.onrelease = () => wl = null; }).catch(() => {}); }   // 화면 꺼짐 방지
+
+// 내 두더지 그림 (버튼 안, 꾸미기 화면)
+let rise = 0, t = 0, lastT = performance.now(), wasStun = false;
+function frame(now) {
+  const dt = Math.min(.05, (now - lastT) / 1000); lastT = now; t += dt;
+  const me = st && st.p[my.sid], stun = !!(me && me.st > 0);
+  if (stun && !wasStun && navigator.vibrate) navigator.vibrate([120, 60, 120]);
+  wasStun = stun;
+  const target = my.up ? 1 : stun ? .5 : 0;
+  rise += (target - rise) * Math.min(1, dt * 14);
+  const c = screenKey === 'join' ? $('#jpv') : $('#pv');
+  if (c) {
+    const x = c.getContext('2d');
+    x.clearRect(0, 0, 300, 300);
+    const join = screenKey === 'join';
+    drawHoleBack(x, 150, 225, 95);
+    drawMole(x, 150, 225, 95, { fur: my.fur, acc: my.acc, rise: join ? .95 : Math.max(rise, .12), face: stun ? 'dizzy' : 'happy', t });
+    drawHoleFront(x, 150, 225, 95);
+  }
+  requestAnimationFrame(frame);
+}
+
+// ---------- 시작 ----------
+if (!room) {
+  $('#main').innerHTML = wait('🙈', 'QR 코드를 다시 찍어 주세요', 'TV 화면의 QR 코드를 찍으면 들어올 수 있어요');
+} else {
+  render();
+  NET.onError = () => { $('#conn').textContent = '⚠️ 연결이 안 돼요'; };
+  NET.on(`rooms/${room}/s`, v => { st = v; render(); });
+  NET.join(room, false);
+  setInterval(() => { if (my.name && !joining) { my.at = Date.now(); send(); } }, 2000);   // "저 여기 있어요"
+  requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
