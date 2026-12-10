@@ -156,7 +156,7 @@ function render() {
   if (r && r.won != null) {
     const z = st.pz[r.won] || { c: '#ffd93b' };
     if (r.seq !== lastSeq) { lastSeq = r.seq; buzz([100, 50, 100, 50, 300]); }
-    return show('win' + r.seq, `<div class="res win"><div class="prize" style="background:${ballCss(z.c)}">🎉</div><h1>당첨!</h1><p>선생님께 이 화면을 보여 줘요</p></div>`);
+    return show('win' + r.seq + (z.t || ''), `<div class="res win"><div class="prize" style="background:${ballCss(z.c)}">🎉</div><h1>당첨!</h1>${z.t ? `<h1>${esc(z.t)}</h1>` : ''}<p>선생님께 이 화면을 보여 줘요</p></div>`);
   }
   if (r && r.last === 'miss' && r.seq !== lastSeq) { lastSeq = r.seq; missAt = Date.now(); }
   if (r && r.last === 'miss' && Date.now() - missAt < 3500) {
