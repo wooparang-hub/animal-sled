@@ -156,7 +156,7 @@ NET.on(ROOM + '/k', all => {
     if (!v || !v.name) continue;
     const k = kids[sid];
     if (!k) kids[sid] = { ...v, sid, seen: performance.now() };
-    else { if (v.at !== k.at || v.dx !== k.dx || v.dz !== k.dz || v.go !== k.go) k.seen = performance.now(); Object.assign(k, v); }
+    else { if (v.at !== k.at || v.dx !== k.dx || v.dz !== k.dz || v.go !== k.go || v.tap !== k.tap) k.seen = performance.now(); Object.assign(k, v); }
   }
 });
 NET.onError = msg => { $('#conn').textContent = '⚠️ ' + msg; };
@@ -265,7 +265,9 @@ function placeHomes() {
   slots.forEach((s, i) => { s.vis = i < S.claws; s.hx = s.vis ? -BX + BX * 2 * (i + .5) / S.claws : 0; if (s.st === 'idle') { s.x = s.hx; s.z = 0; } });
 }
 const toward = (v, to, sp) => Math.abs(to - v) <= sp ? to : v + Math.sign(to - v) * sp;
-const LEVEL = [{ n: '쉬움', reach: .8, slip: 0 }, { n: '보통', reach: .6, slip: .08 }, { n: '어려움', reach: .45, slip: .22 }];
+// decay: 들고 있는 동안 1초에 줄어드는 힘 (폰의 "꽉!" 한 번에 TAPV 만큼 다시 차요)
+const LEVEL = [{ n: '쉬움', reach: .8, decay: 18 }, { n: '보통', reach: .6, decay: 26 }, { n: '어려움', reach: .45, decay: 34 }];
+const TAPV = 7, GRIP0 = 55;
 const ROPE_TOP = HT - .35;
 
 function updSlot(s, dt) {
@@ -296,30 +298,27 @@ function updSlot(s, dt) {
       let best = null, bd = 1e9;
       for (const b of loose()) { const d = Math.hypot(b.x - s.x, (b.y - gy) * .8, b.z - s.z); if (d < bd) { bd = d; best = b; } }
       const hd = best ? Math.hypot(best.x - s.x, best.z - s.z) : 1e9;
-      if (best && hd < lv.reach && bd < R + 1) { best.held = s.i; best.vx = best.vy = best.vz = 0; s.ball = best; s.slip = Math.random() < lv.slip; beep(660, .1, 'triangle', .06); }
+      if (best && hd < lv.reach && bd < R + 1) { best.held = s.i; best.vx = best.vy = best.vz = 0; s.ball = best; s.grip = GRIP0; s.tapBase = k ? k.tap | 0 : 0; s.beatT = 0; beep(660, .1, 'triangle', .06); }
       else { s.ball = null; if (best && hd < lv.reach + .6) { best.vx += Math.sign(best.x - s.x) * 2; best.vz += Math.sign(best.z - s.z) * 2; } }
       s.st = 'up'; s.t = 0;
     }
     return;
   }
-  if (s.st === 'up') {
-    s.hy += 3 * dt;
-    if (s.ball) {
-      Object.assign(s.ball, { x: s.x, y: s.hy - 1.3, z: s.z });
-      if (s.slip && s.hy > 4.5) { s.ball.held = null; s.ball.vy = 0; s.ball = null; s.slip = false; s.dropped = true; s.open = .5; beep(500, .4, 'sine', .05, 0, 200); }
+  if (s.st === 'up' || s.st === 'carry') {
+    if (s.ball && !gripTick(s, k, dt)) return;
+    if (s.st === 'up') {
+      s.hy += (s.ball ? 2.3 : 3) * dt;
+      if (s.hy >= IDLE_Y) {
+        s.hy = IDLE_Y;
+        if (s.ball) { s.st = 'carry'; s.tx = s.x < 0 ? 0 : 1; }
+        else { s.st = 'back'; endTurn(s, null); }
+        s.t = 0;
+      }
+    } else {
+      s.x = toward(s.x, CHUTE[s.tx], 3.4 * dt); s.z = toward(s.z, 0, 2.5 * dt);
+      if (s.x === CHUTE[s.tx] && s.z === 0) { s.st = 'drop'; s.t = 0; }
     }
-    if (s.hy >= IDLE_Y) {
-      s.hy = IDLE_Y;
-      if (s.ball) { s.st = 'carry'; s.tx = s.x < 0 ? 0 : 1; }
-      else { s.st = 'back'; endTurn(s, null); }
-      s.t = 0;
-    }
-    return;
-  }
-  if (s.st === 'carry') {
-    s.x = toward(s.x, CHUTE[s.tx], 4.5 * dt); s.z = toward(s.z, 0, 3 * dt);
-    if (s.ball) Object.assign(s.ball, { x: s.x, y: s.hy - 1.3, z: s.z });
-    if (s.x === CHUTE[s.tx] && s.z === 0) { s.st = 'drop'; s.t = 0; }
+    if (s.ball) holdBall(s);
     return;
   }
   if (s.st === 'drop') {
@@ -329,9 +328,46 @@ function updSlot(s, dt) {
     return;
   }
   if (s.st === 'back') {
+    s.hy = toward(s.hy, IDLE_Y, 3 * dt);
     s.x = toward(s.x, s.hx, 5 * dt); s.z = toward(s.z, 0, 4 * dt); s.open = toward(s.open, .5, dt);
     if (s.x === s.hx && s.z === 0) { s.st = 'idle'; s.sid = null; }
   }
+}
+
+// ---------- 꽉 잡기: 들고 가는 동안 폰을 연타해서 힘을 지켜요 ----------
+function holdBall(s) {
+  const lo = Math.pow(1 - s.grip / 100, 2), tr = lo * .14;
+  Object.assign(s.ball, { x: s.x + s.ox + Math.sin(s.t * 47) * tr, y: s.hy - 1.3 - lo * .15, z: s.z + s.oz + Math.cos(s.t * 39) * tr });
+}
+function gripTick(s, k, dt) {
+  const taps = k ? (k.tap | 0) - s.tapBase : 0;
+  if (taps > 0) { s.grip = Math.min(100, s.grip + taps * TAPV); s.tapBase += taps; beep(520 + s.grip * 4, .04, 'square', .025); }
+  if (taps < 0) s.tapBase = k.tap | 0;   // 폰이 새로 고쳐졌을 때
+  s.grip -= LEVEL[S.level].decay * dt;
+  s.beatT -= dt;   // 두근두근: 힘이 약할수록 빨라요
+  if (s.beatT <= 0) { s.beatT = .18 + s.grip / 100 * .45; beep(95, .09, 'sine', .14); beep(80, .08, 'sine', .1, .1); }
+  if (s.grip > 0) return true;
+  // 놓쳤어요!
+  const b = s.ball; s.ball = null; b.held = null; b.vy = 0; b.vx = s.vx || 0;
+  s.dropped = true; s.open = .55; s.grip = 0;
+  if (Math.abs(b.x) > BX + R * .3) {   // 구멍 위에서 놓치면 아슬아슬 당첨!
+    b.out = b.x < 0 ? 0 : 1; b.owner = s.sid; b.lucky = true; resOf(s.sid).pend = true; s.st = 'back'; s.t = 0; s.sid = null;
+  } else {
+    if (Math.abs(b.x) > BX - R) b.x = Math.sign(b.x) * (BX - R);
+    beep(500, .4, 'sine', .06, 0, 200); s.st = 'back'; s.t = 0; endTurn(s, null);
+  }
+  return false;
+}
+// 집게 줄 흔들림 (그네처럼): 수레가 빨라지거나 멈추면 집게가 출렁여요
+function swing(s, dt) {
+  const vx = (s.x - (s.px ?? s.x)) / dt, vz = (s.z - (s.pz ?? s.z)) / dt;
+  const ax = (vx - (s.vx || 0)) / dt, az = (vz - (s.vz || 0)) / dt;
+  s.px = s.x; s.pz = s.z; s.vx = vx; s.vz = vz;
+  const L = Math.max(.6, ROPE_TOP - s.hy), w = 9.8 / L, damp = s.ball ? 1.1 : 2.2;
+  s.ax = (s.ax || 0) + ((s.avx = (s.avx || 0) + (-w * (s.ax || 0) - Math.max(-30, Math.min(30, ax)) / L - damp * (s.avx || 0)) * dt)) * dt;
+  s.az = (s.az || 0) + ((s.avz = (s.avz || 0) + (-w * (s.az || 0) - Math.max(-30, Math.min(30, az)) / L - damp * (s.avz || 0)) * dt)) * dt;
+  s.ax = Math.max(-.35, Math.min(.35, s.ax)); s.az = Math.max(-.35, Math.min(.35, s.az));
+  s.ox = Math.sin(s.ax) * L; s.oz = Math.sin(s.az) * L;
 }
 
 // ---------- 차례와 결과 ----------
@@ -352,7 +388,7 @@ function won(b) {
   if (!sid) return;
   const r = resOf(sid); r.pend = false; r.used++; r.won = b.p; r.last = 'win'; r.seq = ++G.seq;
   G.wins.unshift({ sid, p: b.p });
-  fanfare(); showPop(k, b.p); drawWins();
+  fanfare(); showPop(k, b.p, b.lucky); drawWins();
 }
 function schedule() {
   // 들어온 아이는 줄에 서요 (늦게 들어와도, 다시 들어와도)
@@ -377,12 +413,12 @@ function resetAll() { G.res = {}; G.wins = []; G.q = []; drawWins(); fillBox(); 
 
 // ---------- 당첨 카드 ----------
 const pops = [];
-function showPop(k, p) { pops.push({ k, p }); if (pops.length === 1) nextPop(); }
+function showPop(k, p, lucky) { pops.push({ k, p, lucky }); if (pops.length === 1) nextPop(); }
 function nextPop() {
   const it = pops[0]; if (!it) return;
   const z = PZ[it.p], el = $('#pop');
   el.innerHTML = `<div class="card" style="--c:${solid(z.c)}"><div class="ball" style="background:${ballCss(z.c)}">🎉</div>
-    <h2>${it.k ? `${it.k.ani} ${esc(it.k.name)}` : ''}</h2><h1>당첨!</h1>${msgOf(it.p) ? `<p>${esc(msgOf(it.p))}</p>` : ''}</div>`;
+    <h2>${it.k ? `${it.k.ani} ${esc(it.k.name)}` : ''}</h2><h1>${it.lucky ? '아슬아슬 ' : ''}당첨!</h1>${msgOf(it.p) ? `<p>${esc(msgOf(it.p))}</p>` : ''}</div>`;
   confetti(z.c === 'gold' ? 90 : 45);
   setTimeout(() => { const c = el.firstChild; if (c) c.classList.add('out'); }, 3000);
   setTimeout(() => { el.innerHTML = ''; pops.shift(); nextPop(); }, 3400);
@@ -414,7 +450,7 @@ function showLobby() {
     <a class="qr" href="${url}" target="_blank">${qrSvg(url)}</a>
     <div><h2>📱 폰 카메라로 QR을 찍어요</h2><h1>🎰 ${esc(GAME_TITLE)}</h1>
       <ol class="rules"><li>이름을 쓰고 내 동물을 골라요</li><li>내 차례가 되면 TV에 <b>내 이름표 집게</b>가 나와요</li>
-      <li>폰의 <b>◀ ▶ 좌우</b>, <b>▲ ▼ 안쪽·앞쪽</b>을 꾹 눌러 움직이고 <b style="color:#ff4fb8">뽑기!</b></li><li>공을 구멍에 쏙 넣으면 <b>당첨!</b></li></ol>
+      <li>폰의 <b>◀ ▶ 좌우</b>, <b>▲ ▼ 안쪽·앞쪽</b>을 꾹 눌러 움직이고 <b style="color:#ff4fb8">뽑기!</b></li><li>공을 집으면 <b style="color:#ff4fb8">꽉! 꽉!</b> 연타! 힘이 떨어지면 공을 놓쳐요</li><li>공을 구멍에 쏙 넣으면 <b>당첨!</b></li></ol>
       <div class="sets">
         ${optRow('🦾 집게', 'claws', [1, 2, 3, 4], ['1개', '2개', '3개', '4개'])}
         ${optRow('🎟️ 한 사람 기회', 'tries', [1, 2, 3], ['1번', '2번', '3번'])}
@@ -468,7 +504,7 @@ addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
   keys[e.code] = true; meDir();
   if (e.code.startsWith('Arrow')) e.preventDefault();
-  if ((e.code === 'Space' || e.code === 'Enter') && kids[ME] && busy(ME)) { e.preventDefault(); kids[ME].go++; return; }
+  if ((e.code === 'Space' || e.code === 'Enter') && kids[ME] && busy(ME)) { e.preventDefault(); const sl = slots.find(x => x.sid === ME); if (sl && sl.st === 'move') kids[ME].go++; else kids[ME].tap = (kids[ME].tap | 0) + 1; return; }
   if ((e.code === 'Space' || e.code === 'Enter') && G.phase === 'lobby') { e.preventDefault(); startPlay(); }
 });
 addEventListener('keyup', e => { keys[e.code] = false; meDir(); });
@@ -607,9 +643,9 @@ function makeClaw(s) {
   s.g = { root, trolley, rope, head, prongs, tag, tagC, tagT, tagKey: '', aim, beam, mat, col };
 }
 slots.forEach(makeClaw);
-const grey = new THREE.Color('#8f93b8');
-function drawTag(s, text, color, left) {
-  const g = s.g, key = text + color + left;
+const grey = new THREE.Color('#8f93b8'), UP = new THREE.Vector3(0, 1, 0), tmpV = new THREE.Vector3();
+function drawTag(s, text, color, left, grip) {
+  const g = s.g, key = text + color + left + '/' + grip;
   if (key === g.tagKey) return; g.tagKey = key;
   const c = g.tagC.getContext('2d'); c.clearRect(0, 0, 640, 150);
   if (!text) { g.tagT.needsUpdate = true; return; }
@@ -621,6 +657,15 @@ function drawTag(s, text, color, left) {
     const cx = x0 + tw + 62;
     c.fillStyle = left <= 3 ? '#ff4f6d' : '#fff'; c.beginPath(); c.arc(cx, 72, 52, 0, 7); c.fill();
     c.fillStyle = left <= 3 ? '#fff' : '#1b1640'; c.font = '62px Jua, sans-serif'; c.fillText(left, cx, 76);
+  }
+  if (grip != null) {   // 힘 게이지
+    c.clearRect(0, 0, 640, 150);
+    const col = grip > 55 ? '#5ee06a' : grip > 28 ? '#ffd93b' : '#ff4f6d';
+    c.fillStyle = 'rgba(20,14,50,.85)'; c.beginPath(); c.roundRect(40, 8, 560, 134, 30); c.fill();
+    c.fillStyle = '#fff'; c.font = '50px Jua, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(grip <= 28 ? '꽉 잡아!!' : text, 320, 46, 520);
+    c.fillStyle = 'rgba(255,255,255,.2)'; c.beginPath(); c.roundRect(66, 86, 508, 38, 19); c.fill();
+    c.fillStyle = col; c.beginPath(); c.roundRect(66, 86, Math.max(38, 508 * grip / 100), 38, 19); c.fill();
   }
   g.tagT.needsUpdate = true;
 }
@@ -638,13 +683,19 @@ function drawClaw(s, now) {
   g.mat.color.copy(on ? g.col : grey); g.mat.emissive.copy(on ? g.col : grey); g.mat.emissiveIntensity = on ? .3 : .05;
   g.trolley.position.set(s.x, ROPE_TOP + .15, s.z);
   const ropeLen = ROPE_TOP - (s.hy + .3);
-  g.rope.position.set(s.x, s.hy + .3 + ropeLen / 2, s.z); g.rope.scale.y = Math.max(.01, ropeLen);
-  g.head.position.set(s.x, s.hy, s.z);
+  const ox = s.ox || 0, oz = s.oz || 0;
+  g.rope.position.set(s.x + ox / 2, s.hy + .3 + ropeLen / 2, s.z + oz / 2); g.rope.scale.y = Math.max(.01, Math.hypot(ropeLen, ox, oz));
+  g.rope.quaternion.setFromUnitVectors(UP, tmpV.set(-ox, ropeLen, -oz).normalize());
+  g.head.position.set(s.x + ox, s.hy, s.z + oz);
+  g.head.rotation.set(-(s.az || 0), 0, s.ax || 0);
+  if (s.ball && s.grip < 30) g.head.position.x += Math.sin(now / 18) * .03;   // 덜덜
   const a = .18 + s.open * .55;
   for (const p of g.prongs) { p.upper.rotation.z = a; p.elbow.rotation.z = -(.55 + s.open * .15) - a * .4; }
-  g.tag.position.set(s.x, Math.min(s.hy, IDLE_Y) + 1.05, s.z + .5);
+  const holding = s.ball && (s.st === 'up' || s.st === 'carry'), tk = holding ? 1.5 : 1;
+  g.tag.scale.set(3.6 * tk, .84 * tk, 1);
+  g.tag.position.set(s.x + ox, Math.min(s.hy, IDLE_Y) + 1.05 + (holding ? .5 : 0), s.z + oz + .5);
   const label = k ? `${k.ani} ${k.name}` : (s.vis ? `${SLOT[s.i].n} 집게` : '');
-  drawTag(s, label, on ? SLOT[s.i].c : 'rgba(255,255,255,.35)', s.st === 'move' ? Math.max(0, Math.ceil(s.left)) : null);
+  drawTag(s, label, on ? SLOT[s.i].c : 'rgba(255,255,255,.35)', s.st === 'move' ? Math.max(0, Math.ceil(s.left)) : null, s.ball && (s.st === 'up' || s.st === 'carry') ? Math.max(0, Math.round(s.grip / 4) * 4) : null);
   if (moving) {
     const top = pileTop(s.x, s.z), pulse = 1 + Math.sin(now / 160) * .12;
     g.aim.position.set(s.x, top + .03, s.z); g.aim.scale.set(pulse, pulse, pulse);
@@ -660,13 +711,27 @@ function fit() {
   // 상자 전체(가로 약 16)가 들어오게 거리 조절
   const vfov = camera.fov * Math.PI / 180, needW = 17, needH = 14.5;
   const dist = Math.max(needH / 2 / Math.tan(vfov / 2), needW / 2 / (Math.tan(vfov / 2) * camera.aspect));
-  camera.position.set(0, 3.2 + dist * .3, dist * .95);
-  camera.lookAt(0, 3.0, 0);
+  CAM.pos.set(0, 3.2 + dist * .3, dist * .95); CAM.look.set(0, 3.0, 0);
+  if (!CAM.init) { CAM.init = true; CAM.cp.copy(CAM.pos); CAM.cl.copy(CAM.look); }
   camera.updateProjectionMatrix();
 }
+const CAM = { pos: new THREE.Vector3(), look: new THREE.Vector3(), cp: new THREE.Vector3(), cl: new THREE.Vector3(), tp: new THREE.Vector3(), tl: new THREE.Vector3() };
+function moveCam(dt) {
+  const hold = slots.filter(s => s.ball && (s.st === 'up' || s.st === 'carry'));
+  CAM.tp.copy(CAM.pos); CAM.tl.copy(CAM.look);
+  if (hold.length === 1) {   // 한 명이 들고 있으면 그 집게 쪽으로 살짝 다가가요
+    const s = hold[0];
+    CAM.tl.set(s.x * .55, Math.max(2.6, s.hy - 1.4), s.z * .3);
+    CAM.tp.set(s.x * .35, CAM.pos.y - .6, CAM.pos.z * .8);
+  }
+  const k = 1 - Math.exp(-dt * 2.2);
+  CAM.cp.lerp(CAM.tp, k); CAM.cl.lerp(CAM.tl, k);
+  camera.position.copy(CAM.cp); camera.lookAt(CAM.cl);
+}
 addEventListener('resize', fit);
-function draw(now) {
+function draw(now, dt) {
   if (!renderer) return;
+  moveCam(dt || .016);
   for (const b of balls) if (b.mesh) {
     b.mesh.position.set(b.x, b.y, b.z);
     if (b.held == null) { b.mesh.rotation.x += b.vz * .016 / R; b.mesh.rotation.z -= b.vx * .016 / R; }
@@ -691,7 +756,7 @@ let pubLast = '', pubAt = 0;
 function publish(now) {
   if (now - pubAt < 120) return;
   const s = { phase: G.phase, title: GAME_TITLE, tries: S.tries, q: G.q,
-    sl: slots.filter(s => s.vis).map(s => s.sid ? { sid: s.sid, st: s.st, left: Math.ceil(s.left), c: SLOT[s.i].c, cn: SLOT[s.i].n, x: Math.round(s.x / BX * 50) / 50, z: Math.round(s.z / BZ * 50) / 50 } : null),
+    sl: slots.filter(s => s.vis).map(s => s.sid ? { sid: s.sid, st: s.st, h: !!s.ball && (s.st === 'up' || s.st === 'carry'), g: s.ball ? Math.max(0, Math.round(s.grip / 5) * 5) : 0, left: Math.ceil(s.left), c: SLOT[s.i].c, cn: SLOT[s.i].n, x: Math.round(s.x / BX * 50) / 50, z: Math.round(s.z / BZ * 50) / 50 } : null),
     res: G.res, pz: PZ.map((p, i) => ({ c: p.c, t: msgOf(i) })) };
   const j = JSON.stringify(s);
   if (j === pubLast) return;
@@ -703,9 +768,9 @@ let last = performance.now(), lobbyKey = '';
 function loop(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   schedule();
-  for (const s of slots) updSlot(s, dt);
+  for (const s of slots) { updSlot(s, dt); swing(s, dt); }
   physics(dt / 2); physics(dt / 2);
-  draw(now);
+  draw(now, dt);
   drawQueue();
   const here = Object.values(kids).filter(alive);
   $('#kidsPill').textContent = `🙋 ${here.length}명`;
