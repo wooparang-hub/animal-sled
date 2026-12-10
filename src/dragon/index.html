@@ -179,6 +179,9 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--hot);outline-of
 #btns button{font-size:30px;min-height:76px}
 .tip{text-align:center;font-size:16px;color:#4a6a85}
 #fxCard{position:fixed;left:50%;top:16%;transform:translateX(-50%);padding:12px 22px;border-radius:22px;color:#fff;font-size:30px;text-align:center;box-shadow:0 8px 0 rgba(0,0,0,.18);z-index:5;white-space:nowrap}
+#lobbyMsg{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);background:rgba(29,59,112,.82);color:#fff;border-radius:18px;padding:8px 18px;font-size:20px;text-align:center;z-index:6;pointer-events:none;max-width:70vw}
+#lobbyMsg small{display:block;font-size:15px;opacity:.9}
+#lobbyMsg[hidden]{display:none}
 #rotHint{display:none;position:fixed;inset:0;z-index:20;background:rgba(16,24,60,.88);color:#fff;place-items:center;text-align:center;font-size:28px;padding:30px;pointer-events:none}
 #rotHint b{display:block;font-weight:400;font-size:80px;line-height:1.2;animation:rot 1.6s ease-in-out infinite}
 @keyframes rot{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
@@ -258,6 +261,7 @@ body.flying #btns button{min-height:80px;background:rgba(255,255,255,.6)}
     <button id="retryBtn" class="go">다시 들어가기</button>
   </section>
   <div id="fxCard" hidden></div>
+  <div id="lobbyMsg" hidden>🐲 선생님이 출발을 누를 때까지 연습해요!<small>기울이면 방향, 위로·아래로 버튼으로 오르내려요</small></div>
   <div id="rotHint"><div><b>📱</b>폰을 가로로 눕혀 주세요</div></div>
 </div>
 
@@ -341,17 +345,29 @@ function padNet(code, h) {
     setTimeout(() => h.open(), 30);
     return {send(m) { bc.postMessage({to:'host', from:me, m}); }, close() { bc.postMessage({to:'host', from:me, bye:1}); bc.close(); }};
   }
-  const peer = new Peer({debug:0}); let conn = null, opened = false;
-  peer.on('open', () => {
-    conn = peer.connect(PREFIX + code, {serialization:'json', reliable:true});
-    conn.on('open', () => { opened = true; h.open(); });
-    conn.on('data', d => h.msg(d));
-    conn.on('close', () => h.close());
-    conn.on('error', () => h.close());
-  });
-  peer.on('error', e => h.error(e.type || 'error'));
-  setTimeout(() => { if (!opened) h.error('timeout'); }, 15000);
-  return {send(m) { if (conn && conn.open) try { conn.send(m); } catch (_) {} }, close() { peer.destroy(); }};
+  // 연결이 안 되면 알아서 몇 번 다시 시도해요 (아이들이 한꺼번에 들어올 때 대비)
+  let peer = null, conn = null, opened = false, tries = 0, done = false, timer = 0;
+  function attempt() {
+    const id = ++tries; clearTimeout(timer);
+    try { if (peer) peer.destroy(); } catch (_) {}
+    peer = new Peer({debug:0});
+    const again = t => {
+      if (opened || done || id !== tries) return;
+      if (tries < 5) { clearTimeout(timer); setTimeout(attempt, 600 + tries * 900 + Math.random() * 1200); }
+      else { done = true; clearTimeout(timer); h.error(t); }
+    };
+    peer.on('open', () => {
+      conn = peer.connect(PREFIX + code, {serialization:'json', reliable:true});
+      conn.on('open', () => { if (opened) return; opened = true; clearTimeout(timer); h.open(); });
+      conn.on('data', d => h.msg(d));
+      conn.on('close', () => { if (opened) h.close(); else again('timeout'); });
+      conn.on('error', () => { if (opened) h.close(); else again('error'); });
+    });
+    peer.on('error', e => { if (opened) h.error(e.type || 'error'); else again(e.type || 'error'); });
+    timer = setTimeout(() => again('timeout'), 9000);
+  }
+  attempt();
+  return {send(m) { if (conn && conn.open) try { conn.send(m); } catch (_) {} }, close() { done = true; clearTimeout(timer); try { if (peer) peer.destroy(); } catch (_) {} }};
 }
 
 // 폰으로 주소만 열면 TV 전체 화면이 아니라 방 번호를 묻는 화면 (아이들은 자기 용 화면, TV만 전체 화면)
@@ -413,12 +429,12 @@ function startPad() {
     else if (ang === -90 || ang === 270) { roll = -e.beta; up = Math.abs(e.gamma); }
     else { roll = e.gamma; up = Math.abs(e.beta); }
     if (sR == null) { sR = roll; sP = up; calib(); }
-    sR += (roll - sR) * 0.35; sP += (up - sP) * 0.35;
+    sR += (roll - sR) * 0.5; sP += (up - sP) * 0.35;
     if (!gotSensor) { $('#tiltTip').textContent = '좋아요! 기울이는 대로 용이 움직여요'; document.body.classList.remove('nosensor'); $('#btns').hidden = true; }
     gotSensor = true;
   }
   const dz = (v, d) => Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d);
-  const steerV = () => btn || (sR == null ? 0 : dz(clamp((sR - offR) / 24, -1, 1), 0.07));
+  const steerV = () => btn || (sR == null ? 0 : dz(clamp((sR - offR) / 17, -1, 1), 0.05));
   // 세우면(화면이 몸 쪽으로 서면) 위로, 눕히면 아래로. 중력 값이 있으면 그걸 쓰고, 없으면 기울기 값을 써요
   // 위아래는 버튼 (종이비행기처럼). '폰 세우기'는 켜야만 써요
   let tiltUD = false;
@@ -437,14 +453,14 @@ function startPad() {
   invLabel();
   $('#invBtn').onclick = () => { inv = -inv; try { store.setItem('dragonInv', String(inv)); } catch (_) {} invLabel(); };
   let W = null, lite = false;
-  try { lite = store.getItem('dragonLite') === '1'; } catch (_) {}
   const liteLabel = () => { $('#liteBtn').textContent = lite ? '내 폰 3D 화면: 꺼짐' : '내 폰 3D 화면: 켜짐'; };
   liteLabel();
   const setFlying = () => {
-    const on = !lite && !!W && (phase === 'count' || phase === 'fly');
+    const on = !lite && !!W && (phase === 'lobby' || phase === 'count' || phase === 'fly');
+    $('#lobbyMsg').hidden = !(on && phase === 'lobby');
     document.body.classList.toggle('flying', on); $('#host').hidden = !on;
   };
-  $('#liteBtn').onclick = () => { lite = !lite; try { store.setItem('dragonLite', lite ? '1' : '0'); } catch (_) {} liteLabel(); setFlying(); };
+  $('#liteBtn').onclick = () => { lite = !lite; liteLabel(); if (!lite) make3D(); setFlying(); };
   for (const b of document.querySelectorAll('#btns button')) {
     const d = +b.dataset.d || 0, u = +b.dataset.u || 0;
     const on = e => { e.preventDefault(); if (d) btn = d; if (u) vbtn = u; }, off = e => { e.preventDefault(); if (d && btn === d) btn = 0; if (u && vbtn === u) vbtn = 0; };
@@ -458,6 +474,12 @@ function startPad() {
     if (W) W.input(v, c);
     if (net && (Math.abs(v - lastV) > 0.02 || Math.abs(c - lastC) > 0.02 || now - lastT > 600)) { net.send({t:'ctl', v, c}); lastV = v; lastC = c; lastT = now; }
   }, 50);
+  let me3D = null;
+  const show3DErr = err => { W = null; lite = true; liteLabel(); setFlying(); fxCard('3D 화면을 못 켰어요: ' + String(err && err.message || err).slice(0, 60), '#c0392b'); };
+  function make3D() {
+    if (lite || !me3D) return;
+    try { if (!W) W = startHost({view:true}); if (phase === 'lobby' || !phase) W.solo({cid, name:$('#meN').textContent, kind, look, color:me3D.color}); } catch (err) { show3DErr(err); }
+  }
   let fxT = 0;
   const fxCard = (text, color) => { const c = $('#fxCard'); c.textContent = text; c.style.background = color; c.hidden = false; clearTimeout(fxT); fxT = setTimeout(() => c.hidden = true, 2200); };
 
@@ -488,9 +510,10 @@ function startPad() {
       msg(m) {
         if (!m || typeof m !== 'object') return;
         if (m.t === 'welcome') {
+          me3D = {color:m.color};
           document.documentElement.style.setProperty('--c', m.color);
           $('#joinBtn').disabled = false; $('#padMsg').textContent = '';
-          show('#pWait'); setPhase(m.phase, m.late);
+          show('#pWait'); make3D(); setPhase(m.phase, m.late);
         } else if (m.t === 'phase') setPhase(m.p, m.late);
         else if (m.t === 'rank') {
           $('#rankTxt').hidden = false; $('#rankTxt').textContent = `⭐ ${m.st}개` + (m.lock ? ' ✨' : '');
@@ -502,7 +525,7 @@ function startPad() {
           } else { ps.hidden = true; if (phase === 'fly') $('#waitSay').textContent = '고리 안으로 쏙! 통과하면 별을 모아요'; }
         }
         else if (m.t === 'course') {
-          if (!lite || W) { try { if (!W) W = startHost({view:true}); W.course(m, cid); W.phase(phase); } catch (err) { W = null; lite = true; liteLabel(); } }
+          if (!lite || W) { try { if (!W) W = startHost({view:true}); W.course(m, cid); W.phase(phase); } catch (err) { show3DErr(err); } }
           setFlying();
         }
         else if (m.t === 's') { if (W) W.snap(m); }
@@ -1377,7 +1400,7 @@ function startHost(V) {
     for (const p of players.values()) {
       p.mesh.position.set(p.x, p.y, p.z);
       const u = p.body.userData, v = p.vis || {steer:0, flap:0};
-      const lobby = phase === 'lobby' || p.late;
+      const lobby = (phase === 'lobby' && !(VIEW && p === me)) || p.late;
       // 힘 = 올라가기 + 부스터. 힘을 쓰면 크게 퍼덕이고, 미끄러질 땐 날개를 펴고 가만히, 내려갈 땐 뒤로 접어요
       const climbV = lobby ? 0.35 : p.slot >= 0 ? 0.15 : (v.climb || 0);
       const boosting = p.boostT > 0 && !lobby && !p.fin;
@@ -1411,9 +1434,10 @@ function startHost(V) {
         const k3 = Math.min(1, dt * 3);
         // 옆으로 갈 때 비행기처럼 크게 기울고 머리를 돌려요
         const sk = Math.min(1, dt * 3.5);
-        p.bank = (p.bank || 0) + (clamp(-(p.vx || 0) / 12, -1, 1) * 0.65 - (p.bank || 0)) * sk;
+        const bankT = VIEW && p === me && !p.fin ? -clamp(myIn.v, -1, 1) * 0.95 : clamp(-(p.vx || 0) / 12, -1, 1) * 0.85;
+        p.bank = (p.bank || 0) + (bankT - (p.bank || 0)) * Math.min(1, dt * (VIEW && p === me ? 6 : 3.5));
         p.pitch = (p.pitch || 0) + (clamp((p.vy || 0) * 0.05, -0.38, 0.38) - (p.pitch || 0)) * sk;
-        p.mesh.rotation.z = p.bank + Math.sin(t * 1.6 + p.x) * 0.05; p.mesh.rotation.x = p.pitch + Math.sin(t * 1.3 + p.x) * 0.03; p.mesh.rotation.y = p.bank * 0.3;
+        p.mesh.rotation.z = p.bank + Math.sin(t * 1.6 + p.x) * 0.05; p.mesh.rotation.x = p.pitch + Math.sin(t * 1.3 + p.x) * 0.03; p.mesh.rotation.y = p.bank * 0.4;
         p.mesh.position.y += (p.bodyBob || 0) + Math.sin(t * 1.1 + p.x) * 0.08;
       }
       if (p.boostT > 0 && !lobby) { puff(p.x, p.y + 1.1, p.z + 3.5, Math.random() < 0.5 ? '#fff6c0' : p.color, 1, 0.5, 0.45); if (Math.random() < 0.5) puff(p.x + (Math.random() < 0.5 ? -2.6 : 2.6), p.y + 1.6, p.z + 1.5, '#ffffff', 1, 0.2, 0.25); }
@@ -1426,8 +1450,9 @@ function startHost(V) {
       focusZ = m0.z;
       if (m0.fin) { pos = new THREE.Vector3(m0.x, m0.y + 2.6, m0.z + 11); look = new THREE.Vector3(m0.x * 0.8, Math.max(m0.y + 1, 8), ZF - 14); }
       else {
-        pos = new THREE.Vector3(m0.x * 0.85, m0.y + 3.6, m0.z + 9.5 + speedK * 3);
-        look = new THREE.Vector3(m0.x, m0.y + 0.6, m0.z - 20);
+        camAX += (m0.x - camAX) * Math.min(1, dt * 1.8); camAX = clamp(camAX, m0.x - 4, m0.x + 4);
+        pos = new THREE.Vector3(camAX, m0.y + 3.6, m0.z + 9.5 + speedK * 3);
+        look = new THREE.Vector3(camAX * 0.4 + m0.x * 0.6, m0.y + 0.6, m0.z - 20);
       }
     } else if (phase === 'lobby') { pos = Q.get('cam') === 'near' ? new THREE.Vector3(-9, 6.5, 13) : Q.get('cam') === 'side' ? new THREE.Vector3(-22, 8, -2) : new THREE.Vector3(0, 12, 34); look = Q.get('cam') === 'side' ? new THREE.Vector3(-8, 6, 4) : new THREE.Vector3(0, 7, 0); focusZ = 0; }
     else if (skyT || (phase === 'done' && firstFin)) { pos = new THREE.Vector3(0, 15, ZF + 54); look = new THREE.Vector3(0, 15, ZF - 6); focusZ = ZF; }
@@ -1444,7 +1469,7 @@ function startHost(V) {
     }
     if (pos) { const kp = Math.min(1, dt * (VIEW ? 4.5 : 2.2)); camPos.lerp(pos, kp); camLook.lerp(look, kp); }
     camera.position.copy(camPos); camera.lookAt(camLook);
-    if (VIEW && me && !me.fin) { camRoll += ((me.bank || 0) * 0.15 - camRoll) * Math.min(1, dt * 3); camera.rotateZ(camRoll); }
+    if (VIEW && me && !me.fin) { camRoll += ((me.bank || 0) * 0.32 - camRoll) * Math.min(1, dt * 4); camera.rotateZ(camRoll); }
     speedK += ((m0 && m0.boostT > 0 && !m0.fin ? 1 : 0) - speedK) * Math.min(1, dt * (speedK < 0.5 ? 6 : 1.5));
     const fovW = (VIEW ? 62 : 55) + speedK * 16;
     if (Math.abs(fovW - camera.fov) > 0.05) { camera.fov = fovW; camera.updateProjectionMatrix(); }
@@ -1492,6 +1517,14 @@ function startHost(V) {
   // 폰: 받은 위치로 부드럽게 따라가요
   function viewUpdate(dt) {
     if (phase === 'fly') raceT += dt;
+    // 대기 중 혼자 연습: 내 손대로 움직여요 (제자리에서 둥실)
+    if (phase === 'lobby' && me) {
+      const c = myIn.c, want = c > 0 ? c * 8 : c < 0 ? c * 8.5 - 0.25 : -0.25;
+      me.vx = (me.vx || 0) + (myIn.v * 14 - (me.vx || 0)) * Math.min(1, dt * 2.5);
+      me.vy = (me.vy || 0) + (want - (me.vy || 0)) * Math.min(1, dt * 2.8);
+      me.x = clamp(me.x + me.vx * dt, -12, 12); me.y = clamp(me.y + me.vy * dt, 3, 18); me.z = 6; me.vis = {climb:c};
+      if (Math.abs(me.x) >= 12) me.vx *= 0.5;
+    }
     for (const r of rings) if (r.bob) { r.y = r.y0 + Math.sin(raceT * 1.3 + r.ph) * r.bob; r.m.position.y = r.y; }
     const now = performance.now() / 1000, k = Math.min(1, dt * 8);
     for (const p of rosterList) {
@@ -1526,6 +1559,12 @@ function startHost(V) {
   if (Q.has('debug')) window.__dbg = () => ({me:me && [me.x, me.y, me.z, me.fin], ZF, L, cam:camera.position.toArray(), slots:slots.length, phase});
   if (!VIEW) { buildCourse(); openRoom(); drawLobby(); return; }
   return {
+    solo(o) {
+      for (const p of [...players.values()]) { world.remove(p.mesh); players.delete(p.cid); }
+      phase = 'lobby'; buildCourse(); buildSky(1);
+      me = addPlayer({cid:o.cid, name:o.name, kind:KD[o.kind] ? o.kind : 'fire', look:lookOf(o.look), color:o.color});
+      me.x = 0; me.y = 8; me.z = 6; me.label.visible = false; rosterList = [me];
+    },
     course(m, myCid) {
       for (const p of [...players.values()]) { world.remove(p.mesh); players.delete(p.cid); }
       mode = MODES[m.mode] ? m.mode : 1; shape = SHAPES[m.shape] ? m.shape : 0; phase = 'lobby';
