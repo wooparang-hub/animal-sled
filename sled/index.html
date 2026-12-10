@@ -589,8 +589,11 @@ function startHost(V) {
   }
   const slopeAt = z => D(z + 1) - D(z);
   // 코너에서는 바깥쪽 길이 높아져요 (봅슬레이처럼)
-  const bank = (x, z) => -curv(z) * 9 * clamp(x, -HW - 8, HW + 8);
-  function Hg(x, z) { return Hb(x, z) + D(z) + bank(x, z); }
+  const bank = (x, z) => -curv(z) * 17 * clamp(x, -HW - 8, HW + 8);
+  // 길 단면은 반쪽 파이프: 가운데가 낮고 양쪽 벽이 높아서 썰매가 벽을 타고 왔다 갔다 해요
+  const pipe = x => { const ax = Math.abs(x); return ax <= HW ? 3.6 * (ax / HW) * (ax / HW) : 3.6 + Math.min(ax - HW, 8) * 0.9; };
+  function Hg(x, z) { return Hb(x, z) + D(z) + bank(x, z) + pipe(x); }
+  const gradX = (x, z) => (Hg(x + 0.5, z) - Hg(x - 0.5, z));
   function Hb(x, z) {
     let h = 0; const ax = Math.abs(x);
     for (const q of hillZones) if (z < q.z0 && z > q.z1) {
@@ -816,7 +819,7 @@ function startHost(V) {
     }
     function addRamp(x, z, w) {
       if (ramps.some(r => Math.abs(r.x - x) < r.hw + w / 2 + 1 && Math.abs(r.z - z) < 40)) return null;
-      const r = {x, z, hw:w / 2, len:10, h:4.4};
+      const r = {x, z, hw:w / 2, len:12, h:7.5};
       if (!free(x, z + r.len / 2, r.hw, r.len / 2 + 2, true)) return null;
       const g = new THREE.Group(), m = new THREE.Mesh(PRISM, mat('#ff8a1f')); m.scale.set(w, r.h, r.len);
       m.castShadow = m.receiveShadow = true; g.add(m);
@@ -877,7 +880,8 @@ function startHost(V) {
       const m = new THREE.Mesh(WBOX, wordMat(w)); m.position.set(x + cx(z), y, z); m.rotation.y = yawAt(z); m.castShadow = true; courseGroup.add(m);
       const o = {x, y, z, m, w, ok}; stars.push(o); return o;
     };
-    for (const r of ramps) r.item = addWord(r.x, Hg(r.x, r.z) + 8.6, r.z - 15, r.word ? r.word === 'ok' : rnd() < 0.65);
+    for (const r of ramps) { const t = 15 / VMAX, vy = (r.h / r.len - slopeAt(r.z)) * VMAX; r.wy = Hg(r.x, r.z) + r.h + vy * t - G / 2 * t * t + 1; }
+    for (const r of ramps) r.item = addWord(r.x, r.wy, r.z - 15, r.word ? r.word === 'ok' : rnd() < 0.65);
     for (const q of hillZones) if (q.amp >= 7) {
       for (let t = q.per / 2; t < q.z0 - q.z1 - 20; t += q.per) { const x = rx(3), z = q.z0 - t; addWord(x, Hg(x, z) + 2.2, z, rnd() < 0.65); }
     }
@@ -1049,8 +1053,8 @@ function startHost(V) {
     for (const p of players.values()) {
       const row = Math.floor(i / 6), col = i % 6;
       p.x = (col - 2.5) * 5.4 + (row % 2 ? 1.2 : -1.2); p.z = 6 + row * 4.6; i++;
-      p.y = 0; p.vy = 0; p.air = false;
-      p.mesh.position.set(p.x, 0, p.z); p.mesh.rotation.set(0, 0, 0); p.ry = 0;
+      p.y = H(p.x, p.z); p.vy = 0; p.air = false; p.sx = 0;
+      p.mesh.position.set(p.x, p.y, p.z); p.mesh.rotation.set(0, 0, 0); p.ry = 0;
     }
   }
   const tell = (p, m) => { if (p.conn && net) net.send(p.conn, m); };
@@ -1190,7 +1194,7 @@ function startHost(V) {
     buildCourse(); raceT = -3.5; firstFin = 0;
     rosterList = racers(); tellAll(courseMsg());
     setPhase('count');
-    for (const p of players.values()) { p.fin = false; p.time = 0; p.speed = 0; p.crashT = 0; p.boostT = 0; p.y = 0; p.vy = 0; p.air = false; p.stars = 0; p.got = new Set(); p.airT = 0; p.wobT = 0; p.combo = 0; p.superT = 0; }
+    for (const p of players.values()) { p.fin = false; p.time = 0; p.speed = 0; p.crashT = 0; p.boostT = 0; p.y = H(p.x, p.z); p.vy = 0; p.sx = 0; p.air = false; p.stars = 0; p.got = new Set(); p.airT = 0; p.wobT = 0; p.combo = 0; p.superT = 0; }
     stageIdx = -1;
     let n = 3; const cnt = $('#count'); cnt.hidden = false;
     const tick = () => {
@@ -1321,8 +1325,13 @@ function startHost(V) {
         if (!p.air && p.speed > 1) p.speed = Math.max(0, p.speed - 12 * ((p.vy + slopeAt(p.z) * p.speed * 0.6) / p.speed) * dt);
         p.z -= p.speed * dt;
         // 커브에서는 바깥쪽으로 밀려요 (폰을 기울여 버텨야 해요)
+        // 커브에서는 바깥 벽으로 밀려 올라가고, 비탈이 다시 가운데로 끌어내려요 (그네처럼 왔다 갔다)
         const drift = p.air || p.fin ? 0 : 0.3 * curv(p.z) * p.speed * p.speed;
-        p.x = clamp(p.x + (steer * (p.air ? 7 : 15) - drift) * dt, -HW + 1.2, HW - 1.2);
+        if (!p.air && !p.fin) p.sx = (p.sx || 0) + (-(pipe(p.x + 0.5) - pipe(p.x - 0.5)) * 26 - drift * 2.4) * dt;
+        p.sx = (p.sx || 0) * (1 - Math.min(1, (p.air ? 0.3 : 0.9) * dt));
+        const nx = p.x + (steer * (p.air ? 7 : 15) + p.sx) * dt;
+        if (Math.abs(nx) > HW - 1.2) p.sx *= -0.3;
+        p.x = clamp(nx, -HW + 1.2, HW - 1.2);
         p.steer = steer;
         // 점프 버튼: 땅에 있을 때만 뛰어올라요 (점프대 위에서 누르면 더 높이)
         p.jcd = Math.max(0, (p.jcd || 0) - dt);
@@ -1408,9 +1417,14 @@ function startHost(V) {
       else {
         p.body.position.y = 0.05 + (crash ? Math.abs(Math.sin(t * 14)) * 0.5 : p.air ? 0 : Math.abs(Math.sin(t * 9 + p.x)) * 0.06);
         p.body.rotation.z = -(p.steer || 0) * 0.3 + (p.wobT > 0 ? Math.sin(t * 16) * 0.35 : 0);
-        p.body.rotation.y = p.spin ? p.body.rotation.y + dt * 9 : 0;
-        p.mesh.rotation.x = p.air ? clamp(p.vy * 0.03, -0.35, 0.35) : 0;
-        p.ry = crash ? (p.ry || 0) + dt * 14 : (p.ry || 0) * 0.85 - (p.steer || 0) * 0.04;
+        if (p.spin) p.body.rotation.y += dt * 10;
+        else { const r = p.body.rotation.y % (Math.PI * 2), goal = r > Math.PI ? Math.PI * 2 : 0; p.body.rotation.y = r + (goal - r) * Math.min(1, dt * 8); }
+        const gx = Math.atan(gradX(p.x, p.z)), gz = Math.atan((Hg(p.x, p.z - 1) - Hg(p.x, p.z + 1)) / 2);
+        p.tiltZ = (p.tiltZ || 0) + ((p.air ? 0 : -gx) - (p.tiltZ || 0)) * Math.min(1, dt * 8);
+        p.mesh.rotation.x = p.air ? clamp(p.vy * 0.03, -0.45, 0.45) : gz;
+        p.mesh.rotation.z = p.tiltZ;
+        const slide = p.fin ? 0 : clamp((p.sx || 0) * 0.045 + curv(p.z) * (p.speed || 0) * 0.5, -0.7, 0.7);
+        p.ry = crash ? (p.ry || 0) + dt * 14 : (p.ry || 0) * 0.85 + (-(p.steer || 0) * 0.04 - slide) * 0.15;
         p.mesh.rotation.y = p.ry + yawAt(p.z);
       }
       if (p.pop) { p.popT -= dt; p.pop.position.y = 5.2 + (1 - p.popT) * 1.5; p.pop.material.opacity = clamp(p.popT * 2, 0, 1); if (p.popT <= 0) { p.mesh.remove(p.pop); p.pop = null; } }
