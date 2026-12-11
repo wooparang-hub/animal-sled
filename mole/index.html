@@ -93,6 +93,8 @@ header>*{pointer-events:auto}
   <div class="ctrls">
     <button id="bSound" title="배경 음악 켜기/끄기">🔊 음악</button>
     <button id="bQr" hidden>📱 QR</button>
+    <button id="bBotAdd" title="폰 없이 연습할 도우미 친구를 넣어요">🤖 도우미 +3</button>
+    <button id="bBotDel" hidden>🤖 도우미 빼기</button>
     <button id="bStop" hidden>⏹ 그만</button>
   </div>
 </header>
@@ -275,6 +277,7 @@ updSoundBtn();
 // ---------- 대기실 ----------
 const hamCount = () => Math.min(SET.ham, Math.floor(adm.length / 3));
 function updLobby() {
+  $('#bBotAdd').hidden = G.ph !== 'lobby'; $('#bBotDel').hidden = G.ph !== 'lobby' || !adm.some(isBot);
   $('#kidsPill').textContent = `🙋 ${adm.length}명` + (G.ph === 'lobby' ? ` / ${SET.max}` : '');
   $('#maxN').textContent = SET.max;
   const b = $('#bStart'), hc = hamCount();
@@ -300,6 +303,74 @@ function qrSvg(url) {
 $('#qr').innerHTML = qrSvg(phoneUrl()); $('#qr').href = phoneUrl();
 $('#roomNo').textContent = room;
 $('#bStart').onclick = () => startGame();
+
+// ---------- 🤖 도우미 친구 (폰 없이 연습) ----------
+// 진짜 아이처럼 자리를 차지하고, 스스로 올라오고·당근 쫓고·망치를 피해요. 망치 당번도 할 수 있어요.
+const BOT_NAMES = ['봇돌이', '봇순이', '삐삐', '뚝딱', '띠용', '콩콩', '반짝', '뿅뿅', '또롱', '빙글', '방울', '쫑긋'];
+let botNo = 0;
+const isBot = s => s.startsWith('bot-');
+function addBots(n) {
+  for (let i = 0; i < n; i++) {
+    if (adm.length >= SET.max) break;
+    const sid = 'bot-' + (++botNo);
+    kids[sid] = { name: '🤖' + BOT_NAMES[(botNo - 1) % BOT_NAMES.length], fur: Math.floor(Math.random() * FURS.length), acc: Math.floor(Math.random() * ACCS.length),
+      up: false, joined: Date.now() + botNo, at: 0, seen: performance.now(), bot: { skill: .3 + Math.random() * .5, next: 0, seenH: new Set() } };
+  }
+  admit(); publish(true);
+}
+function delBots() {
+  Object.keys(kids).filter(isBot).forEach(s => { delete kids[s]; delete P[s]; });
+  adm = adm.filter(s => !isBot(s)); admit(); publish(true);
+}
+$('#bBotAdd').onclick = () => {
+  if (adm.length >= SET.max) { alert(`자리가 꽉 찼어요 (${adm.length}/${SET.max}명). 최대 인원을 늘려 주세요.`); return; }
+  addBots(3);
+};
+$('#bBotDel').onclick = () => delBots();
+function botThink() {
+  const play = G.ph === 'play', o = occ();
+  for (const s of adm) {
+    const k = kids[s]; if (!k || !k.bot) continue;
+    const b = k.bot, p = P[s]; if (!p) continue;
+    k.seen = performance.now();
+    if (isHam(s)) {   // 망치 당번 도우미: 올라온 두더지를 노려요
+      if (play && now > b.next && p.cool < now) {
+        const ups = holes.map((_, i) => i).filter(i => o[i] && !isHam(o[i]) && P[o[i]].rise > .5 && P[o[i]].stun < now);
+        if (ups.length) tryHammer(s, ups[Math.floor(Math.random() * ups.length)]);
+        b.next = now + .2 + Math.random() * 1.2;
+      }
+      continue;
+    }
+    if (G.ph === 'count' || G.ph === 'end' || p.mv) continue;
+    // 내 구멍을 노리는 망치가 있나? (반응 속도와 실수는 도우미마다 달라요)
+    const h = play && hammers.find(h => !h.done && h.holes.includes(p.hole));
+    if (h) {
+      if (!b.seenH.has(h)) {
+        b.seenH.add(h);
+        h.botAct = h.botAct || {};
+        h.botAct[s] = { at: h.t0 + .3 + (1 - b.skill) * 1.6, dodge: Math.random() < b.skill + .1, run: Math.random() < .5 };   // 느리거나 깜빡하면 쾅!
+      }
+      const a = h.botAct[s];
+      if (now >= a.at && a.dodge) {
+        k.up = false;
+        if (a.run) { const ds = ['u', 'd', 'l', 'r'].filter(d => { const j = nb(p.hole, d); return j >= 0 && o[j] === undefined; }); if (ds.length) tryMove(s, ds[Math.floor(Math.random() * ds.length)]); a.run = false; }
+      }
+      continue;
+    }
+    // 바로 옆 구멍에 당근이 있으면 달려가요
+    if (play && Math.random() < .03 * b.skill * 3) {
+      const c = carrots.find(c => ['u', 'd', 'l', 'r'].some(d => nb(p.hole, d) === c.i) && o[c.i] === undefined);
+      if (c) { const d = ['u', 'd', 'l', 'r'].find(d => nb(p.hole, d) === c.i); tryMove(s, d); k.up = true; continue; }
+    }
+    if (play && carrots.some(c => c.i === p.hole)) { k.up = true; continue; }
+    // 아니면 올라왔다 숨었다, 가끔 산책
+    if (now > b.next) {
+      if (Math.random() < .2) { const ds = ['u', 'd', 'l', 'r'].filter(d => { const j = nb(p.hole, d); return j >= 0 && o[j] === undefined; }); if (ds.length) tryMove(s, ds[Math.floor(Math.random() * ds.length)]); }
+      k.up = !k.up;
+      b.next = now + (k.up ? 1 + Math.random() * 2.5 : .4 + Math.random() * 1.4);
+    }
+  }
+}
 $('#bStop').onclick = () => { if (G.ph === 'play' || G.ph === 'count') { if (confirm('지금 끝내고 시상식을 볼까요?')) finish(); } };
 $('#bQr').onclick = () => {
   overlay(`<div class="box"><h2>늦게 온 친구도 들어올 수 있어요 (자리 ${adm.length}/${SET.max})</h2><a class="qr" style="display:block;width:30vw;height:30vw;margin:1vw auto" href="${phoneUrl()}" target="_blank">${qrSvg(phoneUrl())}</a>
@@ -419,6 +490,7 @@ function slam(h) {
 function addText(x, y, t, c, s) { texts.push({ x, y, t, c, s, life: 1.2 }); }
 
 function update(dt) {
+  botThink();
   const play = G.ph === 'play';
   if (play) {
     G.left -= dt;
