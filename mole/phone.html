@@ -104,7 +104,7 @@ const room = new URLSearchParams(location.search).get('room');
 const store = NET.mode === 'local' ? sessionStorage : localStorage;   // 한 컴퓨터 탭끼리 시험할 때는 탭마다 다른 아이
 const saved = JSON.parse(store.getItem('mole-me') || '{}');
 const newSid = () => Math.random().toString(36).slice(2);
-const my = { sid: saved.sid || newSid(), name: saved.name || '', fur: saved.fur ?? Math.floor(Math.random() * FURS.length), acc: saved.acc ?? 0, joined: saved.joined || Date.now(), at: Date.now(),
+const my = { sid: saved.sid || newSid(), name: saved.name || '', fur: saved.fur != null ? saved.fur : Math.floor(Math.random() * FURS.length), acc: saved.acc != null ? saved.acc : 0, joined: saved.joined || Date.now(), at: Date.now(),
   up: false, mv: { k: 0, d: '' }, tap: { k: 0, h: -1 } };
 let st = null, screenKey = '', joining = false;
 const save = () => store.setItem('mole-me', JSON.stringify({ sid: my.sid, name: my.name, fur: my.fur, acc: my.acc, joined: my.joined }));
