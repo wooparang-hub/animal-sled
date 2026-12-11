@@ -342,7 +342,7 @@ const PAPERS = [
   {id:'sky', name:'하늘', c:'#8fd0ff'}, {id:'pink', name:'분홍', c:'#ffa8c8'},
   {id:'yellow', name:'노랑', c:'#ffe066'}, {id:'green', name:'연두', c:'#a6e36a'},
   {id:'violet', name:'보라', c:'#c3a6ff'}, {id:'check', name:'체크', c:'#ffc48a', chk:'#ff8a3d'},
-  {id:'news', name:'신문지', c:'#ebe6da', news:1}];
+  {id:'news', name:'신문지', c:'#ebe6da', news:1}, {id:'star', name:'별무늬', c:'#f5c96a', star:1}];
 const PD = Object.fromEntries(PAPERS.map(k => [k.id, k]));
 PD.gold = {id:'gold', name:'금색', c:'#ffe39a', line:'#e0a800', mg:'#e0a800'};
 const HAIRS = [{id:'short', name:'짧은 머리', e:'👦'}, {id:'long', name:'긴 머리', e:'👩'}, {id:'pig', name:'양갈래', e:'👧'}, {id:'curl', name:'곱슬', e:'🧑‍🦱'},
@@ -379,7 +379,7 @@ const randLook = () => ART.ok ? {ch:pickOne(CHARS).id, hair:pickOne(ART_HAIRS), 
 const ART = (() => {
   const A = {ok:false, chars:{}, items:{}, plane:null, cbs:[], thumbs:{}};
   A.ready = cb => { if (A.ok) cb(); else A.cbs.push(cb); };
-  A.load = n => new Promise(res => { const ex = ['png', 'jpg', 'jpeg', 'webp']; let i = 0; const im = new Image(); im.onload = () => res(im); im.onerror = () => { if (++i < ex.length) im.src = './img/' + n + '.' + ex[i]; else res(null); }; im.src = './img/' + n + '.' + ex[0]; });
+  A.load = n => new Promise(res => { const ex = ['jpg', 'png', 'jpeg', 'webp']; let i = 0; const im = new Image(); im.onload = () => res(im); im.onerror = () => { if (++i < ex.length) im.src = './img/' + n + '.' + ex[i]; else res(null); }; im.src = './img/' + n + '.' + ex[0]; });
   const cv = A.cv = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
   const crop = (im, fx, fy, fw, fh) => { const W = im.naturalWidth, H = im.naturalHeight, c = cv(fw * W, fh * H); c.getContext('2d').drawImage(im, fx * W, fy * H, fw * W, fh * H, 0, 0, c.width, c.height); return c; };
   function trim(c) {
@@ -388,8 +388,9 @@ const ART = (() => {
     if (x1 < 0) return c; const o = cv(x1 - x0 + 1, y1 - y0 + 1); o.getContext('2d').drawImage(c, -x0, -y0); return o;
   }
   // 가장자리에서부터 배경색만 지워요 (안경알처럼 안쪽에 갇힌 밝은 곳은 그대로)
-  function keyOut(c, test) {
+  function keyOut(c, test, all) {
     const w = c.width, h = c.height, x = c.getContext('2d'), d = x.getImageData(0, 0, w, h), a = d.data, seen = new Uint8Array(w * h), st = [];
+    if (all) for (let q = 0; q < w * h; q++) if (test(a[q * 4], a[q * 4 + 1], a[q * 4 + 2])) a[q * 4 + 3] = 0;
     for (let i = 0; i < w; i++) st.push(i, (h - 1) * w + i);
     for (let j = 0; j < h; j++) st.push(j * w, j * w + w - 1);
     while (st.length) {
@@ -403,20 +404,22 @@ const ART = (() => {
   }
   // 소품 그림 칸: 4줄 × 3칸
   const ITEM_AT = {pig:[0, 0], curl:[1, 0], pony:[2, 0], spike:[3, 0], braid:[0, 1], round:[1, 1], sun:[2, 1], star:[3, 1], grad:[0, 2], straw:[1, 2], ribbon:[2, 2], flower:[3, 2]};
-  const IX = [72, 403, 733, 1063], IY = [163, 568, 975], ISZ = 296, IIN = 30;
-  const CX = [38, 386, 733, 1081], CY = [350, 762], CW = 314, CH = 325, CIN = 22;
-  A.start = () => Promise.all([A.load('characters'), A.load('items'), A.load('plane')]).then(([ch, it, pl]) => {
+  const IX = [72, 403, 733, 1063], IY = [163, 568, 975], ISZ = 296, IIN = 20;
+  const CX = [38, 386, 733, 1081], CY = [350, 762], CW = 314, CH = 325, CIN = 26;
+  A.start = () => Promise.all([A.load('characters'), A.load('items'), A.load('plane'), A.load('plane_white')]).then(([ch, it, pl, pw]) => {
     try {
       if (ch) for (const k of CHARS) if (!k.me) A.chars[k.id] = crop(ch, (CX[k.c] + CIN) / 1434, (CY[k.r] + CIN) / 1434, (CW - CIN * 2) / 1434, (CH - CIN * 2) / 1434);
       if (it) for (const [id, [c, r]] of Object.entries(ITEM_AT)) {
         const cc = crop(it, (IX[c] + IIN) / 1434, (IY[r] + IIN) / 1434, (ISZ - IIN * 2) / 1434, (ISZ - IIN * 2) / 1434);
-        const d = cc.getContext('2d').getImageData(2, 2, 1, 1).data, br = d[0], bg = d[1], bb = d[2];
-        A.items[id] = keyOut(cc, (r2, g2, b2) => Math.abs(r2 - br) + Math.abs(g2 - bg) + Math.abs(b2 - bb) < 70);
+        const cx2 = cc.getContext('2d'), d = cx2.getImageData(Math.round(cc.width / 2), 6, 1, 1).data, br = d[0], bg = d[1], bb = d[2], m = Math.round(cc.width * 0.1), e = 3;
+        cx2.fillStyle = `rgb(${br},${bg},${bb})`; // 칸 테두리와 모서리 장식은 배경색으로 덮어요
+        for (const [qx, qy] of [[0, 0], [cc.width - m, 0], [0, cc.height - m], [cc.width - m, cc.height - m]]) cx2.fillRect(qx, qy, m, m);
+        cx2.fillRect(0, 0, cc.width, e); cx2.fillRect(0, cc.height - e, cc.width, e); cx2.fillRect(0, 0, e, cc.height); cx2.fillRect(cc.width - e, 0, e, cc.height);
+        A.items[id] = keyOut(cc, (r2, g2, b2) => Math.abs(r2 - br) + Math.abs(g2 - bg) + Math.abs(b2 - bb) < 75 && r2 + g2 + b2 > 560, id === 'flower' || id === 'ribbon');
       }
-      if (pl) {
-        const c = crop(pl, 0, 0, 1, 1), x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(c.width * 0.88, c.height * 0.88, c.width, c.height);
-        A.plane = keyOut(c, (r2, g2, b2) => r2 + g2 + b2 < 110);
-      }
+      const pk = im => { const c = crop(im, 0, 0, 1, 1), x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(c.width * 0.88, c.height * 0.88, c.width, c.height); return keyOut(c, (r2, g2, b2) => r2 + g2 + b2 < 110); };
+      if (pl) A.plane = pk(pl);
+      if (pw) A.planeW = pk(pw);
     } catch (err) { console.error('그림 자르기 실패', err); }
     A.ok = !!(ch && it);
     if (A.ok) { const l = A.cbs; A.cbs = []; for (const cb of l) try { cb(); } catch (err) { console.error(err); } }
@@ -426,10 +429,10 @@ const ART = (() => {
   // "나 꾸미기" 얼굴: 피부·눈·볼을 그리고 고른 머리 그림을 씌워요
   function drawMe(x, ix, iy, iw, ih, L, shirt) {
     const g = x.createLinearGradient(0, iy, 0, iy + ih); g.addColorStop(0, '#fbf3e4'); g.addColorStop(1, '#f1e4cc'); x.fillStyle = g; x.fillRect(ix, iy, iw, ih);
-    const cx = ix + iw / 2, fy = iy + ih * 0.47, rx = iw * 0.21, ry = ih * 0.24;
+    const cx = ix + iw / 2, fy = iy + ih * 0.5, rx = iw * 0.19, ry = ih * 0.23, EYE = {pig:0.46, curl:0.53, pony:0.6, spike:0.58, braid:0.42};
     const hair = A.items[HAIRMAP[L.hair] || L.hair] || A.items.spike, hc = (HAIRCOLS[L.hc] || HAIRCOLS[0]).c;
     let hw = 0, hh = 0, hx = 0, hy = 0;
-    if (hair) { hw = iw * 0.8; hh = hw * hair.height / hair.width; hx = cx - hw / 2; hy = fy - ry * 1.32; }
+    if (hair) { hw = iw * 0.84; hh = hw * hair.height / hair.width; hx = cx - hw / 2; hy = fy + ry * 0.05 - hh * (EYE[HAIRMAP[L.hair] || L.hair] || 0.5); }
     const tint = () => { const t = cv(hair.width, hair.height), tx = t.getContext('2d'); tx.drawImage(hair, 0, 0); tx.globalCompositeOperation = 'multiply'; tx.fillStyle = hc; tx.globalAlpha = 0.85; tx.fillRect(0, 0, t.width, t.height); tx.globalAlpha = 1; tx.globalCompositeOperation = 'screen'; tx.fillStyle = 'rgba(60,50,40,.35)'; tx.fillRect(0, 0, t.width, t.height); tx.globalCompositeOperation = 'destination-in'; tx.drawImage(hair, 0, 0); return t; };
     const th = hair ? tint() : null;
     if (th) { x.save(); x.beginPath(); x.rect(hx, fy, hw, hh); x.clip(); x.drawImage(th, hx, hy, hw, hh); x.restore(); } // 뒷머리
@@ -579,6 +582,7 @@ else if (isPhone && !Q.has('tv')) {
 }
 else startHost();
 ART.start();
+if (Q.has('debug')) Object.assign(window, {ART, CHARS, ART_HAIRS});
 
 /* =================== 폰 조종기 =================== */
 function startPad() {
@@ -745,6 +749,7 @@ function startPad() {
           else if (k === 'bad') fxCard(`⛈️ ${m.w}`, '#4a3f66', '나쁜 말에 맞아서 느려졌어요');
           else if (k === 'wire') fxCard('⚡ 전깃줄 조심!', '#5a4a3a');
           else if (k === 'bird') fxCard('🐦 새 떼에 부딪혔어요!', '#5a6a8a');
+          else if (k === 'ground') fxCard('🌱 땅에 닿을 뻔!', '#4f8a3a', '▲ 버튼으로 올라가요');
           else if (k === 'gate') fxCard('💨 바람 타기!', '#1ba3c8');
           else if (k === 'magic') fxCard('🌈 말 바꾸기 마법!', '#9b51e0', '나쁜 말이 좋은 말로 바뀌었어요');
           else if (k === 'pin') fxCard(`💌 ${m.from}: ${m.w}`, '#ff5c8a', '칭찬을 받아서 빨라져요!');
@@ -888,11 +893,14 @@ function startHost(V) {
     const k = PD[id] || PAPERS[0];
     return paperTexC[id] = canvasTex(256, 256, (x) => {
       x.fillStyle = k.c; x.fillRect(0, 0, 256, 256);
-      if (ART.plane) { // 수채화 별무늬 종이에 고른 종이 색을 살짝 입혀요
-        const im = ART.plane, sw = im.width * 0.46, sh = im.height * 0.5; x.drawImage(im, im.width * 0.3, im.height * 0.22, sw, sh, 0, 0, 256, 256);
-        if (id !== 'note') { x.globalCompositeOperation = 'multiply'; x.globalAlpha = 0.45; x.fillStyle = k.c; x.fillRect(0, 0, 256, 256); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; }
-        return;
-      }
+      const wc = (im, a) => x.drawImage(im, im.width * 0.3, im.height * 0.22, im.width * 0.46, im.height * 0.5, 0, 0, 256, 256);
+      if (k.star && ART.plane) { wc(ART.plane); return; } // 수채화 별무늬 종이
+      if (k.star) { const g = x.createLinearGradient(0, 0, 256, 256); g.addColorStop(0, '#7fb2e0'); g.addColorStop(0.5, '#f08a80'); g.addColorStop(1, '#9fd49a'); x.fillStyle = g; x.fillRect(0, 0, 256, 256); x.fillStyle = '#ffe27a'; x.font = '34px serif'; for (let i = 0; i < 14; i++) x.fillText('★', (i * 71) % 230, 30 + (i * 53) % 220); return; }
+      if (ART.planeW) { // 수채화 흰 종이에 고른 종이 색을 입혀요
+        wc(ART.planeW);
+        if (id !== 'note') { x.globalCompositeOperation = 'multiply'; x.globalAlpha = 0.8; x.fillStyle = k.c; x.fillRect(0, 0, 256, 256); x.globalCompositeOperation = 'source-over'; }
+        x.globalAlpha = 0.55;
+      } else
       for (let i = 0; i < 700; i++) { x.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,.10)' : 'rgba(0,0,0,.035)'; x.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 4, 1); }
       if (k.line) { x.strokeStyle = k.line; x.lineWidth = 2; for (let y = 22; y < 256; y += 17) { x.beginPath(); x.moveTo(0, y); x.lineTo(256, y); x.stroke(); } x.strokeStyle = k.mg; x.beginPath(); x.moveTo(0, 60); x.lineTo(256, 60); x.stroke(); }
       if (k.chk) { x.fillStyle = k.chk; x.globalAlpha = 0.3; for (let i = 0; i < 256; i += 32) { x.fillRect(i, 0, 14, 256); x.fillRect(0, i, 256, 14); } x.globalAlpha = 1; }
@@ -2062,7 +2070,7 @@ function startHost(V) {
           const want = flap > 0 ? 7.5 : flap < 0 ? -8 : -0.25;
           p.vy += (want - p.vy) * Math.min(1, dt * 2.8);
           p.y += p.vy * dt;
-          if (p.y < YMIN) { p.y = YMIN; p.vy = 3; if (p.bumpT <= 0) { p.bumpT = 0.6; popText(p, '땅에 닿을 뻔!', '#ffffff', 'bird'); } }
+          if (p.y < YMIN) { p.y = YMIN; p.vy = 3; if (p.bumpT <= 0) { p.bumpT = 0.6; popText(p, '땅에 닿을 뻔!', '#ffffff', 'ground'); } }
           if (p.y > YMAX) { p.y = YMAX; p.vy = Math.min(0, p.vy); }
         }
         p.vis = {steer:(p.vx || 0) / 12, flap};
