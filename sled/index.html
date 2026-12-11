@@ -188,7 +188,7 @@ body.racing #btns button{min-height:110px;background:rgba(255,255,255,.75)}
     <div id="rankTxt" hidden></div>
     <div id="padMission" hidden></div>
     <div id="wordCard" hidden><b></b><span></span></div>
-    <button id="jumpBtn">⬆ 점프!<br><small style="font-size:.55em">날 때 또 누르면 휙~ 한 바퀴</small></button>
+    <button id="jumpBtn">⬆ 점프! <span id="jq">●●●</span><br><small style="font-size:.55em">점프는 3번! 기다리면 다시 차요</small></button>
     <div id="btns"><button data-d="-1" aria-label="왼쪽">◀</button><button data-d="1" aria-label="오른쪽">▶</button></div>
     <div class="tip">기울이기가 안 되면 버튼을 꾹 누르세요 · <a href="#" id="calib">가운데 다시 맞추기</a></div>
     <button id="liteBtn">내 폰 3D 화면: 켜짐</button>
@@ -398,6 +398,7 @@ function startPad() {
           setRacing();
         }
         else if (m.t === 's') { if (W) W.snap(m); }
+        else if (m.t === 'jq') { $('#jq').textContent = '●'.repeat(m.n) + '○'.repeat(3 - m.n); $('#jumpBtn').style.opacity = m.n ? 1 : 0.45; }
         else if (m.t === 'word') {
           if (W) W.pop((m.ok ? '' : '앗! ') + m.w + (m.ok ? ' 정답!' : ''), m.ok);
           const c = $('#wordCard'); c.className = m.ok ? 'ok' : 'no'; c.hidden = false;
@@ -1196,7 +1197,7 @@ function startHost(V) {
     buildCourse(); raceT = -3.5; firstFin = 0;
     rosterList = racers(); tellAll(courseMsg());
     setPhase('count');
-    for (const p of players.values()) { p.fin = false; p.time = 0; p.speed = 0; p.crashT = 0; p.boostT = 0; p.y = H(p.x, p.z); p.vy = 0; p.sx = 0; p.air = false; p.stars = 0; p.got = new Set(); p.airT = 0; p.wobT = 0; p.combo = 0; p.superT = 0; }
+    for (const p of players.values()) { p.fin = false; p.time = 0; p.speed = 0; p.crashT = 0; p.boostT = 0; p.y = H(p.x, p.z); p.vy = 0; p.sx = 0; p.air = false; p.jq = 3; p.jqSent = -1; p.stars = 0; p.got = new Set(); p.airT = 0; p.wobT = 0; p.combo = 0; p.superT = 0; }
     stageIdx = -1;
     let n = 3; const cnt = $('#count'); cnt.hidden = false;
     const tick = () => {
@@ -1320,6 +1321,7 @@ function startHost(V) {
         const catchUp = 1 + Math.min(Math.max(p.z - leadZ, 0) / 110, 0.4);
         p.superT = Math.max(0, (p.superT || 0) - dt);
         let vmax = VMAX * catchUp * (p.superT > 0 ? 1.8 : p.boostT > 0 ? 1.45 : 1);
+        if (p.air && p.hop) vmax *= 0.8;
         if (p.fin) vmax = 0;
         if (p.crashT > 0) { steer = 0; vmax *= 0.3; }
         if (p.wobT > 0) { vmax *= 0.65; steer = steer * 0.5 + Math.sin(raceT * 11) * 0.5; }
@@ -1337,13 +1339,17 @@ function startHost(V) {
         p.steer = steer;
         // 점프 버튼: 땅에 있을 때만 뛰어올라요 (점프대 위에서 누르면 더 높이)
         p.jcd = Math.max(0, (p.jcd || 0) - dt);
+        // 점프는 3번까지 모아 둘 수 있고, 땅에 있을 때 2.5초마다 하나씩 다시 차요 (계속 떠 있을 수 없어요)
+        if (p.jq == null) p.jq = 3;
+        if (!p.air) p.jq = Math.min(3, p.jq + dt / 2.5);
+        const jn = Math.floor(p.jq); if (jn !== p.jqSent && !p.bot) { p.jqSent = jn; tell(p, {t:'jq', n:jn}); }
         if (p.bot && !p.air && !p.fin && p.jcd <= 0) botJump(p);
         if (p.jumpReq) {
           p.jumpReq = false;
-          if (!p.air && !p.fin && p.crashT <= 0 && p.jcd <= 0) {
-            p.vy = Math.max(11.5, Math.max(p.vy, 0) + 6); p.air = true; p.airT = 0; p.hop = true; p.y += 0.05; p.jcd = 0.6;
+          if (!p.air && !p.fin && p.crashT <= 0 && p.jcd <= 0 && p.jq >= 1) {
+            p.jq -= 1; p.vy = Math.max(11.5, Math.max(p.vy, 0) + 6); p.air = true; p.airT = 0; p.hop = true; p.y += 0.05; p.jcd = 0.6;
             SND.play('jump'); puff(p.x, p.y, p.z + 1, '#ffffff', 3, 1.5, 0.7);
-          } else if (p.air && !p.fin && !p.spin && !p.trick && p.crashT <= 0) {
+          } else if (p.air && !p.hop && !p.fin && !p.spin && !p.trick && p.crashT <= 0) {
             p.spin = 1; p.trick = true; popText(p, wideTex('휙~ 한 바퀴!', '#ffd23f'), 'jump', true);
           }
         }
