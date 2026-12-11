@@ -46,6 +46,11 @@ button:focus-visible{outline:4px solid var(--yel);outline-offset:3px}
 .num.on{background:var(--yel);color:#111}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 @media(max-width:800px){.cols{grid-template-columns:1fr}}
+.each{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.eg{display:flex;align-items:center;justify-content:space-between;background:#2e2a3e;border-radius:20px;padding:8px 10px}
+.eg b{font-family:"Black Han Sans";font-weight:400;font-size:26px;white-space:nowrap;padding-left:6px}
+.eg button{width:52px;height:52px;border-radius:16px;background:#3a3550;font-size:30px;font-weight:800}
+.eg span{font-family:"Black Han Sans";font-size:34px;color:var(--yel);min-width:2.2em;text-align:center}
 .go{display:block;width:100%;background:var(--pink);color:#fff;font-family:"Black Han Sans";font-size:clamp(32px,4vw,46px);padding:20px;border-radius:28px;box-shadow:0 8px 0 #b8325a}
 .go:active{transform:translateY(6px);box-shadow:0 2px 0 #b8325a}
 .go:disabled{opacity:.4}
@@ -65,8 +70,9 @@ button:focus-visible{outline:4px solid var(--yel);outline-offset:3px}
  </div>
  <div class="cols">
   <div class="box"><h2>② 모둠은 몇 개?</h2><div class="row" id="groups"></div></div>
-  <div class="box"><h2>③ 한 모둠에 몇 명?</h2><div class="row" id="sizes"></div></div>
+  <div class="box"><h2>③ 한 모둠에 몇 명?</h2><div class="row" id="sizes"></div><p style="color:var(--sub);margin:12px 0 0;font-size:18px">모두 같은 인원으로 맞춰요. 모둠마다 다르면 아래에서 바꿔요 👇</p></div>
  </div>
+ <div class="box"><h2>④ 모둠별 인원 <span style="font-size:20px;color:var(--sub)">(− + 로 바꿔요)</span></h2><div class="each" id="each"></div></div>
  <button class="go" id="toLobby">모둠 QR 띄우기 ▶</button>
 </section>
 
@@ -80,7 +86,7 @@ button:focus-visible{outline:4px solid var(--yel);outline-offset:3px}
 </style>
 <section class="screen" id="lobby">
  <div class="bar"><h2>📱 모둠 태블릿으로 <em>우리 모둠 QR</em>을 찍어요</h2><div class="row"><span class="conn" id="conn1"></span><button class="small" id="backSetup">⚙️ 설정 바꾸기</button></div></div>
- <p style="margin:0 0 14px;color:var(--sub)">범위: <b id="rangeL" style="color:var(--mint)"></b> · 모둠마다 <b id="sizeL"></b>명</p>
+ <p style="margin:0 0 14px;color:var(--sub)">범위: <b id="rangeL" style="color:var(--mint)"></b> · <b id="sizeL"></b></p>
  <div class="qgrid" id="qgrid"></div>
  <button class="go" id="startBtn">1판 시작 ▶</button>
 </section>
@@ -133,6 +139,7 @@ const ROOM='rooms/'+room;
 // 저장되는 것: 설정, 진행 상황, 판별 결과
 let D={sel:U.map((u,i)=>i),G:6,n:4,s:{phase:'lobby',round:0},used:[],res:{}};
 try{const o=JSON.parse(localStorage.getItem('liar-tv')||'null');if(o&&o.s)D=o}catch(e){}
+const size=g=>(D.sizes&&D.sizes[g])||D.n;
 const save=()=>{try{localStorage.setItem('liar-tv',JSON.stringify(D))}catch(e){}};
 let K={};
 const rangeLabel=()=>{const s=new Set(D.sel);if(s.size===U.length)return '1년 전체';
@@ -149,12 +156,14 @@ function drawSetup(){
  $('sizes').innerHTML=[3,4,5,6].map(n=>`<button class="num${n===D.n?' on':''}" data-n="${n}">${n}</button>`).join('');
  const lab=rangeLabel();
  document.querySelectorAll('.sem').forEach(b=>b.classList.toggle('on',(b.dataset.p==='all'&&lab==='1년 전체')||lab===b.dataset.p+'학기 전체'));
+ $('each').innerHTML=Array.from({length:D.G},(_,k)=>`<div class="eg"><b>${k+1}모둠</b><div style="display:flex;align-items:center;gap:6px"><button data-g="${k+1}" data-d="-1" aria-label="${k+1}모둠 한 명 빼기">−</button><span>${size(k+1)}명</span><button data-g="${k+1}" data-d="1" aria-label="${k+1}모둠 한 명 더하기">+</button></div></div>`).join('');
  $('toLobby').disabled=!D.sel.length;
 }
 document.querySelectorAll('.sem').forEach(b=>b.onclick=()=>{const p=b.dataset.p;D.sel=U.map((u,i)=>i).filter(i=>p==='all'||String(U[i].s)===p);drawSetup()});
 $('units').onclick=e=>{const b=e.target.closest('[data-u]');if(!b)return;const i=+b.dataset.u;D.sel=D.sel.includes(i)?D.sel.filter(x=>x!==i):[...D.sel,i].sort((a,b)=>a-b);drawSetup()};
 $('groups').onclick=e=>{const b=e.target.closest('[data-g]');if(b){D.G=+b.dataset.g;drawSetup()}};
-$('sizes').onclick=e=>{const b=e.target.closest('[data-n]');if(b){D.n=+b.dataset.n;drawSetup()}};
+$('sizes').onclick=e=>{const b=e.target.closest('[data-n]');if(b){D.n=+b.dataset.n;D.sizes={};drawSetup()}};
+$('each').onclick=e=>{const b=e.target.closest('[data-g][data-d]');if(!b)return;const g=+b.dataset.g;D.sizes=D.sizes||{};D.sizes[g]=Math.max(3,Math.min(6,size(g)+(+b.dataset.d)));drawSetup()};
 
 // ---------- 화면 바꾸기 ----------
 function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));window.scrollTo(0,0);render()}
@@ -175,7 +184,7 @@ function newRound(){
  for(let g=1;g<=D.G;g++){
   const [i,j]=pool.splice(rnd(pool.length),1)[0]||[D.sel[0],rnd(U[D.sel[0]].p.length)];
   D.used.push(i+'-'+j);const p=U[i].p[j],sw=Math.random()<.5;
-  games[g]={u:U[i].n,a:sw?[p[2],p[3]]:[p[0],p[1]],b:sw?[p[0],p[1]]:[p[2],p[3]],liar:rnd(D.n)};
+  const n=size(g);games[g]={u:U[i].n,n,a:sw?[p[2],p[3]]:[p[0],p[1]],b:sw?[p[0],p[1]]:[p[2],p[3]],liar:rnd(n)};
  }
  D.s={phase:'play',round:(D.s.round||0)+1,games};pub();show('board');
 }
@@ -193,10 +202,10 @@ function qrSvg(url){if(typeof qrcode==='undefined')return '<p>QR을 만들 수 �
 let qrKey='';
 function render(){
  if($('lobby').classList.contains('on')){
-  const key=room+'|'+D.G+'|'+NET.mode;
-  if(key!==qrKey){qrKey=key;$('qgrid').innerHTML=Array.from({length:D.G},(_,k)=>`<div class="qc" id="qc${k+1}"><h3>${k+1}모둠</h3>${qrSvg(tabletUrl(k+1))}<div class="st"></div></div>`).join('')}
+  const key=room+'|'+D.G+'|'+NET.mode+'|'+Array.from({length:D.G},(_,k)=>size(k+1)).join(',');
+  if(key!==qrKey){qrKey=key;$('qgrid').innerHTML=Array.from({length:D.G},(_,k)=>`<div class="qc" id="qc${k+1}"><h3>${k+1}모둠 <small style="font-size:24px;color:#888">${size(k+1)}명</small></h3>${qrSvg(tabletUrl(k+1))}<div class="st"></div></div>`).join('')}
   for(let g=1;g<=D.G;g++){const c=$('qc'+g);if(!c)continue;const ok=!!K[g];c.classList.toggle('in',ok);c.querySelector('.st').textContent=ok?'✅ 들어왔어요':'기다리는 중…'}
-  $('rangeL').textContent=rangeLabel();$('sizeL').textContent=D.n;
+  $('rangeL').textContent=rangeLabel();$('sizeL').textContent=Array.from({length:D.G},(_,k)=>size(k+1)).every(n=>n===D.n)?`모둠마다 ${D.n}명`:'인원은 모둠마다 달라요';
   $('startBtn').textContent=D.s.phase==='play'&&D.s.round>0?'점수판으로 돌아가기 ▶':'1판 시작 ▶';
  }
  if($('board').classList.contains('on')){
@@ -205,7 +214,7 @@ function render(){
   $('tiles').innerHTML=Array.from({length:D.G},(_,k)=>{const g=k+1,v=K[g],res=rr[g];let st='태블릿을 기다려요',cl=' off';
    if(res===1){st='🕵️ 라이어 찾았다! +1';cl=' win';done++}
    else if(res===2){st='😎 라이어 승리';cl=' lose';done++}
-   else if(v&&v.round===r){cl='';st=v.phase==='peek'?`🤫 카드 보는 중 ${v.seen}/${D.n}`:v.phase==='talk'?'🎤 설명하는 중':v.phase==='reveal'?'👀 정답 확인 중':'준비 중'}
+   else if(v&&v.round===r){cl='';st=v.phase==='peek'?`🤫 카드 보는 중 ${v.seen}/${size(g)}`:v.phase==='talk'?'🎤 설명하는 중':v.phase==='reveal'?'👀 정답 확인 중':'준비 중'}
    else if(v){cl='';st='준비 중'}
    return `<div class="tile${cl}"><h3>${g}모둠</h3><div class="sc">${sc[g]}<small>점</small></div><div class="st">${st}</div></div>`}).join('');
   $('alldone').textContent=done===D.G?'🎉 모든 모둠 끝! "다음 판"을 눌러 주세요':`결과가 나온 모둠 ${done} / ${D.G}`;
