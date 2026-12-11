@@ -47,6 +47,10 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--hot);outline-of
 .chip .e{font-size:24px}
 #empty{color:#5d7b93;font-size:20px;padding:30px 0;text-align:center}
 #lobbyBar{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+#songLbl{position:relative;display:inline-flex;align-items:center;min-height:48px;padding:10px 20px;border-radius:16px;background:#fff;box-shadow:0 4px 0 #b9cfe0;cursor:pointer;max-width:340px}
+#songLbl span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#songLbl:focus-within{outline:4px solid var(--hot);outline-offset:2px}
+#songFile{position:absolute;inset:0;opacity:0;cursor:pointer}
 #startBtn{font-size:30px;padding:14px 44px}
 #hud{position:fixed;top:16px;right:16px;width:250px;padding:10px 12px;max-height:calc(100% - 32px);overflow:hidden}
 #hud h3{margin:0 0 6px;font-weight:400;font-size:18px;display:flex;justify-content:space-between}
@@ -149,6 +153,8 @@ body.racing #btns button{min-height:110px;background:rgba(255,255,255,.75)}
       <button id="startBtn" class="go" disabled>출발!</button>
       <button id="modeBtn">코스: 보통</button>
       <button class="sndBtn">소리</button>
+      <label id="songLbl"><span id="songName">🎵 노래 고르기 (MP3)</span><input type="file" id="songFile" accept="audio/*"></label>
+      <button id="songClr" hidden>기본 음악으로</button>
       <button id="botBtn">연습 봇 5마리</button>
       <button id="kbBtn">키보드로 같이 하기 (← → 스페이스)</button>
       <button id="clearBtn">새 반 시작</button>
@@ -1009,8 +1015,17 @@ function startHost(V) {
     const MEL = [72,0,76,79, 77,76,74,0, 72,74,76,72, 74,0,67,0, 72,0,76,79, 81,79,77,76, 74,76,77,74, 72,0,0,0];
     const BAS = [48,55,48,55, 53,60,53,60, 48,55,48,55, 43,50,43,50];
     const mf = n => 440 * Math.pow(2, (n - 69) / 12);
+    // 선생님이 고른 노래 (이 컴퓨터에 저장돼서 새로고침해도 남아요)
+    let song = null, songWant = false;
+    function setSong(blob) {
+      if (song) { song.pause(); URL.revokeObjectURL(song.src); song = null; }
+      if (blob) { song = new Audio(URL.createObjectURL(blob)); song.loop = true; song.volume = 0.75; }
+      if (songWant) music(true);
+    }
     function music(start) {
+      songWant = !!start;
       clearInterval(musicTimer); musicTimer = 0;
+      if (song) { if (start && on) { song.currentTime = 0; const pr = song.play(); if (pr && pr.catch) pr.catch(() => {}); } else song.pause(); return; }
       if (!start || !ac) return;
       const sp = 60 / 152 / 2; nextT = ac.currentTime + 0.05; beat = 0;
       musicTimer = setInterval(() => {
@@ -1028,14 +1043,26 @@ function startHost(V) {
       windG.gain.setTargetAtTime(on ? level : 0, ac.currentTime, 0.25);
       windF.frequency.setTargetAtTime(400 + level * 3000, ac.currentTime, 0.25);
     }
-    function toggle() { on = !on; if (master) master.gain.value = on ? 0.7 : 0; return on; }
-    if (VIEW) return {init() {}, play() {}, music() {}, wind() {}, toggle() {}, isOn:() => false};
-    return {init, play, music, wind, toggle, isOn:() => on};
+    function toggle() { on = !on; if (master) master.gain.value = on ? 0.7 : 0; if (song) { if (on && songWant) song.play().catch(() => {}); else song.pause(); } return on; }
+    if (VIEW) return {init() {}, play() {}, music() {}, wind() {}, toggle() {}, setSong() {}, isOn:() => false};
+    return {init, play, music, wind, toggle, setSong, isOn:() => on};
   })();
   addEventListener('pointerdown', () => SND.init(), true);
   addEventListener('keydown', () => SND.init(), true);
   const sndLabel = () => { for (const b of document.querySelectorAll('.sndBtn')) b.textContent = SND.isOn() ? '소리: 켜짐' : '소리: 꺼짐'; };
   for (const b of document.querySelectorAll('.sndBtn')) b.onclick = () => { SND.toggle(); sndLabel(); };
+  // 노래 고르기: 고른 파일을 이 컴퓨터(브라우저)에 저장해 두어요
+  const songDB = (mode, fn) => { try { const rq = indexedDB.open('sled-song', 1); rq.onupgradeneeded = () => rq.result.createObjectStore('s'); rq.onsuccess = () => { try { fn(rq.result.transaction('s', mode).objectStore('s')); } catch (_) {} }; } catch (_) {} };
+  function showSong(name) { $('#songName').textContent = name ? '🎵 ' + name : '🎵 노래 고르기 (MP3)'; $('#songClr').hidden = !name; }
+  if (!VIEW) {
+    $('#songFile').onchange = e => {
+      const f = e.target.files && e.target.files[0]; if (!f) return;
+      const name = f.name.replace(/\.[^.]+$/, ''); SND.init(); SND.setSong(f); showSong(name);
+      songDB('readwrite', st => st.put({blob:f, name}, 'song')); e.target.value = '';
+    };
+    $('#songClr').onclick = () => { SND.setSong(null); showSong(''); songDB('readwrite', st => st.delete('song')); };
+    songDB('readonly', st => { const g = st.get('song'); g.onsuccess = () => { const v = g.result; if (v && v.blob) { SND.setSong(v.blob); showSong(v.name); } }; });
+  }
   sndLabel();
 
   /* ---------- 참가자 관리 ---------- */
