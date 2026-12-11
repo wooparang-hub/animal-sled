@@ -2184,7 +2184,7 @@ function startHost(V) {
           sun.target.position.copy(v3); sun.position.copy(v3).addScaledVector(pal.st > 0.5 ? MOOND : skyU.sunD.value, 260);
           sun.intensity = 0.85; 
           // 빛 번짐: 밤엔 별과 하트가 더 빛나요
-          const dusk = clamp((0.2 - pal.sy) / 0.12, 0, 1) * (1 - pal.st); brightM.uniforms.uTh.value = 0.9 - pal.st * 0.3 + dusk * 0.02; compU.uBloom.value = 0.9 + pal.st * 0.6 - dusk * 0.3;
+          const dusk = clamp((0.2 - pal.sy) / 0.12, 0, 1) * (1 - pal.st); brightM.uniforms.uTh.value = 0.9 - pal.st * 0.14 + dusk * 0.02; compU.uBloom.value = 0.9 + pal.st * 0.3 - dusk * 0.3;
           // 색감: 구간의 빛 색을 살짝 입혀요
           compU.uGain.value.setRGB(1, 1, 1).lerp(cR.setHex(pal.light), 0.15); compU.uSat.value = 1.14 - pal.st * 0.08; compU.uCon.value = 1.06; compU.uVig.value = 0.28 + pal.st * 0.12;
           // 햇살 줄기: 해(밤엔 달)가 화면 쪽에 있을 때만
