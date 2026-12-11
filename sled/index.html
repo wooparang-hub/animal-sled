@@ -188,7 +188,7 @@ body.racing #btns button{min-height:110px;background:rgba(255,255,255,.75)}
     <div id="rankTxt" hidden></div>
     <div id="padMission" hidden></div>
     <div id="wordCard" hidden><b></b><span></span></div>
-    <button id="jumpBtn">⬆ 점프!</button>
+    <button id="jumpBtn">⬆ 점프!<br><small style="font-size:.55em">날 때 또 누르면 휙~ 한 바퀴</small></button>
     <div id="btns"><button data-d="-1" aria-label="왼쪽">◀</button><button data-d="1" aria-label="오른쪽">▶</button></div>
     <div class="tip">기울이기가 안 되면 버튼을 꾹 누르세요 · <a href="#" id="calib">가운데 다시 맞추기</a></div>
     <button id="liteBtn">내 폰 3D 화면: 켜짐</button>
@@ -817,13 +817,15 @@ function startHost(V) {
       g.position.set(x + cx(z), y, z); g.rotation.order = 'YXZ'; g.rotation.y = yawAt(z); g.rotation.x = -Math.atan(slopeAt(z)); courseGroup.add(g);
       pads.push({x, z, hw:3, hd:5});
     }
-    function addRamp(x, z, w) {
+    // 빙글 점프대(보라색): 타고 날아오르면 썰매가 앞으로 한 바퀴 빙글 돌아요
+    function addRamp(x, z, w, flip) {
       if (ramps.some(r => Math.abs(r.x - x) < r.hw + w / 2 + 1 && Math.abs(r.z - z) < 40)) return null;
-      const r = {x, z, hw:w / 2, len:12, h:7.5};
+      const r = {x, z, hw:w / 2, len:10, h:flip ? 6.2 : 5, flip};
       if (!free(x, z + r.len / 2, r.hw, r.len / 2 + 2, true)) return null;
-      const g = new THREE.Group(), m = new THREE.Mesh(PRISM, mat('#ff8a1f')); m.scale.set(w, r.h, r.len);
+      const g = new THREE.Group(), m = new THREE.Mesh(PRISM, mat(flip ? '#9b51e0' : '#ff8a1f')); m.scale.set(w, r.h, r.len);
       m.castShadow = m.receiveShadow = true; g.add(m);
-      for (let j = 0; j < 3; j++) part(BOX, '#ffffff', 0, r.h * (0.25 + j * 0.27) + 0.05, r.len * (0.75 - j * 0.27), w * 0.9, 0.06, 0.5, g).rotation.x = Math.atan(r.h / r.len);
+      if (flip) { const lb = makeLabel('빙글 점프대', '#9b51e0'); lb.position.set(0, r.h + 2.2, 0.5); lb.scale.set(5.5, 1.45, 1); g.add(lb); }
+      for (let j = 0; j < 3; j++) part(BOX, flip ? '#ffd23f' : '#ffffff', 0, r.h * (0.25 + j * 0.27) + 0.05, r.len * (0.75 - j * 0.27), w * 0.9, 0.06, 0.5, g).rotation.x = Math.atan(r.h / r.len);
       g.position.set(x + cx(z + r.len / 2), Hg(x, z), z); g.rotation.order = 'YXZ'; g.rotation.y = yawAt(z + r.len / 2); g.rotation.x = -Math.atan((Hg(x, z + r.len) - Hg(x, z)) / r.len); courseGroup.add(g);
       ramps.push(r); return r;
     }
@@ -853,13 +855,13 @@ function startHost(V) {
             else if (r < 0.82) addObs('snowman', null, zz); else addObs('tree', null, zz);
           }
           if (rnd() < (fin ? 0.3 : 0.2)) addPad(rx(3), z - 11);
-          if (fin && rnd() < 0.15) { const w = 8; addRamp(rx(w / 2), z - 14, w); }
+          if (rnd() < (fin ? 0.18 : 0.12)) { const w = 8; addRamp(rx(w / 2), z - 14, w, true); }
         }
       } else if (st.kind === 'hills') {
         for (let z = zA; z > zB; z -= 28 + rnd() * 22) addObs(rnd() < 0.6 ? 'snowman' : 'tree', null, z);
       } else {
         for (let z = zA - 8; z > zB + 40; z -= 58 + rnd() * 16) {
-          const w = 7 + rnd() * 5, x = rx(w / 2), r = addRamp(x, z, w);
+          const w = 7 + rnd() * 5, x = rx(w / 2), r = addRamp(x, z, w, rnd() < 0.55);
           if (!r) continue;
           if (rnd() < 0.6) addPad(x, z + r.len + 7, true);
           if (rnd() < 0.55) addObs('bus', clamp(x, -HW + 5.6, HW - 5.6), z - 18, {force:true});
@@ -1212,7 +1214,7 @@ function startHost(V) {
   function sendSnap() {
     const a = [];
     for (const p of rosterList) {
-      const f = (p.air ? 1 : 0) | (p.crashT > 0 ? 2 : 0) | (p.spin ? 4 : 0) | (p.wobT > 0 ? 8 : 0) | (p.boostT > 0 ? 16 : 0) | (p.superT > 0 ? 32 : 0) | (p.fin ? 64 : 0);
+      const f = (p.air ? 1 : 0) | (p.crashT > 0 ? 2 : 0) | (p.spin ? 4 : 0) | (p.wobT > 0 ? 8 : 0) | (p.boostT > 0 ? 16 : 0) | (p.superT > 0 ? 32 : 0) | (p.fin ? 64 : 0) | (p.flip ? 128 : 0);
       a.push(r2(p.x), r2(p.y || 0), r2(p.z), r2(p.speed), r2(p.vy || 0), f, r2(p.steer || 0));
     }
     tellAll({t:'s', T:r2(raceT), p:a, o:obstacles.filter(o => o.vx).map(o => r2(o.x))});
@@ -1341,8 +1343,11 @@ function startHost(V) {
           if (!p.air && !p.fin && p.crashT <= 0 && p.jcd <= 0) {
             p.vy = Math.max(11.5, Math.max(p.vy, 0) + 6); p.air = true; p.airT = 0; p.hop = true; p.y += 0.05; p.jcd = 0.6;
             SND.play('jump'); puff(p.x, p.y, p.z + 1, '#ffffff', 3, 1.5, 0.7);
+          } else if (p.air && !p.fin && !p.spin && !p.trick && p.crashT <= 0) {
+            p.spin = 1; p.trick = true; popText(p, wideTex('휙~ 한 바퀴!', '#ffd23f'), 'jump', true);
           }
         }
+        if (p.bot && p.air && !p.hop && !p.trick && p.airT > 0.15 && Math.random() < dt * 2 * p.skill) { p.spin = 1; p.trick = true; }
         // 언덕과 점프대: 땅이 갑자기 내려가면 공중으로 떠요
         const hN = H(p.x, p.z);
         if (p.air) {
@@ -1352,14 +1357,18 @@ function startHost(V) {
           if (p.y <= hN) {
             if (p.vy < -9) { SND.play('land'); puff(p.x, hN, p.z); shakeA = Math.max(shakeA, p.vy < -14 ? 0.45 : 0.22); }
             // 오래 날고 넘어지지 않고 내려오면 착지 성공 (잠깐 빨라져요)
-            if (p.airT > 1.3 && p.crashT <= 0 && !p.hop) { p.boostT = Math.max(p.boostT, 0.9); popText(p, niceT); }
-            p.y = hN; p.air = false; p.vy = 0; p.spin = 0; p.airT = 0; p.hop = false;
+            // 한 바퀴 돌고 잘 내려오면 쌩~ 빨라져요
+            if ((p.spin || p.flip) && p.crashT <= 0) { p.boostT = Math.max(p.boostT, 1.3); popText(p, niceT); }
+            else if (p.airT > 1.3 && p.crashT <= 0 && !p.hop) { p.boostT = Math.max(p.boostT, 0.9); popText(p, niceT); }
+            p.y = hN; p.air = false; p.vy = 0; p.spin = 0; p.flip = 0; p.trick = false; p.airT = 0; p.hop = false;
           }
         } else {
           const cand = p.y + (p.vy - G * dt) * dt;
           if (cand > hN + 0.04 && p.vy > 2.5) {
             p.air = true; p.airT = 0; p.vy -= G * dt; p.y = cand;
-            if (p.vy > 8) { popText(p, bigT); p.spin = 1; } else if (p.vy > 4.5) popText(p, jumpT);
+            const fr = ramps.find(r => r.flip && Math.abs(p.x - r.x) < r.hw + 1 && p.z > r.z - 3 && p.z < r.z + r.len);
+            if (fr) { p.flip = 1; popText(p, wideTex('빙글~ 한 바퀴!', '#ff9ff3'), 'big', true); }
+            else if (p.vy > 8) popText(p, bigT); else if (p.vy > 4.5) popText(p, jumpT);
           } else { p.vy = clamp((hN - p.y) / dt, -30, 30); p.y = hN; }
         }
         for (const o of obstacles) {
@@ -1417,15 +1426,18 @@ function startHost(V) {
       else {
         p.body.position.y = 0.05 + (crash ? Math.abs(Math.sin(t * 14)) * 0.5 : p.air ? 0 : Math.abs(Math.sin(t * 9 + p.x)) * 0.06);
         p.body.rotation.z = -(p.steer || 0) * 0.3 + (p.wobT > 0 ? Math.sin(t * 16) * 0.35 : 0);
-        if (p.spin) p.body.rotation.y += dt * 10;
-        else { const r = p.body.rotation.y % (Math.PI * 2), goal = r > Math.PI ? Math.PI * 2 : 0; p.body.rotation.y = r + (goal - r) * Math.min(1, dt * 8); }
+        const TAU = Math.PI * 2;
+        for (const [f, k, sp] of [['spin', 'spinA', 11], ['flip', 'flipA', 7.5]]) {
+          if (p[f] || (p[k] > 0 && p[k] < TAU)) p[k] = Math.min(TAU, (p[k] || 0) + dt * sp);
+          if (!p[f] && p[k] >= TAU) p[k] = 0;
+        }
         const gx = Math.atan(gradX(p.x, p.z)), gz = Math.atan((Hg(p.x, p.z - 1) - Hg(p.x, p.z + 1)) / 2);
         p.tiltZ = (p.tiltZ || 0) + ((p.air ? 0 : -gx) - (p.tiltZ || 0)) * Math.min(1, dt * 8);
-        p.mesh.rotation.x = p.air ? clamp(p.vy * 0.03, -0.45, 0.45) : gz;
+        p.mesh.rotation.x = (p.air ? clamp(p.vy * 0.03, -0.45, 0.45) : gz) - (p.flipA || 0);
         p.mesh.rotation.z = p.tiltZ;
         const slide = p.fin ? 0 : clamp((p.sx || 0) * 0.045 + curv(p.z) * (p.speed || 0) * 0.5, -0.7, 0.7);
         p.ry = crash ? (p.ry || 0) + dt * 14 : (p.ry || 0) * 0.85 + (-(p.steer || 0) * 0.04 - slide) * 0.15;
-        p.mesh.rotation.y = p.ry + yawAt(p.z);
+        p.mesh.rotation.y = p.ry + yawAt(p.z) + (p.spinA || 0);
       }
       if (p.pop) { p.popT -= dt; p.pop.position.y = 5.2 + (1 - p.popT) * 1.5; p.pop.material.opacity = clamp(p.popT * 2, 0, 1); if (p.popT <= 0) { p.mesh.remove(p.pop); p.pop = null; } }
     }
@@ -1511,7 +1523,7 @@ function startHost(V) {
       rosterList.forEach((p, i) => {
         const b = i * 7; if (a[b + 6] == null) return;
         p.tx = a[b]; p.ty = a[b + 1]; p.tz = a[b + 2]; p.speed = a[b + 3]; p.vy = a[b + 4]; p.steer = a[b + 6];
-        const f = a[b + 5]; p.air = !!(f & 1); p.crashT = f & 2 ? 0.3 : 0; p.spin = f & 4 ? 1 : 0; p.wobT = f & 8 ? 0.3 : 0; p.boostT = f & 16 ? 0.3 : 0; p.superT = f & 32 ? 0.3 : 0; p.fin = !!(f & 64);
+        const f = a[b + 5]; p.air = !!(f & 1); p.crashT = f & 2 ? 0.3 : 0; p.spin = f & 4 ? 1 : 0; p.wobT = f & 8 ? 0.3 : 0; p.boostT = f & 16 ? 0.3 : 0; p.superT = f & 32 ? 0.3 : 0; p.fin = !!(f & 64); p.flip = f & 128 ? 1 : 0;
         if (p.tts == null) { p.x = p.tx; p.y = p.ty; p.z = p.tz; }
         p.tts = now;
       });
