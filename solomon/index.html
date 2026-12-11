@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 솔로몬 밸런스 법정</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Jua&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 교실 TV에 띄우는 학교폭력 예방 밸런스 게임. 글자는 한 줄, 아주 크게.
+   IDEA: 밤의 네온 법정. 금빛 저울, 로봇 판사, 빨강 A · 회색 보류 · 파랑 B.
+   COLOUR and TYPE: 남색 밤 #120f2a, 금 #ffd23f, A #ff4f6d, B #3d8bff. Black Han Sans(제목) + Jua. */
+:root{--night:#120f2a;--panel:#1f1a45;--gold:#ffd23f;--a:#ff4f6d;--b:#3d8bff;--hold:#8d86b8;--ink:#fff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(ellipse at 50% -10%,#3a2c86 0%,var(--night) 60%) fixed;color:var(--ink);font-family:Jua,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:hidden;word-break:keep-all;overflow-wrap:anywhere}
+button{font-family:inherit;cursor:pointer;border:0;color:inherit}
+button:focus-visible{outline:5px solid var(--gold);outline-offset:4px}
+.screen{display:none;min-height:100vh;padding:clamp(14px,2.5vw,32px);flex-direction:column;align-items:center}
+.screen.on{display:flex}
+.title{font-family:"Black Han Sans",Jua,sans-serif;font-weight:400;letter-spacing:1px}
+/* 위 막대 */
+.topbar{width:100%;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.chip{background:rgba(255,255,255,.1);border-radius:999px;padding:10px 20px;font-size:clamp(18px,1.8vw,26px)}
+.iconbtn{background:rgba(255,255,255,.12);border-radius:999px;padding:10px 18px;font-size:clamp(18px,1.8vw,26px)}
+.iconbtn:hover{background:rgba(255,255,255,.22)}
+/* 시작 화면 */
+#home{justify-content:center;text-align:center;gap:16px}
+#home h1{margin:0;font-size:clamp(48px,8vw,120px);line-height:1;background:linear-gradient(180deg,#fff6c2,var(--gold) 60%,#ff9d2e);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 6px 0 #5b2f00)}
+#home .sub{font-size:clamp(22px,2.6vw,36px);color:#d9d4ff;margin:0}
+.judge{width:clamp(170px,22vw,280px);height:auto;animation:bob 3s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-10px)}}
+.big{background:var(--gold);color:#2a1b00;font-size:clamp(30px,3.6vw,52px);padding:18px 54px;border-radius:999px;box-shadow:0 8px 0 #b37b00,0 0 40px rgba(255,210,63,.45);transition:transform .1s}
+.big:active{transform:translateY(5px);box-shadow:0 3px 0 #b37b00}
+.modes{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.mode{background:rgba(255,255,255,.08);border:3px solid transparent;border-radius:20px;padding:12px 22px;font-size:clamp(20px,2vw,28px)}
+.mode.sel{border-color:var(--gold);background:rgba(255,210,63,.15)}
+.mode small{display:block;font-size:.65em;color:#bdb6ec}
+/* 사건 목록 */
+#list h2{font-size:clamp(40px,5vw,72px);margin:8px 0 18px;color:var(--gold)}
+#cases{width:100%;max-width:1500px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:18px}
+.case{background:linear-gradient(160deg,#2b2366,#1b1640);border:3px solid rgba(255,255,255,.12);border-radius:26px;padding:20px 18px;text-align:left;display:flex;flex-direction:column;gap:6px;transition:transform .15s,border-color .15s;position:relative}
+.case:hover{transform:translateY(-6px) rotate(-1deg);border-color:var(--gold)}
+.case .em{font-size:clamp(44px,4.4vw,64px);line-height:1}
+.case .no{position:absolute;right:16px;top:12px;color:var(--gold);font-size:22px}
+.case b{font-weight:400;font-size:clamp(26px,2.4vw,34px);line-height:1.15}
+.case.done::after{content:"판결 완료";position:absolute;right:12px;bottom:12px;background:var(--gold);color:#2a1b00;border-radius:10px;padding:2px 10px;font-size:16px;transform:rotate(-6deg)}
+/* 재판 화면 */
+#trial{gap:clamp(10px,2vh,22px)}
+.steps{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.step{padding:8px 18px;border-radius:999px;background:rgba(255,255,255,.08);color:#9f98d0;font-size:clamp(17px,1.6vw,24px)}
+.step.now{background:var(--gold);color:#2a1b00;transform:scale(1.08)}
+.step.past{background:rgba(255,210,63,.25);color:#fff}
+.step.twist.now{background:#ff2e4d;color:#fff;animation:pulse .6s infinite alternate}
+@keyframes pulse{to{box-shadow:0 0 30px #ff2e4d}}
+.bench{display:flex;align-items:center;gap:clamp(12px,2vw,30px);width:100%;max-width:1500px;flex:1}
+.bench .judge{width:clamp(120px,15vw,220px);flex:none}
+.bubble{flex:1;background:#fff;color:#1a1440;border-radius:36px;padding:clamp(22px,3vw,44px);font-size:clamp(34px,4.4vw,72px);line-height:1.25;position:relative;box-shadow:0 14px 0 rgba(0,0,0,.25);animation:pop .35s cubic-bezier(.3,1.6,.6,1)}
+.bubble::before{content:"";position:absolute;left:-26px;top:50%;margin-top:-20px;border:20px solid transparent;border-right:30px solid #fff;border-left:0}
+.bubble .tag{display:inline-block;font-size:.42em;background:#1a1440;color:var(--gold);border-radius:999px;padding:4px 16px;margin-bottom:10px}
+.bubble.twist{background:#fff1f3;outline:6px solid #ff2e4d}
+.bubble.twist .tag{background:#ff2e4d;color:#fff}
+@keyframes pop{from{transform:scale(.85);opacity:0}}
+.choices{width:100%;max-width:1500px;display:grid;grid-template-columns:1fr .62fr 1fr;gap:clamp(10px,1.6vw,24px);align-items:stretch}
+.ch{border-radius:30px;padding:clamp(16px,2.4vw,30px) 14px;font-size:clamp(30px,3.4vw,56px);line-height:1.15;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;transition:transform .1s;position:relative;min-height:clamp(130px,20vh,220px)}
+.ch .k{font-family:"Black Han Sans",sans-serif;font-size:.62em;opacity:.85}
+.ch:active{transform:scale(.96)}
+.ch.a{background:linear-gradient(180deg,#ff6f88,var(--a));box-shadow:0 10px 0 #a61e3a}
+.ch.b{background:linear-gradient(180deg,#5fa2ff,var(--b));box-shadow:0 10px 0 #1b4fae}
+.ch.h{background:linear-gradient(180deg,#a49dce,#6c6699);box-shadow:0 10px 0 #3f3a66;font-size:clamp(24px,2.5vw,40px)}
+.ch .cnt{position:absolute;top:-16px;right:-8px;background:var(--gold);color:#2a1b00;border-radius:999px;min-width:58px;padding:4px 12px;font-size:clamp(24px,2.4vw,34px);display:none}
+.vote .ch .cnt{display:block}
+.ch.picked{outline:7px solid var(--gold);transform:scale(1.04)}
+.ch.dim{opacity:.35}
+.vbar{display:none;gap:14px;align-items:center}
+.vote .vbar{display:flex}
+.vbar .iconbtn{font-size:clamp(20px,2vw,28px)}
+.next{background:var(--gold);color:#2a1b00;font-size:clamp(26px,2.6vw,38px);padding:12px 40px;border-radius:999px;box-shadow:0 6px 0 #b37b00}
+.hint{color:#9f98d0;font-size:clamp(16px,1.4vw,20px)}
+/* 반전 알림 */
+#alarm{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;z-index:20;background:rgba(120,0,20,.55);animation:flash .3s steps(2) infinite}
+#alarm.on{display:flex}
+#alarm b{font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:clamp(70px,13vw,200px);color:#fff;text-shadow:0 0 30px #ff2e4d,0 8px 0 #6b0014;animation:shake .15s infinite}
+#alarm span{font-size:clamp(28px,3vw,44px);color:#ffe3e8}
+@keyframes flash{50%{background:rgba(255,30,60,.35)}}
+@keyframes shake{25%{transform:translate(-6px,3px) rotate(-2deg)}75%{transform:translate(6px,-3px) rotate(2deg)}}
+/* 판결 화면 */
+#result{justify-content:center;gap:12px}
+.gavel{font-size:clamp(60px,8vh,110px);transform-origin:80% 80%;animation:bang .5s ease-in 3}
+@keyframes bang{0%{transform:rotate(-40deg)}60%{transform:rotate(12deg)}100%{transform:rotate(-40deg)}}
+.card{width:100%;max-width:1200px;background:linear-gradient(170deg,#fffdf3,#fff3c4);color:#1a1440;border-radius:36px;padding:clamp(22px,3vw,44px);box-shadow:0 18px 0 rgba(0,0,0,.3),0 0 60px rgba(255,210,63,.35);position:relative;animation:pop .5s cubic-bezier(.3,1.6,.6,1)}
+.card h3{margin:0 0 4px;font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:clamp(30px,3.4vw,52px);color:#7a4a00}
+.card .case-name{font-size:clamp(22px,2.2vw,32px);color:#6b6394;margin-bottom:12px}
+.ratio{display:flex;height:clamp(64px,9vh,96px);border-radius:24px;overflow:hidden;font-size:clamp(22px,2.4vw,36px);color:#fff}
+.ratio div{display:flex;align-items:center;justify-content:center;white-space:nowrap;transition:flex-grow 1s ease-out;flex-basis:0}
+.ratio .ra{background:var(--a)} .ratio .rh{background:var(--hold)} .ratio .rb{background:var(--b)}
+.legend{display:flex;justify-content:space-between;margin:8px 4px 18px;font-size:clamp(18px,1.8vw,26px);color:#4b4377;gap:10px}
+.picks{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px}
+.pk{border-radius:16px;padding:10px;font-size:clamp(20px,1.9vw,28px);color:#fff;text-align:center;line-height:1.2}
+.pk i{display:block;font-style:normal;font-size:.8em;opacity:.85}
+.pk.a{background:var(--a)} .pk.h{background:var(--hold)} .pk.b{background:var(--b)}
+.verdict{border-top:4px dashed #e2c46a;padding-top:18px;font-size:clamp(32px,3.8vw,60px);line-height:1.25;display:flex;gap:16px;align-items:center}
+.verdict span{font-size:1.2em}
+.note{margin-top:10px;font-size:clamp(20px,2vw,28px);color:#6b6394}
+.stamp{position:absolute;right:clamp(16px,3vw,40px);top:clamp(16px,3vw,36px);border:6px solid #e0283f;color:#e0283f;border-radius:16px;padding:6px 18px;font-family:"Black Han Sans",sans-serif;font-size:clamp(26px,2.8vw,40px);transform:rotate(12deg);animation:stamp .4s .6s both cubic-bezier(.3,1.8,.5,1)}
+@keyframes stamp{from{transform:rotate(12deg) scale(3);opacity:0}}
+.row{display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
+.ghost{background:rgba(255,255,255,.12);font-size:clamp(24px,2.4vw,34px);padding:14px 34px;border-radius:999px}
+@media (max-width:700px){.choices{grid-template-columns:1fr}.bench{flex-direction:column}.bubble::before{display:none}.picks{grid-template-columns:1fr 1fr}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+
+<!-- 판사 그림 (여러 곳에서 씀) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="judgeArt" viewBox="0 0 240 240">
+    <ellipse cx="120" cy="226" rx="80" ry="10" fill="rgba(0,0,0,.3)"/>
+    <path d="M40 220 Q40 150 120 146 Q200 150 200 220Z" fill="#1a1440"/>
+    <path d="M104 150 L120 196 L136 150Z" fill="#fff"/>
+    <rect x="113" y="152" width="14" height="12" rx="3" fill="#ffd23f"/>
+    <line x1="120" y1="38" x2="120" y2="20" stroke="#cfd6ff" stroke-width="5"/>
+    <circle cx="120" cy="16" r="9" fill="#ff4f6d"><animate attributeName="fill" values="#ff4f6d;#ffd23f;#3d8bff;#ff4f6d" dur="2.4s" repeatCount="indefinite"/></circle>
+    <rect x="52" y="38" width="136" height="108" rx="40" fill="#e9ecff"/>
+    <rect x="66" y="58" width="108" height="66" rx="26" fill="#120f2a"/>
+    <ellipse cx="96" cy="90" rx="13" ry="15" fill="#5ff2ff"><animate attributeName="ry" values="15;2;15" keyTimes="0;.05;.1" dur="4s" repeatCount="indefinite"/></ellipse>
+    <ellipse cx="144" cy="90" rx="13" ry="15" fill="#5ff2ff"><animate attributeName="ry" values="15;2;15" keyTimes="0;.05;.1" dur="4s" repeatCount="indefinite"/></ellipse>
+    <path d="M104 112 Q120 120 136 112" stroke="#5ff2ff" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <rect x="40" y="76" width="16" height="34" rx="8" fill="#ffd23f"/><rect x="184" y="76" width="16" height="34" rx="8" fill="#ffd23f"/>
+    <g transform="translate(196 170) rotate(-30)">
+      <rect x="-6" y="-4" width="12" height="54" rx="6" fill="#a8652a"/>
+      <rect x="-26" y="-22" width="52" height="24" rx="8" fill="#c98b4f"/>
+      <rect x="-26" y="-14" width="52" height="6" fill="#ffd23f"/>
+    </g>
+  </symbol>
+</svg>
+
+<!-- 1. 시작 -->
+<section id="home" class="screen on">
+  <svg class="judge" viewBox="0 0 240 240" role="img" aria-label="AI 판사"><use href="#judgeArt"/></svg>
+  <h1 class="title">AI 솔로몬<br>밸런스 법정</h1>
+  <p class="sub">A? 보류? B? 여러분이 판사예요!</p>
+  <div class="modes" role="radiogroup" aria-label="게임 방법">
+    <button class="mode sel" data-mode="solo" role="radio" aria-checked="true">🙋 한 번에 고르기<small>누르면 바로 다음 단계</small></button>
+    <button class="mode" data-mode="vote" role="radio" aria-checked="false">✋ 우리 반 손들기<small>손 든 수만큼 눌러서 세기</small></button>
+  </div>
+  <button class="big" id="goList">⚖️ 재판 시작!</button>
+</section>
+
+<!-- 2. 사건 고르기 -->
+<section id="list" class="screen">
+  <div class="topbar"><button class="iconbtn" data-go="home">← 처음</button><button class="iconbtn sound">🔊 소리 켜짐</button></div>
+  <h2 class="title">오늘의 사건을 고르세요</h2>
+  <div id="cases"></div>
+</section>
+
+<!-- 3. 재판 -->
+<section id="trial" class="screen">
+  <div class="topbar">
+    <button class="iconbtn" data-go="list">← 사건 목록</button>
+    <span class="chip" id="caseChip"></span>
+    <span class="row" style="gap:8px"><button class="iconbtn" id="again" title="다시 듣기">🔁 다시 듣기</button><button class="iconbtn sound">🔊 소리 켜짐</button></span>
+  </div>
+  <div class="steps" id="steps"></div>
+  <div class="bench">
+    <svg class="judge" viewBox="0 0 240 240" aria-hidden="true"><use href="#judgeArt"/></svg>
+    <div class="bubble" id="bubble"></div>
+  </div>
+  <div class="choices" id="choices">
+    <button class="ch a" data-c="a"><span class="k">A</span><span class="t"></span><span class="cnt">0</span></button>
+    <button class="ch h" data-c="h"><span class="k">🤔 선택 보류</span><span class="t">도저히 모르겠다</span><span class="cnt">0</span></button>
+    <button class="ch b" data-c="b"><span class="k">B</span><span class="t"></span><span class="cnt">0</span></button>
+  </div>
+  <div class="vbar"><button class="iconbtn" id="undo">↩ 하나 빼기</button><button class="next" id="nextBtn">판결! 다음 단계 ▶</button></div>
+  <div class="hint" id="hint">키보드: ← A · ↓ 보류 · → B</div>
+</section>
+
+<!-- 4. 판결 -->
+<section id="result" class="screen">
+  <div class="gavel" aria-hidden="true">🔨</div>
+  <div class="card">
+    <div class="stamp">판결</div>
+    <h3>AI 판사의 판결문</h3>
+    <div class="case-name" id="rName"></div>
+    <div class="ratio"><div class="ra" id="ra"></div><div class="rh" id="rh"></div><div class="rb" id="rb"></div></div>
+    <div class="legend"><span>🔴 A</span><span>⚪ 선택 보류</span><span>🔵 B</span></div>
+    <div class="picks" id="picks"></div>
+    <div class="verdict"><span>⚖️</span><div id="verdict"></div></div>
+    <div class="note" id="note"></div>
+  </div>
+  <div class="row">
+    <button class="ghost" id="retry">🔁 이 사건 다시</button>
+    <button class="big" data-go="list" style="font-size:clamp(24px,2.6vw,36px);padding:14px 40px">📂 다른 사건</button>
+  </div>
+</section>
+
+<div id="alarm" aria-live="assertive"><b>🚨 돌발 반전! 🚨</b><span>AI 판사가 숨겨진 사실을 공개합니다</span></div>
+
+<script>
+// ───────── 사건 10가지 (한 단계: 상황 s, A, B) ─────────
+const CASES = [
+  {em:'🏷️', name:'별명과 놀림', verdict:'별명은 듣는 사람도 웃어야 별명입니다.', st:[
+    {s:'친구가 나를 "감자"라고 불러요. 귀엽대요.', a:'웃고 넘긴다', b:'싫다고 말한다'},
+    {s:'이제 "돼지감자"라며 다 같이 웃어요.', a:'꾹 참는다', b:'선생님께 말한다'},
+    {s:'사실 나도 작년에 걔를 "멸치"라고 불렀어요.', a:'그래도 걔가 더 나빠', b:'나도 먼저 사과한다'},
+    {s:'이제 우리 가족까지 놀려요.', a:'똑같이 놀려 준다', b:'학교폭력으로 알린다'}]},
+  {em:'👊', name:'장난과 폭력 사이', verdict:'장난은 둘 다 웃을 때까지만 장난입니다.', st:[
+    {s:'친구가 지나갈 때마다 어깨를 툭툭 쳐요.', a:'그냥 둔다', b:'하지 말라고 한다'},
+    {s:'이제 뒤통수를 치고 헤드록까지 걸어요.', a:'나도 같이 장난친다', b:'어른께 알린다'},
+    {s:'내가 아픈 척을 안 해서 장난인 줄 알았대요.', a:'내 탓도 있다', b:'그래도 걔 잘못이다'},
+    {s:'화나서 밀었는데 친구가 넘어져 다쳤어요.', a:'걔가 먼저 했잖아', b:'바로 사과하고 알린다'}]},
+  {em:'🤬', name:'욕설과 패드립', verdict:'욕은 입에서 나가는 순간 되돌릴 수 없습니다.', st:[
+    {s:'친구가 혼잣말로 자꾸 욕을 해요.', a:'신경 안 쓴다', b:'듣기 싫다고 한다'},
+    {s:'이제 나한테 대놓고 욕을 해요.', a:'나도 욕한다', b:'그만하라고 한다'},
+    {s:'반 단톡방에 내 욕이 올라왔어요.', a:'캡처해 둔다', b:'단톡방에서 따진다'},
+    {s:'결국 우리 부모님까지 욕했어요.', a:'주먹이 먼저 나간다', b:'선생님께 알린다'}]},
+  {em:'📸', name:'단톡방 사진 유출', verdict:'허락 없는 사진 한 장이 학교폭력이 됩니다.', st:[
+    {s:'단톡방에 내 웃긴 사진이 올라왔어요.', a:'웃고 넘긴다', b:'지워 달라고 한다'},
+    {s:'친구가 그 사진을 프사로 해 놨어요.', a:'모른 척한다', b:'당장 바꾸라고 한다'},
+    {s:'사실 내가 먼저 걔 엽사를 올렸었어요.', a:'피장파장이다', b:'내 것부터 지운다'},
+    {s:'화나서 걔 엽사를 더 퍼뜨리고 싶어요.', a:'똑같이 갚아 준다', b:'멈추고 사과한다'}]},
+  {em:'🤫', name:'비밀 폭로', verdict:'지킬 비밀과 말해야 할 사실은 다릅니다.', st:[
+    {s:'친구가 짝사랑 비밀을 나한테만 말했어요.', a:'단짝한테만 말한다', b:'끝까지 지킨다'},
+    {s:'비밀이 소문났어요. 친구가 울어요.', a:'나는 모르는 척', b:'솔직히 사과한다'},
+    {s:'그 친구가 남의 물건을 훔치는 걸 봤어요.', a:'비밀로 해 준다', b:'선생님께 말한다'},
+    {s:'그런데 엉뚱한 친구가 범인으로 몰렸어요.', a:'가만히 있는다', b:'본 걸 말한다'}]},
+  {em:'📚', name:'모둠 무임승차', verdict:'공평함과 배려, 둘 다 지키는 길을 찾아보세요.', st:[
+    {s:'모둠 숙제, 나 혼자 자료를 다 찾았어요.', a:'그냥 혼자 한다', b:'같이 하자고 한다'},
+    {s:'아무것도 안 한 짝꿍이 이름을 넣어 달래요.', a:'넣어 준다', b:'안 된다고 한다'},
+    {s:'짝꿍 집에 급한 사정이 있었대요.', a:'그래도 공평해야지', b:'사정을 봐준다'},
+    {s:'발표 날, 짝꿍 이름은 어떻게 할까요?', a:'이름을 뺀다', b:'이름을 넣는다'}]},
+  {em:'🏐', name:'피구 반칙', verdict:'이기는 것보다 떳떳한 게 오래 갑니다.', st:[
+    {s:'피구 공이 내 옷에 살짝 스쳤어요.', a:'모른 척한다', b:'아웃이라고 말한다'},
+    {s:'팀원들이 "말하지 마!" 눈치를 줘요.', a:'팀을 따른다', b:'솔직하게 나간다'},
+    {s:'상대 팀이 먼저 일부러 반칙했었어요.', a:'그럼 우리도 괜찮아', b:'반칙은 반칙이야'},
+    {s:'경기 뒤 상대 팀이 "너 맞았지?" 따져요.', a:'끝까지 아니라고 한다', b:'맞았다고 인정한다'}]},
+  {em:'👯', name:'단짝과 새 친구', verdict:'친구는 묶어 두는 게 아니라 믿어 주는 겁니다.', st:[
+    {s:'단짝이 요즘 전학생하고만 놀아요.', a:'서운해도 참는다', b:'솔직히 말한다'},
+    {s:'둘이서만 놀이공원에 갔대요.', a:'나도 딴 애랑 논다', b:'다음엔 같이 가자고 한다'},
+    {s:'그 전학생이 내 단짝 험담을 했어요.', a:'단짝에게 바로 전한다', b:'전학생에게 직접 묻는다'},
+    {s:'단짝에게 "걔랑 놀지 마" 할까요?', a:'놀지 말라고 한다', b:'단짝이 정하게 둔다'}]},
+  {em:'✏️', name:'빌려준 물건 파손', verdict:'내가 받고 싶은 사과를 먼저 해 보세요.', st:[
+    {s:'빌려준 샤프가 고장 나서 돌아왔어요.', a:'괜찮다고 한다', b:'물어 달라고 한다'},
+    {s:'알고 보니 다시 못 사는 한정판이에요.', a:'그냥 포기한다', b:'꼭 사과받는다'},
+    {s:'친구가 "원래 낡았잖아" 하고 우겨요.', a:'크게 싸운다', b:'선생님께 도움 청한다'},
+    {s:'다음 날, 내가 친구 태블릿을 깨뜨렸어요.', a:'원래 낡았다고 한다', b:'솔직히 사과한다'}]},
+  {em:'💬', name:'단톡방 따돌림', verdict:'구경만 하는 손가락도 상처를 만듭니다.', st:[
+    {s:'단톡방에서 내 말만 계속 읽씹당해요.', a:'조용히 나간다', b:'왜 그러냐고 묻는다'},
+    {s:'한 친구를 욕하는 방에 초대됐어요.', a:'구경만 한다', b:'바로 나간다'},
+    {s:'"너도 걔 싫지?" 다들 내 대답을 기다려요.', a:'"응" 하고 맞춘다', b:'"아니" 하고 말한다'},
+    {s:'그 친구가 학교에 안 오겠대요.', a:'모르는 척한다', b:'선생님께 알린다'}]}
+];
+const STEP_NAMES = ['1단계 가벼운 장난', '2단계 갈등 심화', '3단계 돌발 반전!', '4단계 최후의 선택'];
+const JUDGE_SAY = ['첫 번째 사건입니다.', '상황이 더 심각해졌습니다.', '잠깐! 돌발 반전입니다.', '이제 최후의 선택입니다.'];
+
+// ───────── 상태 ─────────
+let mode = 'solo', soundOn = true;
+let ci = 0, si = 0, picks = [], votes = [], cur = {a:0, h:0, b:0}, lastVote = [], busy = false;
+const done = new Set();
+const $ = q => document.querySelector(q);
+
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+  if (id !== 'trial') stopTalk();
+  window.scrollTo(0, 0);
+}
+
+// ───────── 소리 (Web Audio) ─────────
+let ac;
+function audio() { if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); return ac; }
+function tone(freq, dur, type = 'sine', vol = .25, when = 0, slideTo) {
+  if (!soundOn) return;
+  const c = audio(), t = c.currentTime + when, o = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + .02);
+}
+const clickSnd = { a: () => tone(520, .12, 'triangle', .3, 0, 760), h: () => tone(330, .16, 'sine', .3, 0, 300), b: () => tone(660, .12, 'triangle', .3, 0, 980) };
+function siren() {
+  if (!soundOn) return;
+  const c = audio(), t = c.currentTime, o = c.createOscillator(), g = c.createGain();
+  o.type = 'sawtooth'; g.gain.setValueAtTime(.12, t);
+  for (let i = 0; i < 6; i++) { o.frequency.linearRampToValueAtTime(i % 2 ? 620 : 1180, t + i * .3 + .3); }
+  g.gain.setValueAtTime(.12, t + 1.6); g.gain.exponentialRampToValueAtTime(.001, t + 1.9);
+  o.connect(g).connect(c.destination); o.start(t); o.stop(t + 2);
+}
+function gavel() {
+  if (!soundOn) return;
+  const c = audio();
+  [0, .5, 1.0].forEach(w => {
+    const t = c.currentTime + w, len = .18;
+    const buf = c.createBuffer(1, c.sampleRate * len, c.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 6);
+    const n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    n.buffer = buf; f.type = 'lowpass'; f.frequency.value = 1400; g.gain.value = .9;
+    n.connect(f).connect(g).connect(c.destination); n.start(t);
+    tone(140, .25, 'sine', .6, w, 60);
+  });
+  tone(523, .5, 'triangle', .2, 1.3); tone(659, .5, 'triangle', .2, 1.45); tone(784, .8, 'triangle', .22, 1.6);
+}
+
+// ───────── 말하기 (한국어 TTS) ─────────
+let koVoice = null;
+function pickVoice() {
+  const vs = speechSynthesis.getVoices().filter(v => /ko/i.test(v.lang));
+  koVoice = vs.find(v => /Google|Yuna|Heami|SunHi|InJoon/i.test(v.name)) || vs[0] || null;
+}
+if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+function talk(text) {
+  if (!soundOn || !('speechSynthesis' in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text.replace(/["“”]/g, ''));
+  u.lang = 'ko-KR'; if (koVoice) u.voice = koVoice; u.rate = 1.02; u.pitch = 1.05;
+  speechSynthesis.speak(u);
+}
+function stopTalk() { if ('speechSynthesis' in window) speechSynthesis.cancel(); }
+
+// ───────── 화면 그리기 ─────────
+function drawCases() {
+  $('#cases').innerHTML = CASES.map((c, i) =>
+    `<button class="case${done.has(i) ? ' done' : ''}" data-i="${i}"><span class="no">사건 ${i + 1}</span><span class="em">${c.em}</span><b>${c.name}</b></button>`).join('');
+}
+function startCase(i) {
+  ci = i; si = 0; picks = []; votes = [];
+  $('#caseChip').textContent = `사건 ${i + 1} · ${CASES[i].em} ${CASES[i].name}`;
+  show('trial'); drawStep();
+}
+function drawStep() {
+  const c = CASES[ci], s = c.st[si], twist = si === 2;
+  busy = false; cur = {a:0, h:0, b:0}; lastVote = [];
+  $('#steps').innerHTML = STEP_NAMES.map((n, i) =>
+    `<span class="step${i === 2 ? ' twist' : ''}${i === si ? ' now' : i < si ? ' past' : ''}">${n}</span>`).join('');
+  const bub = $('#bubble');
+  bub.className = 'bubble' + (twist ? ' twist' : '');
+  bub.innerHTML = `<span class="tag">${twist ? '🚨 돌발 반전' : '⚖️ ' + STEP_NAMES[si].slice(4)}</span><br>${s.s}`;
+  void bub.offsetWidth; bub.style.animation = 'none'; void bub.offsetWidth; bub.style.animation = '';
+  $('.ch.a .t').textContent = s.a; $('.ch.b .t').textContent = s.b;
+  document.querySelectorAll('.ch').forEach(b => { b.classList.remove('picked', 'dim'); b.querySelector('.cnt').textContent = 0; });
+  $('#trial').classList.toggle('vote', mode === 'vote');
+  $('#nextBtn').textContent = si === 3 ? '최종 판결! 🔨' : '판결! 다음 단계 ▶';
+  $('#hint').textContent = mode === 'vote' ? '손 든 친구 수만큼 눌러 주세요 · 다 세면 "판결!"' : '키보드: ← A · ↓ 보류 · → B';
+  sayStep();
+}
+function sayStep() {
+  const s = CASES[ci].st[si];
+  talk(`${JUDGE_SAY[si]} ${s.s} A, ${s.a}. 아니면 B, ${s.b}.`);
+}
+
+function choose(k) {
+  if (busy) return;
+  clickSnd[k]();
+  if (mode === 'vote') {
+    cur[k]++; lastVote.push(k);
+    const btn = $(`.ch[data-c="${k}"]`);
+    btn.querySelector('.cnt').textContent = cur[k];
+    btn.animate([{transform:'scale(1.06)'}, {transform:'scale(1)'}], {duration:160});
+    return;
+  }
+  busy = true; stopTalk();
+  cur = {a:0, h:0, b:0}; cur[k] = 1;
+  document.querySelectorAll('.ch').forEach(b => b.classList.toggle(b.dataset.c === k ? 'picked' : 'dim', true));
+  setTimeout(() => finishStep(k), 700);
+}
+function finishStep(k) {
+  votes.push({...cur}); picks.push(k);
+  si++;
+  if (si === 4) return showResult();
+  if (si === 2) return twistAlarm();
+  drawStep();
+}
+function voteNext() {
+  if (busy) return;
+  const total = cur.a + cur.h + cur.b;
+  if (!total) { $('#hint').textContent = '먼저 손 든 친구 수만큼 눌러 주세요!'; tone(200, .2, 'square', .15); return; }
+  busy = true; stopTalk();
+  const top = ['a', 'b', 'h'].reduce((m, x) => cur[x] > cur[m] ? x : m, 'a');
+  tone(880, .15, 'triangle', .25);
+  setTimeout(() => finishStep(top), 300);
+}
+function twistAlarm() {
+  stopTalk(); siren();
+  $('#alarm').classList.add('on');
+  setTimeout(() => { $('#alarm').classList.remove('on'); drawStep(); }, 2000);
+}
+
+function showResult() {
+  const c = CASES[ci];
+  done.add(ci);
+  const sum = votes.reduce((t, v) => ({a:t.a + v.a, h:t.h + v.h, b:t.b + v.b}), {a:0, h:0, b:0});
+  const total = sum.a + sum.h + sum.b || 1;
+  const pc = k => Math.round(sum[k] / total * 100);
+  show('result');
+  $('#rName').textContent = `사건 ${ci + 1} · ${c.em} ${c.name}` + (mode === 'vote' ? ` · 우리 반 손 ${total}개` : '');
+  [['a', '#ra', 'A'], ['h', '#rh', '보류'], ['b', '#rb', 'B']].forEach(([k, id, lab]) => {
+    const el = $(id); el.style.flexGrow = 0; el.textContent = sum[k] ? `${lab} ${pc(k)}%` : '';
+    requestAnimationFrame(() => requestAnimationFrame(() => { el.style.flexGrow = sum[k]; }));
+  });
+  $('#picks').innerHTML = picks.map((k, i) => {
+    const s = c.st[i], txt = k === 'a' ? s.a : k === 'b' ? s.b : '선택 보류';
+    return `<div class="pk ${k}"><i>${STEP_NAMES[i].slice(0, 3)}</i>${txt}</div>`;
+  }).join('');
+  $('#verdict').textContent = c.verdict;
+  let note;
+  if (sum.h >= sum.a && sum.h >= sum.b) note = '🤔 고민이 많았네요. 망설임도 지혜지만, 마지막엔 한 걸음 내디뎌 봐요.';
+  else if (picks[2] === 'h') note = '🔄 반전 앞에서 멈칫했어요. 내가 상대라면 어땠을지 한 번 더 생각해 봐요.';
+  else note = '🙋 힘들면 혼자 참지 말고 선생님이나 117에 알려도 돼요. 본 사람도 알릴 수 있어요.';
+  $('#note').textContent = note;
+  gavel();
+  setTimeout(() => talk(`판결합니다. ${c.verdict}`), 1700);
+}
+
+// ───────── 버튼 연결 ─────────
+document.querySelectorAll('.mode').forEach(b => b.onclick = () => {
+  mode = b.dataset.mode; audio(); tone(600, .08, 'triangle', .2);
+  document.querySelectorAll('.mode').forEach(x => { x.classList.toggle('sel', x === b); x.setAttribute('aria-checked', x === b); });
+});
+$('#goList').onclick = () => { audio(); tone(700, .1, 'triangle', .25, 0, 1000); drawCases(); show('list'); talk('AI 솔로몬 법정을 시작합니다. 오늘의 사건을 골라 주세요.'); };
+document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { if (b.dataset.go === 'list') drawCases(); show(b.dataset.go); });
+$('#cases').onclick = e => { const b = e.target.closest('.case'); if (b) { audio(); tone(500, .1, 'triangle', .25, 0, 800); startCase(+b.dataset.i); } };
+document.querySelectorAll('.ch').forEach(b => b.onclick = () => choose(b.dataset.c));
+$('#nextBtn').onclick = voteNext;
+$('#undo').onclick = () => { const k = lastVote.pop(); if (!k) return; cur[k]--; $(`.ch[data-c="${k}"] .cnt`).textContent = cur[k]; };
+$('#again').onclick = sayStep;
+$('#retry').onclick = () => startCase(ci);
+function drawSound() { document.querySelectorAll('.sound').forEach(b => b.textContent = soundOn ? '🔊 소리 켜짐' : '🔇 소리 꺼짐'); }
+document.querySelectorAll('.sound').forEach(b => b.onclick = () => { soundOn = !soundOn; if (!soundOn) stopTalk(); drawSound(); });
+document.addEventListener('keydown', e => {
+  if (!$('#trial').classList.contains('on')) return;
+  if (e.key === 'ArrowLeft' || e.key === '1') choose('a');
+  else if (e.key === 'ArrowDown' || e.key === '2') choose('h');
+  else if (e.key === 'ArrowRight' || e.key === '3') choose('b');
+  else if ((e.key === 'Enter' || e.key === ' ') && mode === 'vote') { e.preventDefault(); voteNext(); }
+});
+</script>
+</body>
+</html>
