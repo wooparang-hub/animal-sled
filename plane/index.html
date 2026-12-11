@@ -1164,7 +1164,7 @@ function startHost(V) {
   const MTN0 = 70, MTN = MTN0 * SCMAX, mtnMesh = new THREE.InstancedMesh(MTNG, new THREE.MeshLambertMaterial({color:0xffffff, vertexColors:true}), MTN);
   const snowMesh = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 7), new THREE.MeshLambertMaterial({color:0xffffff}), MTN);
   mtnMesh.frustumCulled = snowMesh.frustumCulled = false; world.add(mtnMesh); world.add(snowMesh);
-  const TREEN0 = 260, TREEN = TREEN0 * SCMAX, trunkMesh = new THREE.InstancedMesh(CYL, mat('#7a4e2d'), TREEN), leafMesh = new THREE.InstancedMesh(SPHL, new THREE.MeshLambertMaterial({color:0xffffff}), TREEN * 2);
+  const TREEN0 = 380, TREEN = TREEN0 * SCMAX, trunkMesh = new THREE.InstancedMesh(CYL, mat('#7a4e2d'), TREEN), leafMesh = new THREE.InstancedMesh(SPHL, new THREE.MeshLambertMaterial({color:0xffffff}), TREEN * 3);
   trunkMesh.frustumCulled = leafMesh.frustumCulled = false; world.add(trunkMesh); world.add(leafMesh);
   leafMesh.material.onBeforeCompile = sh => {
     sh.uniforms.uT = ptU.uT;
@@ -1172,14 +1172,208 @@ function startHost(V) {
       #ifdef USE_INSTANCING
       float ph = instanceMatrix[3].x * 0.21 + instanceMatrix[3].z * 0.13; float hw = position.y + 1.0;
       transformed.x += sin(uT * 1.7 + ph) * 0.07 * hw; transformed.z += cos(uT * 1.3 + ph * 1.3) * 0.05 * hw;
-      #endif`);
+      #endif
+      vLY = position.y;`).replace('void main() {', 'varying float vLY;\nvoid main() {');
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying float vLY;\nvoid main() {').replace('#include <fog_fragment>', 'gl_FragColor.rgb *= mix(0.7, 1.1, smoothstep(-0.85, 0.85, vLY));\n#include <fog_fragment>');
   };
-  const houseTex = canvasTex(128, 128, (x) => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, 128, 128); x.fillStyle = '#7fa6c8'; for (const [a, b] of [[18, 30], [74, 30], [18, 76], [74, 76]]) { x.fillRect(a, b, 34, 28); } x.fillStyle = '#ffffff'; for (const [a, b] of [[18, 30], [74, 30], [18, 76], [74, 76]]) { x.fillRect(a + 15, b, 3, 28); x.fillRect(a, b + 12, 34, 3); } });
-  const HOUSEN0 = 170, HOUSEN = HOUSEN0 * SCMAX, houseMesh = new THREE.InstancedMesh(BOX, new THREE.MeshLambertMaterial({map:houseTex}), HOUSEN), roofMesh = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 4), new THREE.MeshLambertMaterial({color:0xffffff}), HOUSEN);
+  const houseTex = canvasTex(128, 128, (x) => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, 128, 128); x.fillStyle = '#7fa6c8'; for (const [a, b] of [[18, 30], [74, 30], [18, 76], [74, 76]]) { x.fillRect(a, b, 34, 28); } x.fillStyle = '#ffffff'; for (const [a, b] of [[18, 30], [74, 30], [18, 76], [74, 76]]) { x.fillRect(a + 15, b, 3, 28); x.fillRect(a, b + 12, 34, 3); } x.fillStyle = '#9a6a4a'; for (const [a, b] of [[18, 30], [74, 30], [18, 76], [74, 76]]) { x.fillRect(a - 5, b, 4, 28); x.fillRect(a + 35, b, 4, 28); } x.strokeStyle = 'rgba(120,90,60,.5)'; x.lineWidth = 3; x.strokeRect(2, 2, 124, 124); x.beginPath(); x.moveTo(0, 64); x.lineTo(128, 64); x.stroke(); });
+  const HOUSEN0 = 170, HOUSEN = HOUSEN0 * SCMAX, houseMesh = new THREE.InstancedMesh(BOX, new THREE.MeshLambertMaterial({map:houseTex}), HOUSEN), roofMesh = new THREE.InstancedMesh((() => { const g = new THREE.BufferGeometry(), v = [-0.5, -0.5, -0.5, 0.5, -0.5, -0.5, 0, 0.5, -0.5, -0.5, -0.5, 0.5, 0.5, -0.5, 0.5, 0, 0.5, 0.5];
+    g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex([3, 4, 5, 0, 2, 1, 0, 3, 5, 0, 5, 2, 1, 2, 5, 1, 5, 4, 0, 1, 4, 0, 4, 3]); const n = g.toNonIndexed(); n.computeVertexNormals(); return n; })(), new THREE.MeshLambertMaterial({color:0xffffff}), HOUSEN);
   houseMesh.frustumCulled = roofMesh.frustumCulled = false; world.add(houseMesh); world.add(roofMesh);
   const dummy = new THREE.Object3D(), icol = new THREE.Color();
+  /* ---------- 디테일: 그림처럼 풍성한 풍경 (뭉게구름, 바위산, 폭포, 숲, 밭, 풍차, 기차) ---------- */
+  const DET = (() => {
+    const white = new THREE.Color(0xffffff);
+    const prep = m => { m.frustumCulled = false; m.setColorAt(0, white); m.count = 0; world.add(m); return m; };
+    // 구름 음영: 윗면은 밝게, 아랫면은 하늘빛 그늘 (그림 속 뭉게구름처럼)
+    const shadeU = {uUnder:{value:new THREE.Color(0xb8c4dc)}, uTop:{value:new THREE.Color(0xffffff)}, uHaze:{value:new THREE.Color(0xcfe9ff)}};
+    const cloudShade = (m, haze) => { m.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, shadeU);
+      sh.vertexShader = 'varying float vLY; varying float vD;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vLY = position.y;').replace('#include <project_vertex>', '#include <project_vertex>\n vD = -mvPosition.z;');
+      sh.fragmentShader = 'uniform vec3 uUnder; uniform vec3 uTop; uniform vec3 uHaze; varying float vLY; varying float vD;\n' + sh.fragmentShader.replace('#include <fog_fragment>', `gl_FragColor.rgb *= mix(uUnder, uTop, smoothstep(-0.8, 0.75, vLY));
+        ${haze ? 'gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, smoothstep(300.0, 1600.0, vD) * 0.6);' : ''}
+        #include <fog_fragment>`);
+    }; };
+    cloudShade(puffMesh.material, false);
+    const CUMN = VIEW ? 620 : 1150;
+    const cumMesh = prep(new THREE.InstancedMesh(new THREE.SphereGeometry(1, 14, 10), new THREE.MeshLambertMaterial({color:0xffffff, emissive:0x3a4048, fog:false}), CUMN));
+    cloudShade(cumMesh.material, true);
+    // 바위산: 깎아지른 능선, 아래는 숲, 위는 눈 (각진 면으로 그림 같은 바위 느낌)
+    const nzf = (a, b) => Math.sin(a * 3.1 + b * 1.7) * 0.5 + Math.sin(a * 7.3 - b * 4.1) * 0.25 + Math.sin(a * 13.7 + b * 9.3) * 0.12 + Math.sin(a * 23.1 - b * 17.9) * 0.06;
+    const CRAGG = (() => {
+      const g = new THREE.ConeGeometry(1, 1, 40, 16), P = g.attributes.position, col = [];
+      for (let i = 0; i < P.count; i++) {
+        const x = P.getX(i), y = P.getY(i), z = P.getZ(i), hf = y + 0.5, an = Math.atan2(z, x), r = Math.hypot(x, z), n = nzf(an, hf * 3);
+        const rid = 1 - Math.abs(Math.sin(an * 4 + n * 2.2 + hf * 1.5));
+        let k = 1;
+        if (r > 1e-4) k = Math.pow(Math.max(1e-3, 1 - hf), 0.32) * (1 + 0.14 * (rid - 0.5) + 0.24 * n * (0.3 + hf)) * (1 + 0.18 * Math.max(0, Math.cos(an - 0.8)) * Math.sin(hf * Math.PI));
+        P.setXYZ(i, x * k, y + 0.04 * n * hf, z * k);
+        const v = hf + n * 0.12, shade = 0.82 + 0.3 * rid;
+        let c;
+        if (v + rid * 0.08 > 0.7) c = [0.94, 0.96, 1];
+        else if (v > 0.24) { const b = 0.5 + 0.06 * Math.sin(an * 23 + hf * 9); c = [b * shade, (b - 0.01) * shade, (b + 0.03) * shade]; }
+        else { const f = 0.9 + 0.2 * Math.sin(an * 31 + hf * 40); c = [0.2 * f, 0.42 * f, 0.23 * f]; }
+        col.push(...c);
+      }
+      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return g;
+    })();
+    const rockMat = new THREE.MeshPhongMaterial({color:0xffffff, vertexColors:true, flatShading:true, shininess:3, specular:0x111111});
+    const cragMesh = prep(new THREE.InstancedMesh(CRAGG, rockMat, MTN));
+    // 뾰족한 전나무 (세 층)
+    const mergeG = gs => { const pos = [], nor = []; for (const g0 of gs) { const g = g0.index ? g0.toNonIndexed() : g0; pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); } const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return o; };
+    const PINEG = mergeG([0, 1, 2].map(i => new THREE.ConeGeometry(1 - i * 0.24, 1.1 - i * 0.15, 9).translate(0, i * 0.62, 0)));
+    const pineMesh = prep(new THREE.InstancedMesh(PINEG, new THREE.MeshLambertMaterial({color:0xffffff}), TREEN + 200));
+    // 덤불
+    const bushMesh = prep(new THREE.InstancedMesh(SPHL, new THREE.MeshLambertMaterial({color:0xffffff}), 700));
+    // 밭: 금빛 밀밭, 연두 밭 (이랑 무늬)
+    const rowTex = canvasTex(128, 128, (x) => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, 128, 128); for (let i = 0; i < 128; i += 8) { x.fillStyle = 'rgba(0,0,0,.13)'; x.fillRect(0, i, 128, 3); } for (let i = 0; i < 700; i++) { x.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,.25)' : 'rgba(0,0,0,.07)'; x.fillRect(Math.random() * 128, Math.random() * 128, 2, 2); } });
+    rowTex.wrapS = rowTex.wrapT = THREE.RepeatWrapping; rowTex.repeat.set(3, 3);
+    const patchMesh = prep(new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({map:rowTex}), 260));
+    // 굴뚝
+    const chimMesh = prep(new THREE.InstancedMesh(BOX, mat('#9a5a48'), HOUSEN));
+    // 부드러운 안개, 연기, 햇살, 별똥별
+    const softTex = canvasTex(128, 128, (x) => { const g = x.createRadialGradient(64, 64, 4, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(0.5, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); });
+    const shaftTex = canvasTex(64, 256, (x) => { const g = x.createLinearGradient(0, 0, 64, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 256); x.globalCompositeOperation = 'destination-in'; const v = x.createLinearGradient(0, 0, 0, 256); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(0.25, 'rgba(0,0,0,1)'); v.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = v; x.fillRect(0, 0, 64, 256); });
+    const streakTex = canvasTex(256, 16, (x) => { const g = x.createLinearGradient(0, 0, 256, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.85, 'rgba(220,235,255,.7)'); g.addColorStop(1, 'rgba(255,255,255,1)'); x.fillStyle = g; x.beginPath(); x.moveTo(0, 8); x.lineTo(250, 5); x.arc(250, 8, 3, -Math.PI / 2, Math.PI / 2); x.lineTo(0, 8); x.fill(); });
+    const fallTex = canvasTex(64, 256, (x, w, h) => {
+      x.fillStyle = 'rgba(205,236,250,.6)'; x.fillRect(0, 0, w, h);
+      for (let i = 0; i < 110; i++) { const px = Math.random() * w, len = 20 + Math.random() * 90, py = Math.random() * h, a = 0.45 + Math.random() * 0.55, wd = 1.5 + Math.random() * 3;
+        for (const oy of [0, -h]) { const g = x.createLinearGradient(0, py + oy, 0, py + oy + len); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, `rgba(255,255,255,${a})`); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(px, py + oy, wd, len); } }
+      x.globalCompositeOperation = 'destination-in'; const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.18, 'rgba(0,0,0,1)'); g.addColorStop(0.82, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); });
+    fallTex.wrapS = fallTex.wrapT = THREE.RepeatWrapping; fallTex.repeat.set(1, 2);
+    const fallMat = new THREE.MeshBasicMaterial({map:fallTex, transparent:true, depthWrite:false, side:THREE.DoubleSide});
+    const stoneTex = canvasTex(128, 128, (x) => { x.fillStyle = '#d8c8ac'; x.fillRect(0, 0, 128, 128); x.strokeStyle = 'rgba(110,90,70,.35)'; x.lineWidth = 2; for (let r = 0; r < 8; r++) { x.beginPath(); x.moveTo(0, r * 16); x.lineTo(128, r * 16); x.stroke(); for (let c = 0; c < 4; c++) { const bx = c * 32 + (r % 2) * 16; x.beginPath(); x.moveTo(bx, r * 16); x.lineTo(bx, r * 16 + 16); x.stroke(); } } for (let i = 0; i < 300; i++) { x.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,.15)' : 'rgba(90,70,50,.1)'; x.fillRect(Math.random() * 128, Math.random() * 128, 3, 3); } });
+    stoneTex.wrapS = stoneTex.wrapT = THREE.RepeatWrapping; stoneTex.repeat.set(0.09, 0.09);
+    const ROCKG = (() => { const g = new THREE.BoxGeometry(1, 1, 1, 4, 7, 4), P = g.attributes.position, col = [];
+      for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), n = nzf(Math.atan2(z, x) * 2 + y, y * 4);
+        const top = y > 0.49; P.setXYZ(i, x * (1 + 0.07 * n) + (top ? 0 : 0.03 * Math.sin(y * 19)), y + (top ? 0.03 * n : 0), z * (1 + 0.07 * n));
+        const b = 0.5 + 0.06 * Math.sin(y * 21 + x * 5); col.push(...(top ? [0.32, 0.55, 0.28] : [b, b * 0.97, b * 0.94])); }
+      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return g; })();
+    const SMK = 90, smoke = [];
+    for (let i = 0; i < SMK; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({map:softTex, color:0xf4f4f4, transparent:true, depthWrite:false, opacity:0})); s.visible = false; s.userData = {t:0, life:1, s:1}; world.add(s); smoke.push(s); }
+    let smI = 0;
+    const emit = (x, y, z, s) => { const p = smoke[smI = (smI + 1) % SMK]; p.position.set(x, y, z); p.userData.t = 0; p.userData.life = 2.4 + Math.random() * 0.8; p.userData.s = s; p.visible = true; };
+    const stars = []; for (let i = 0; i < 3; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({map:streakTex, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, fog:false, opacity:0})); s.visible = false; s.userData = {t:9, v:new THREE.Vector3()}; scene.add(s); stars.push(s); }
+    let starT = 2;
+    let mills = [], falls = [], smokers = [], trains = [], shafts = [], mists = [];
+
+    function build(o) {
+      const {rnd, pick, cxAt, rivAt, stages, landEnd, sc, group} = o;
+      const sRiv = stages[2], sMtn = stages[3], sSky = stages[5], s1 = stages[1];
+      mills = []; falls = []; smokers = []; trains = []; shafts = []; mists = [];
+      const onLand = z => z < -8 && z > landEnd + 6;
+      // 뭉게구름: 길 양옆 먼 하늘에 우뚝 솟은 구름 기둥
+      let ci = 0;
+      const put = (x, y, z, sx, sy, sz) => { if (ci >= CUMN) return; dummy.rotation.set(0, rnd() * 6, 0); dummy.position.set(x, y, z); dummy.scale.set(sx, sy, sz); dummy.updateMatrix(); cumMesh.setMatrixAt(ci++, dummy.matrix); };
+      const cum = (x, y, z, w) => {
+        const n = Math.round(12 + w / 10);
+        for (let j = 0; j < n; j++) {
+          const u = rnd() * 2 - 1;
+          if (j < n * 0.4) { const s = w * (0.15 + rnd() * 0.08); put(x + u * w * 0.6, y + rnd() * w * 0.04, z + (rnd() * 2 - 1) * w * 0.22, s * 1.5, s * 0.5, s * 1.1); }
+          else { const h = rnd(), s = w * (0.21 - h * 0.09) * (0.8 + rnd() * 0.4); put(x + u * w * 0.42 * (1 - h * 0.55), y + w * 0.1 + h * w * 0.5, z + (rnd() * 2 - 1) * w * 0.18, s, s * 0.93, s); }
+        }
+      };
+      const zEnd = -o.L - 200;
+      let side = 1;
+      for (let cz = 60; cz > zEnd && ci < CUMN - 30; cz -= 46 + rnd() * 30) {
+        side = -side; const w = 60 + rnd() * 70, d = 170 + rnd() * 480;
+        cum(cxAt(cz) + side * d, 16 + rnd() * 40 + (cz < sSky.z0 ? 30 : 0), cz - 120 - rnd() * 200, w);
+      }
+      cumMesh.count = ci; cumMesh.instanceMatrix.needsUpdate = true;
+      // 밭과 덤불
+      let pa = 0;
+      const PATC = [0xf0cf6a, 0xe7c254, 0xf3d980, 0xb8d870, 0x9cc65e, 0xd8e48a, 0x7fb04e, 0xe9b85a];
+      for (let i = 0; i < 260; i++) {
+        const z = -10 - rnd() * (-10 - (sMtn.z0 + 30)); if (!onLand(z)) continue;
+        const sd = rnd() < 0.5 ? -1 : 1, x = cxAt(z) + sd * (48 + rnd() * 240), w = 24 + rnd() * 46, d = 22 + rnd() * 46;
+        dummy.rotation.set(0, (rnd() - 0.5) * 0.5, 0); dummy.position.set(x, 0.07 + (i % 7) * 0.004, z); dummy.scale.set(w, 1, d); dummy.updateMatrix(); patchMesh.setMatrixAt(pa, dummy.matrix);
+        icol.setHex(PATC[i % PATC.length]); patchMesh.setColorAt(pa++, icol);
+      }
+      patchMesh.count = pa; patchMesh.instanceMatrix.needsUpdate = true; if (patchMesh.instanceColor) patchMesh.instanceColor.needsUpdate = true;
+      let bi = 0;
+      for (let i = 0; i < 700; i++) {
+        const z = -10 - rnd() * (-10 - landEnd - 8); if (!onLand(z)) continue;
+        const x = cxAt(z) + (rnd() < 0.5 ? -1 : 1) * (30 + rnd() * 190), s = 1.1 + rnd() * 1.6;
+        dummy.rotation.set(0, rnd() * 6, 0); dummy.position.set(x, s * 0.45, z); dummy.scale.set(s * 1.3, s * 0.85, s * 1.1); dummy.updateMatrix(); bushMesh.setMatrixAt(bi, dummy.matrix);
+        icol.setHex(rnd() < 0.14 ? pick([0xf4a8c4, 0xffe38a, 0xfff4f8, 0xc9a8f0]) : pick([0x4a9a48, 0x3c8a40, 0x5aa84c, 0x6ab65a, 0x2f7a3e])); bushMesh.setColorAt(bi++, icol);
+      }
+      bushMesh.count = bi; bushMesh.instanceMatrix.needsUpdate = true; if (bushMesh.instanceColor) bushMesh.instanceColor.needsUpdate = true;
+      // 풍차: 밀밭 언덕 위에서 빙글빙글
+      const mill = (x, z, k) => {
+        const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(k); group.add(g);
+        const tw = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 3.4, 14, 10), mat('#f4efe4')); tw.position.y = 7; g.add(tw);
+        part(CYL, '#8a5a3a', 0, 1.6, 3.2, 0.9, 3.2, 0.25, g).rotation.x = Math.PI / 2;
+        part(CONE, '#b85a3a', 0, 15.6, 0, 2.9, 3.6, 2.9, g); part(CYL, '#6a4a3a', 0, 13.6, 2.6, 0.5, 1.6, 0.5, g).rotation.x = Math.PI / 2;
+        const rot = new THREE.Group(); rot.position.set(0, 13.6, 3.5); g.add(rot);
+        for (let b = 0; b < 4; b++) { const arm = new THREE.Group(); arm.rotation.z = b * Math.PI / 2; rot.add(arm); part(BOX, '#7a5a3a', 0, 4.8, 0, 0.35, 9.6, 0.3, arm); part(BOX, '#f6f0e2', 0.95, 5.6, 0.05, 1.6, 7.6, 0.12, arm); }
+        mills.push({rot, sp:0.6 + rnd() * 0.5});
+      };
+      for (let i = 0; i < 4; i++) { const z = s1.z0 - 40 - rnd() * (s1.z0 - sRiv.z1 - 80) * (i < 2 ? 0.35 : 1); if (!onLand(z)) continue; mill(cxAt(z) + (i % 2 ? 1 : -1) * (75 + rnd() * 70), z, 1.25 + rnd() * 0.4); }
+      // 돌다리(아치 고가교)와 칙칙폭폭 기차
+      { const Lv = 236, H = 21, vz0 = sRiv.z0 - 80 - rnd() * Math.max(10, sRiv.z0 - sRiv.z1 - 340), sd = rnd() < 0.5 ? -1 : 1, vx = cxAt(vz0 - Lv / 2) + sd * 140;
+        const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(Lv, 0); sh.lineTo(Lv, H); sh.lineTo(0, H); sh.lineTo(0, 0);
+        for (let x0 = 5; x0 + 10 < Lv - 4; x0 += 14) { const ho = new THREE.Path(); ho.moveTo(x0, 0); ho.lineTo(x0 + 10, 0); ho.lineTo(x0 + 10, H - 9); ho.absarc(x0 + 5, H - 9, 5, 0, Math.PI, false); ho.lineTo(x0, 0); sh.holes.push(ho); }
+        const vg = new THREE.ExtrudeGeometry(sh, {depth:5, bevelEnabled:false, curveSegments:8});
+        const vm = new THREE.Mesh(vg, new THREE.MeshLambertMaterial({map:stoneTex})); vm.rotation.y = Math.PI / 2; vm.position.set(vx - 2.5, 0, vz0); group.add(vm);
+        part(BOX, '#b8a88c', vx, H + 0.6, vz0 - Lv / 2, 6, 1.2, Lv, group);
+        const tr = new THREE.Group(); group.add(tr);
+        part(CYL, '#2c3440', 0, 2.2, -3, 1.3, 6, 1.3, tr).rotation.x = Math.PI / 2; part(BOX, '#7a2e2a', 0, 2.6, 1.5, 2.8, 3.6, 3, tr); part(BOX, '#3a2a2a', 0, 4.6, 1.5, 3.1, 0.4, 3.3, tr);
+        part(CYL, '#2c3440', 0, 4.2, -5.2, 0.45, 2, 0.45, tr); part(BOX, '#c8a040', 0, 1.1, -3, 2.9, 0.5, 6.4, tr);
+        for (let c = 0; c < 3; c++) { part(BOX, ['#7a3b2e', '#2f5a4a', '#7a3b2e'][c], 0, 2.4, 6.5 + c * 6.4, 2.8, 3, 5.8, tr); part(BOX, '#fff2c8', 0, 2.9, 6.5 + c * 6.4, 2.9, 0.8, 5.2, tr); part(BOX, '#3a2a2a', 0, 4.05, 6.5 + c * 6.4, 3, 0.3, 6, tr); }
+        tr.position.set(vx, H + 1.2, vz0); trains.push({m:tr, x:vx, y:H + 1.2, z0:vz0 + 10, z1:vz0 - Lv - 30, t:rnd() * 20, chim:{dx:0, dy:5.5, dz:-5.2}, acc:0}); }
+      // 마을 굴뚝 연기 (몇 집만)
+      for (const h of o.houses) if (rnd() < 0.12) smokers.push({x:h[0], y:h[1], z:h[2], s:1, acc:rnd()});
+      // 숲길: 햇살 내리는 숲 (산골짜기 들어가기 전)
+      for (let i = 0; i < 9; i++) { const z = sMtn.z0 + 20 - rnd() * 170, s = new THREE.Sprite(new THREE.SpriteMaterial({map:shaftTex, color:0xfff0b8, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, opacity:0.0})); s.material.rotation = 0.38; s.scale.set(9 + rnd() * 8, 70, 1); s.position.set(cxAt(z) + (rnd() < 0.5 ? -1 : 1) * (30 + rnd() * 30), 22, z); group.add(s); shafts.push(s); }
+      // 산골짜기: 절벽 폭포와 물안개
+      let pn = o.pn;
+      for (let i = 0; i < 6; i++) {
+        const z = sMtn.z0 - 40 - (i + rnd() * 0.6) * (sMtn.z0 - sMtn.z1 - 60) / 6, sd = i % 2 ? 1 : -1, w = 26 + rnd() * 14, h = 38 + rnd() * 34, d = 20 + rnd() * 10;
+        const g = new THREE.Group(); g.position.set(cxAt(z) + sd * (HW + 22 + w / 2 + rnd() * 18), 0, z); g.rotation.y = sd * 0.6; group.add(g);
+        const rk = new THREE.Mesh(ROCKG, rockMat); rk.scale.set(w, h, d); rk.position.y = h / 2; g.add(rk);
+        const fw = 6 + rnd() * 4, f = new THREE.Mesh(new THREE.PlaneGeometry(fw, h + 1.5), fallMat); f.position.set(-sd * (w / 2 + 2.6), h / 2 - 0.5, 0); f.rotation.y = -sd * Math.PI / 2; g.add(f);
+        const pool = new THREE.Mesh(new THREE.CircleGeometry(fw * 1.3, 18), new THREE.MeshLambertMaterial({color:0x5fb4d8})); pool.rotation.x = -Math.PI / 2; pool.position.set(-sd * (w / 2 + 6), 0.12, 0); g.add(pool);
+        for (let j = 0; j < 5; j++) S(g, '#ffffff', -sd * (w / 2 + 4 + rnd() * 4), 0.8 + rnd() * 1.2, (rnd() - 0.5) * fw, 1.4 + rnd() * 1.2);
+        const ms = new THREE.Sprite(new THREE.SpriteMaterial({map:softTex, color:0xffffff, transparent:true, depthWrite:false, opacity:0.55})); ms.scale.set(fw * 3.2, fw * 1.6, 1); ms.position.set(-sd * (w / 2 + 6), 3, 0); g.add(ms);
+        g.updateMatrixWorld(true);
+        const v = new THREE.Vector3(-sd * (w / 2 + 2.8), h, 0).applyMatrix4(g.matrixWorld); falls.push({x:v.x, y:v.y, z:v.z});
+        for (let j = 0; j < 4 && pn < pineMesh.instanceMatrix.count; j++) { const p = new THREE.Vector3((rnd() - 0.5) * w * 0.8, h, (rnd() - 0.5) * d * 0.8).applyMatrix4(g.matrixWorld), s = 0.8 + rnd() * 0.5;
+          dummy.rotation.set(0, rnd() * 6, 0); dummy.position.set(p.x, p.y + 2.3 * s, p.z); dummy.scale.set(1.8 * s, 3.4 * s, 1.8 * s); dummy.updateMatrix(); pineMesh.setMatrixAt(pn, dummy.matrix); icol.setHex([0x2f6e3e, 0x2a6436, 0x36784a][j % 3]); pineMesh.setColorAt(pn++, icol); }
+      }
+      for (let i = 0; i < 26; i++) { const z = sMtn.z0 + 10 - rnd() * (sMtn.z0 - sMtn.z1 + 20), ms = new THREE.Sprite(new THREE.SpriteMaterial({map:softTex, color:0xffffff, transparent:true, depthWrite:false, opacity:0.5})); ms.scale.set(70 + rnd() * 60, 12 + rnd() * 10, 1); ms.position.set(cxAt(z) + (rnd() < 0.5 ? -1 : 1) * (50 + rnd() * 110), 10 + rnd() * 26, z); group.add(ms); mists.push(ms); }
+      pineMesh.count = pn; pineMesh.instanceMatrix.needsUpdate = true; if (pineMesh.instanceColor) pineMesh.instanceColor.needsUpdate = true;
+    }
+
+    const cU = new THREE.Color(), cT = new THREE.Color(), cR = new THREE.Vector3(), cUp = new THREE.Vector3();
+    function frame(dt, pal, t) {
+      cU.setHex(0xffffff).lerp(cT.setHex(pal.top), 0.32).multiplyScalar(0.93); shadeU.uUnder.value.copy(cU);
+      shadeU.uTop.value.setHex(0xffffff).lerp(cT.setHex(pal.light), 0.6).multiplyScalar(1.05); shadeU.uHaze.value.setHex(pal.hor);
+      cumMesh.material.emissive.setHex(pal.hor).lerp(white, 0.5).multiplyScalar(0.8 - pal.st * 0.48);
+      fallTex.offset.y -= dt * 1.4;
+      for (const m of mills) m.rot.rotation.z -= dt * m.sp;
+      const cz = camera.position.z;
+      for (const s of shafts) s.material.opacity = (1 - pal.st) * 0.2 * (0.8 + 0.2 * Math.sin(t * 0.7 + s.position.z));
+      for (const tr of trains) {
+        tr.t += dt; const span = tr.z0 - tr.z1, z = tr.z0 - ((tr.t * 11) % (span + 140)); tr.m.visible = z > tr.z1; tr.m.position.z = z;
+        if (tr.m.visible && Math.abs(z - cz) < 420) { tr.acc -= dt; if (tr.acc <= 0) { tr.acc = 0.16; emit(tr.x, tr.y + tr.chim.dy, z + tr.chim.dz, 1.2); } }
+      }
+      for (const s of smokers) if (Math.abs(s.z - cz) < 320) { s.acc -= dt; if (s.acc <= 0) { s.acc = 0.45; emit(s.x, s.y, s.z, 0.8); } }
+      for (const f of falls) if (Math.abs(f.z - cz) < 300 && Math.random() < dt * 3) emit(f.x + (Math.random() - 0.5) * 4, 2 + Math.random() * 3, f.z + (Math.random() - 0.5) * 4, 1.4);
+      for (const p of smoke) { if (!p.visible) continue; const u = p.userData; u.t += dt; const k = u.t / u.life; if (k >= 1) { p.visible = false; continue; }
+        p.position.y += dt * 2.4 * u.s; p.position.x += dt * 1.2; const sz = u.s * (1.6 + k * 5); p.scale.set(sz, sz, 1); p.material.opacity = 0.5 * (1 - k) * Math.min(1, k * 5); }
+      // 별똥별: 밤하늘에 가끔 휙
+      starT -= dt;
+      if (pal.st > 0.5 && starT <= 0) { starT = 1.5 + Math.random() * 3; const s = stars.find(q => q.userData.t >= 1);
+        if (s) { cR.setFromMatrixColumn(camera.matrixWorld, 0); cUp.setFromMatrixColumn(camera.matrixWorld, 1);
+          const fw = new THREE.Vector3(); camera.getWorldDirection(fw);
+          s.position.copy(camera.position).addScaledVector(fw, 1100).addScaledVector(cR, (Math.random() * 1.4 - 0.2) * 600).addScaledVector(cUp, 250 + Math.random() * 300);
+          s.userData.v.copy(cR).multiplyScalar(-1).addScaledVector(cUp, -0.5).normalize().multiplyScalar(700); s.userData.t = 0; s.material.rotation = Math.atan2(-0.5, -1); s.scale.set(200, 12, 1); s.visible = true; } }
+      for (const s of stars) { const u = s.userData; if (u.t >= 1) { s.visible = false; continue; } u.t += dt / 0.9; s.position.addScaledVector(u.v, dt); s.material.opacity = Math.sin(Math.min(1, u.t) * Math.PI) * pal.st; }
+    }
+    return {build, frame, meshes:{cumMesh, cragMesh, pineMesh, bushMesh, patchMesh, chimMesh}};
+  })();
   const sunSpr = new THREE.Sprite(glowMat(0xfff0c0)); sunSpr.scale.set(260, 260, 1); scene.add(sunSpr);
-  const moonTex = canvasTex(256, 256, (x) => { const g = x.createRadialGradient(110, 110, 10, 128, 128, 128); g.addColorStop(0, '#fffdf2'); g.addColorStop(1, '#efe6c4'); x.fillStyle = g; x.beginPath(); x.arc(128, 128, 126, 0, Math.PI * 2); x.fill(); x.fillStyle = 'rgba(190,178,140,.35)'; for (const [a, b, r] of [[90, 80, 22], [160, 120, 30], [110, 170, 18], [175, 70, 12], [70, 140, 10]]) { x.beginPath(); x.arc(a, b, r, 0, Math.PI * 2); x.fill(); } });
+  const moonTex = canvasTex(256, 256, (x) => { const g = x.createRadialGradient(110, 110, 10, 128, 128, 128); g.addColorStop(0, '#fffdf2'); g.addColorStop(1, '#efe6c4'); x.fillStyle = g; x.beginPath(); x.arc(128, 128, 126, 0, Math.PI * 2); x.fill(); x.fillStyle = 'rgba(190,178,140,.35)'; for (const [a, b, r] of [[90, 80, 22], [160, 120, 30], [110, 170, 18], [175, 70, 12], [70, 140, 10]]) { x.beginPath(); x.arc(a, b, r, 0, Math.PI * 2); x.fill(); } x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(178, 96, 112, 0, Math.PI * 2); x.fill(); });
   const moon = new THREE.Sprite(new THREE.SpriteMaterial({map:moonTex, transparent:true, depthWrite:false, fog:false})); moon.scale.set(150, 150, 1); scene.add(moon);
   const MOOND = new THREE.Vector3(0.62, 0.5, -1).normalize(); // 달은 오른쪽 위: 하늘 글씨를 가리지 않게
   const moonGlow = new THREE.Sprite(glowMat(0xcfd8ff)); moonGlow.scale.set(520, 520, 1); scene.add(moonGlow);
@@ -1450,45 +1644,59 @@ function startHost(V) {
       }
     }
     // 집
-    const ROOFC = [0xd9534f, 0x4f7fd9, 0x3aa26b, 0xe08a2e, 0x8a5ad9, 0x6a4a3a];
+    const ROOFC = [0xc8553d, 0xb8482f, 0xd2693c, 0x9e4a3a, 0xc76b4a, 0x4f6fa8, 0xa8553a, 0x5a7a5a];
+    const houses = [], chimMesh = DET.meshes.chimMesh;
     let hi = 0;
     const sc = clamp(total / 1630, 0.6, SCMAX), nHouse = Math.round(HOUSEN0 * sc), nTree = Math.round(TREEN0 * sc), nMtn = Math.round(MTN0 * sc), nPuff = Math.round(PUFFN0 * sc);
-    houseMesh.count = roofMesh.count = nHouse; trunkMesh.count = nTree; leafMesh.count = nTree * 2; mtnMesh.count = nMtn; snowMesh.count = 0; puffMesh.count = nPuff;
+    houseMesh.count = roofMesh.count = nHouse; trunkMesh.count = nTree; leafMesh.count = nTree * 3; mtnMesh.count = nMtn; snowMesh.count = 0; puffMesh.count = nPuff;
     for (let i = 0; i < nHouse; i++) {
       const hz = sRiv.z0 - 10 - rnd() * (sRiv.z0 - sRiv.z1 + 40), under = false;
       const hx = rivAt(hz) + (rnd() < 0.5 ? -1 : 1) * (32 + rnd() * 130);
       const sx = 4 + rnd() * 3, sy = 2.5 + rnd() * 4, sz = 4 + rnd() * 3, rh = 2.2;
-      dummy.position.set(hx, sy / 2, hz); dummy.scale.set(sx, sy, sz); dummy.rotation.set(0, 0, 0); dummy.updateMatrix(); houseMesh.setMatrixAt(hi, dummy.matrix);
-      icol.setHex([0xfff4e0, 0xf6e3c9, 0xe8f0f6, 0xfbe7e7, 0xeef6e4][i % 5]); houseMesh.setColorAt(hi, icol);
-      dummy.position.set(hx, sy + rh / 2, hz); dummy.scale.set(sx * 0.78, rh, sz * 0.78); dummy.rotation.set(0, Math.PI / 4, 0); dummy.updateMatrix(); roofMesh.setMatrixAt(hi, dummy.matrix);
-      icol.setHex(ROOFC[i % ROOFC.length]); roofMesh.setColorAt(hi, icol); hi++;
+      const ry = (rnd() < 0.5 ? 0 : Math.PI / 2) + (rnd() - 0.5) * 0.4, rh2 = rh + sx * 0.15;
+      dummy.position.set(hx, sy / 2, hz); dummy.scale.set(sx, sy, sz); dummy.rotation.set(0, ry, 0); dummy.updateMatrix(); houseMesh.setMatrixAt(hi, dummy.matrix);
+      icol.setHex([0xfff4e0, 0xf6e3c9, 0xf2ead8, 0xfbe7e7, 0xeef0e0, 0xe8dcc4][i % 6]); houseMesh.setColorAt(hi, icol);
+      dummy.position.set(hx, sy + rh2 / 2, hz); dummy.scale.set(sx * 1.16, rh2, sz * 1.12); dummy.updateMatrix(); roofMesh.setMatrixAt(hi, dummy.matrix);
+      icol.setHex(ROOFC[i % ROOFC.length]); roofMesh.setColorAt(hi, icol);
+      const ox = sx * 0.28, oz = sz * 0.22, cx2 = hx + ox * Math.cos(ry) + oz * Math.sin(ry), cz2 = hz - ox * Math.sin(ry) + oz * Math.cos(ry);
+      dummy.position.set(cx2, sy + rh2 * 0.6, cz2); dummy.scale.set(0.8, rh2 * 1.1, 0.8); dummy.updateMatrix(); chimMesh.setMatrixAt(hi, dummy.matrix); houses.push([cx2, sy + rh2 * 1.15 + 0.3, cz2]); hi++;
     }
-    houseMesh.instanceMatrix.needsUpdate = roofMesh.instanceMatrix.needsUpdate = true;
+    houseMesh.instanceMatrix.needsUpdate = roofMesh.instanceMatrix.needsUpdate = true; chimMesh.count = hi; chimMesh.instanceMatrix.needsUpdate = true;
     if (houseMesh.instanceColor) houseMesh.instanceColor.needsUpdate = true; if (roofMesh.instanceColor) roofMesh.instanceColor.needsUpdate = true;
-    // 나무
+    // 나무: 둥근 나무(세 덩이), 뾰족한 전나무, 숲 무리, 숲길
+    const pineMesh = DET.meshes.pineMesh; let li = 0, pn = 0;
+    const clumps = []; for (let c = 0; c < 30; c++) clumps.push([-8 - rnd() * (-8 - landEnd - 6), (rnd() < 0.5 ? -1 : 1) * (45 + rnd() * 130)]);
+    const forZ0 = sMtn.z0 + 20, forZ1 = sMtn.z0 - 150;
     for (let i = 0; i < nTree; i++) {
-      const tz = -8 - rnd() * (-8 - landEnd - 6), side = rnd() < 0.5 ? -1 : 1, tx = cxAt(tz) + side * (31 + rnd() * 170), s = 0.8 + rnd() * 0.9, pine = tz < sMtn.z0 + 40 && tz > sMtn.z1 - 40;
+      let tz, tx, s = 0.8 + rnd() * 0.9; const r0 = rnd();
+      if (r0 < 0.2) { tz = forZ0 - rnd() * (forZ0 - forZ1); tx = cxAt(tz) + (rnd() < 0.5 ? -1 : 1) * (31 + rnd() * 45); s = 1.3 + rnd() * 0.9; }
+      else if (r0 < 0.55) { const c = clumps[i % clumps.length]; tz = clamp(c[0] + (rnd() - 0.5) * 50, landEnd + 8, -8); tx = cxAt(tz) + c[1] + (rnd() - 0.5) * 50; if (Math.abs(tx - cxAt(tz)) < 31) tx = cxAt(tz) + Math.sign(c[1]) * (31 + rnd() * 10); }
+      else { tz = -8 - rnd() * (-8 - landEnd - 6); tx = cxAt(tz) + (rnd() < 0.5 ? -1 : 1) * (31 + rnd() * 170); }
+      const pine = (tz < sMtn.z0 + 40 && tz > sMtn.z1 - 40) ? rnd() < 0.75 : rnd() < 0.15;
       dummy.rotation.set(0, 0, 0);
-      dummy.position.set(tx, 1.6 * s, tz); dummy.scale.set(0.45 * s, 3.2 * s, 0.45 * s); dummy.updateMatrix(); trunkMesh.setMatrixAt(i, dummy.matrix);
-      if (pine) { dummy.position.set(tx, 5.2 * s, tz); dummy.scale.set(1.9 * s, 4.2 * s, 1.9 * s); } else { dummy.position.set(tx, 4.4 * s, tz); dummy.scale.set(2.4 * s, 2.2 * s, 2.4 * s); }
-      dummy.updateMatrix(); leafMesh.setMatrixAt(i * 2, dummy.matrix);
-      if (pine) { dummy.position.set(tx, 8.6 * s, tz); dummy.scale.set(1.1 * s, 2.6 * s, 1.1 * s); } else { dummy.position.set(tx + 0.6 * s, 5.8 * s, tz - 0.3); dummy.scale.set(1.7 * s, 1.6 * s, 1.7 * s); }
-      dummy.updateMatrix(); leafMesh.setMatrixAt(i * 2 + 1, dummy.matrix);
-      icol.setHex(pine ? [0x2f7a3e, 0x2a6e38, 0x357f44][i % 3] : [0x3f9e4a, 0x4fae52, 0x5bb85a, 0x3a8f45][i % 4]); leafMesh.setColorAt(i * 2, icol); icol.offsetHSL(0, 0, 0.06); leafMesh.setColorAt(i * 2 + 1, icol);
+      const th = pine ? 2.6 : 3.4;
+      dummy.position.set(tx, th / 2 * s, tz); dummy.scale.set(0.45 * s, th * s, 0.45 * s); dummy.updateMatrix(); trunkMesh.setMatrixAt(i, dummy.matrix);
+      if (pine) { dummy.rotation.set(0, rnd() * 6, 0); dummy.position.set(tx, 4.7 * s, tz); dummy.scale.set(2.3 * s, 4.2 * s, 2.3 * s); dummy.updateMatrix(); pineMesh.setMatrixAt(pn, dummy.matrix); icol.setHex([0x2f6e3e, 0x2a6436, 0x36784a, 0x24583a][i % 4]); pineMesh.setColorAt(pn++, icol); }
+      else { const base = [0x3f9e4a, 0x4fae52, 0x5bb85a, 0x3a8f45, 0x6aa84a, 0x4a9a5a][i % 6];
+        for (const [ox, oy, oz, r] of [[0, 4.5, 0, 2.4], [0.9, 6.0, -0.3, 1.75], [-1.0, 5.4, 0.6, 1.6]]) { dummy.position.set(tx + ox * s, oy * s, tz + oz * s); dummy.scale.set(r * s, r * 0.92 * s, r * s); dummy.updateMatrix(); leafMesh.setMatrixAt(li, dummy.matrix); icol.setHex(base).offsetHSL(0, 0, (oy - 4.5) * 0.035); leafMesh.setColorAt(li++, icol); } }
     }
+    leafMesh.count = li;
     trunkMesh.instanceMatrix.needsUpdate = leafMesh.instanceMatrix.needsUpdate = true; if (leafMesh.instanceColor) leafMesh.instanceColor.needsUpdate = true;
-    // 먼 산
+    // 먼 산 (골짜기 산은 깎아지른 바위산으로)
+    const cragMesh = DET.meshes.cragMesh; let ci2 = 0;
     for (let i = 0; i < nMtn; i++) {
       const side = i % 2 ? 1 : -1, valley = i % 5 < 2;
       let mx, mz, h, r;
       if (valley) { mz = sMtn.z0 + 30 - rnd() * (sMtn.z0 - sMtn.z1 + 60); r = 34 + rnd() * 40; h = 80 + rnd() * 120; mx = cxAt(mz) + side * (r * 0.95 + 30 + rnd() * 50); }
       else { mz = 100 - rnd() * (100 - landEnd + 40); h = 60 + rnd() * 90; r = 60 + rnd() * 70; mx = cxAt(mz) + side * (230 + rnd() * 220); }
-      dummy.rotation.set(0, rnd() * 6, 0); dummy.position.set(mx, h / 2 - 6, mz); dummy.scale.set(r * (0.85 + rnd() * 0.3), h, r * (0.85 + rnd() * 0.3)); dummy.updateMatrix(); mtnMesh.setMatrixAt(i, dummy.matrix);
-      icol.setHex(valley ? [0xffffff, 0xf2f6f0, 0xe8eee6][i % 3] : [0x9db4d4, 0xa9bedc, 0x94aacb][i % 3]); mtnMesh.setColorAt(i, icol);
+      dummy.rotation.set(0, rnd() * 6, 0); dummy.position.set(mx, h / 2 - 6, mz); dummy.scale.set(r * (0.85 + rnd() * 0.3), h, r * (0.85 + rnd() * 0.3)); dummy.updateMatrix();
+      if (valley) { dummy.scale.x *= 1.15; dummy.scale.z *= 1.15; dummy.updateMatrix(); cragMesh.setMatrixAt(ci2, dummy.matrix); icol.setHex([0xffffff, 0xf4f2f0, 0xeceef2][i % 3]); cragMesh.setColorAt(ci2++, icol); dummy.scale.set(0, 0, 0); dummy.updateMatrix(); }
+      mtnMesh.setMatrixAt(i, dummy.matrix);
+      icol.setHex(valley ? 0xffffff : [0x9db4d4, 0xa9bedc, 0x94aacb][i % 3]); mtnMesh.setColorAt(i, icol);
       dummy.position.set(mx, h - 6 - h * 0.14, mz); dummy.scale.set(r * 0.29, h * 0.29, r * 0.29); dummy.updateMatrix(); snowMesh.setMatrixAt(i, dummy.matrix);
       icol.setHex(0xf6f9ff); snowMesh.setColorAt(i, icol);
     }
-    mtnMesh.instanceMatrix.needsUpdate = snowMesh.instanceMatrix.needsUpdate = true;
+    mtnMesh.instanceMatrix.needsUpdate = snowMesh.instanceMatrix.needsUpdate = true; cragMesh.count = ci2; cragMesh.instanceMatrix.needsUpdate = true; if (cragMesh.instanceColor) cragMesh.instanceColor.needsUpdate = true;
     if (mtnMesh.instanceColor) mtnMesh.instanceColor.needsUpdate = true; if (snowMesh.instanceColor) snowMesh.instanceColor.needsUpdate = true;
     // 구름: 구름 위 바다, 들어가는 구름 벽, 우뚝 솟은 뭉게구름, 높이 뜬 구름
     let pi = 0;
@@ -1499,6 +1707,7 @@ function startHost(V) {
     for (let t = 0; t < Math.round(14 * sc); t++) { const side = t % 2 ? 1 : -1, tz = c0 - 40 - rnd() * (c0 - ZW + 60), tx = cxAt(tz) + side * (55 + rnd() * 90), th = 30 + rnd() * 40; for (let j = 0; j < 14; j++) { const s = 7 + rnd() * 7; put(tx + (rnd() * 2 - 1) * 10, (j / 14) * th, tz + (rnd() * 2 - 1) * 10, s, s * 0.9, s); } }
     while (pi < nPuff) { const s = 6 + rnd() * 8, zz = 40 - rnd() * (c0 + 60 - 40); put(cxAt(zz) + (rnd() < 0.5 ? -1 : 1) * (40 + rnd() * 200), 50 + rnd() * 40, zz, s * 2, s * 0.7, s); }
     puffMesh.instanceMatrix.needsUpdate = true;
+    DET.build({rnd, pick, cxAt, rivAt, stages, landEnd, sc, group:courseGroup, L, houses, pn});
   }
 
   // 하늘 글씨: 반 문구를 점으로 바꿔 사람 수만큼 나눠 맡아요
@@ -2226,7 +2435,7 @@ function startHost(V) {
     sun.position.copy(skyU.sunD.value).multiplyScalar(100);
     sunSpr.position.copy(camera.position).addScaledVector(skyU.sunD.value, 1400); sunSpr.material.color.setHex(pal.sun); sunSpr.material.opacity = 1 - pal.st * 0.6;
     skyU.uStar.value = pal.st; hemi.intensity = 0.75 - pal.st * 0.15;
-    hemi.color.setHex(0xffffff).lerp(cB.setHex(pal.top), 0.3); puffMesh.material.emissive.setHex(pal.cl);
+    hemi.color.setHex(0xffffff).lerp(cB.setHex(pal.top), 0.3); puffMesh.material.emissive.setHex(pal.cl); DET.frame(dt, pal, t);
     waterU.uSky.value.setHex(pal.top); waterU.uHor.value.setHex(pal.hor);
     if (pal.st > 0.5) { waterU.uSunC.value.setHex(0xdfe6ff); waterU.uSunD.value.copy(MOOND); } else { waterU.uSunC.value.setHex(pal.sun); waterU.uSunD.value.copy(skyU.sunD.value); }
     moon.position.copy(camera.position).addScaledVector(MOOND, 1300); moonGlow.position.copy(moon.position);
@@ -2385,7 +2594,7 @@ function startHost(V) {
       sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; if ('normalBias' in sun.shadow) sun.shadow.normalBias = 0.04;
       const sc = sun.shadow.camera; sc.left = -75; sc.right = 75; sc.top = 75; sc.bottom = -75; sc.near = 1; sc.far = 520; sc.updateProjectionMatrix();
       scene.add(sun.target);
-      for (const m of [trunkMesh, leafMesh, houseMesh, roofMesh]) { m.castShadow = true; m.receiveShadow = true; }
+      for (const m of [trunkMesh, leafMesh, houseMesh, roofMesh, DET.meshes.pineMesh, DET.meshes.chimMesh, DET.meshes.bushMesh]) { m.castShadow = true; m.receiveShadow = true; } DET.meshes.patchMesh.receiveShadow = DET.meshes.cragMesh.receiveShadow = true;
       ground.receiveShadow = true; mtnMesh.receiveShadow = true;
       let shOn = true, cg = null, W = 4, H = 4, on = true;
       const setShadow = v => { if (v === shOn) return; shOn = v; sc.far = v ? 520 : 0.002; sc.updateProjectionMatrix(); renderer.shadowMap.autoUpdate = v; renderer.shadowMap.needsUpdate = true; };
