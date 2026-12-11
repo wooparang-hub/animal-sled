@@ -362,7 +362,7 @@ const randLook = () => ART.ok ? {ch:pickOne(CHARS).id, hair:pickOne(ART_HAIRS), 
 const ART = (() => {
   const A = {ok:false, chars:{}, items:{}, plane:null, cbs:[], thumbs:{}};
   A.ready = cb => { if (A.ok) cb(); else A.cbs.push(cb); };
-  A.load = n => new Promise(res => { const ex = ['jpg', 'png', 'jpeg', 'webp']; let i = 0; const im = new Image(); im.onload = () => res(im); im.onerror = () => { if (++i < ex.length) im.src = './img/' + n + '.' + ex[i]; else res(null); }; im.src = './img/' + n + '.' + ex[0]; });
+  A.load = n => new Promise(res => { if (!Q.has('art')) return res(null); const ex = ['jpg', 'png', 'jpeg', 'webp']; let i = 0; const im = new Image(); im.onload = () => res(im); im.onerror = () => { if (++i < ex.length) im.src = './img/' + n + '.' + ex[i]; else res(null); }; im.src = './img/' + n + '.' + ex[0]; });
   const cv = A.cv = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
   const crop = (im, fx, fy, fw, fh) => { const W = im.naturalWidth, H = im.naturalHeight, c = cv(fw * W, fh * H); c.getContext('2d').drawImage(im, fx * W, fy * H, fw * W, fh * H, 0, 0, c.width, c.height); return c; };
   function trim(c) {
@@ -1035,7 +1035,7 @@ function startHost(V) {
   }
 
   /* ---------- 반짝이 (불꽃, 꽃잎, 바람) 한꺼번에 그리기 ---------- */
-  const SPN = 2400;
+  const SPN = 3600;
   const spGeo = new THREE.BufferGeometry();
   const spPos = new Float32Array(SPN * 3), spCol = new Float32Array(SPN * 3), spA = new Float32Array(SPN), spS = new Float32Array(SPN);
   const spV = new Float32Array(SPN * 3), spL = new Float32Array(SPN), spM = new Float32Array(SPN), spG = new Float32Array(SPN);
@@ -2171,6 +2171,7 @@ function startHost(V) {
       u.head.rotation.x = p.bumpT > 0 ? Math.sin(t * 18) * 0.25 : 0;
       if (u.card) { u.card.position.y = 0.15 + (cheer ? Math.abs(Math.sin(t * 8 + p.x)) * 0.35 : 0); u.card.material.rotation = -(p.sBank || 0) * 0.3 + (p.bumpT > 0 ? Math.sin(t * 18) * 0.2 : 0); }
       if (p.shadow) { const land = stages.length && p.z > stages[5].z0 - 25 && p.z < 1; p.shadow.visible = land && !lobby && !(FX && FX.shadow); p.shadow.position.set(p.x + pcx, 0.12, p.z); p.shadow.material.opacity = clamp(0.45 - p.y / 50, 0.08, 0.4); const s = 3.5 + p.y * 0.12; p.shadow.scale.set(s, s, 1); }
+      if (!lobby && Math.random() < 0.2) { const s = Math.random() < 0.5 ? -1 : 1; spark(p.x + pcx + s * 1.8, p.y + 0.2, p.z + 1.4, (Math.random() - 0.5) * 0.6, -0.4 - Math.random() * 0.6, 1.5, ['#fff6c8', '#ffffff', '#ffd6f0', '#c8ecff'][Math.floor(Math.random() * 4)], 0.9, 0.32); }
       if (!lobby && p.boostT > 0 && Math.random() < 0.6) for (const s of [-1, 1]) { spark(p.x + pcx + s * 1.9, p.y + 0.3, p.z + 1.6, 0, 0, 6, '#ffffff', 0.45, 0.45); }
       if (p.pop) { p.popT -= dt; p.pop.position.y = 5 + (1 - p.popT) * 1.5; p.pop.material.opacity = clamp(p.popT * 2, 0, 1); if (p.popT <= 0) { p.mesh.remove(p.pop); p.pop = null; } }
     }
