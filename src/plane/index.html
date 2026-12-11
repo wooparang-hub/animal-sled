@@ -181,7 +181,7 @@ input{font:inherit}
 </div>
 
 <style>
-#pad{position:fixed;inset:0;display:flex;flex-direction:column;background:linear-gradient(#6ec3ff,#bfe6ff 60%,#fff 60%);padding:max(16px,env(safe-area-inset-top)) 18px max(16px,env(safe-area-inset-bottom))}
+#pad{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--padbg,linear-gradient(#6ec3ff,#bfe6ff 60%,#fff 60%));background-size:cover;background-position:center top;padding:max(16px,env(safe-area-inset-top)) 18px max(16px,env(safe-area-inset-bottom))}
 #pad section{flex:1;display:flex;flex-direction:column;gap:10px;overflow:auto}
 #pad h1{margin:4px 0 0;color:#fff;font-weight:400;font-size:32px;text-align:center;text-shadow:0 3px 0 var(--deep)}
 #pad label{color:#fff;font-size:20px;text-shadow:0 2px 0 var(--deep)}
@@ -191,6 +191,9 @@ input{font:inherit}
 #papers button,.pick button{padding:8px 0 6px;display:flex;flex-direction:column;align-items:center;gap:4px;min-height:80px;font-size:15px}
 #papers button i{width:40px;height:40px;border-radius:6px;background:var(--d);box-shadow:inset 0 -5px 0 rgba(0,0,0,.15);transform:rotate(45deg) scale(.82)}
 .pick button i{font-style:normal;font-size:30px;line-height:1.2}
+.pick button img{width:48px;height:48px;object-fit:contain}
+#preview{display:flex;justify-content:center}#preview img{height:150px;filter:drop-shadow(0 4px 6px rgba(0,0,0,.25))}
+.me .big img{width:84px;height:84px;object-fit:contain}
 .pick button i.sw{width:34px;height:34px;border-radius:50%;background:var(--d);box-shadow:inset 0 -4px 0 rgba(0,0,0,.2)}
 #rndBtn{font-size:20px}
 #papers button[aria-pressed=true],.pick button[aria-pressed=true]{background:var(--hot);color:#fff;box-shadow:0 4px 0 #c4456a}
@@ -266,9 +269,12 @@ body.flying #btns button{min-height:0;height:68px;width:68px;margin-right:8px;pa
     <input id="nameIn" maxlength="8" autocomplete="off" placeholder="이름 (8글자까지)">
     <label>내 종이비행기 종이</label>
     <div id="papers"></div>
-    <label>내 머리 모양</label>
+    <div id="preview" hidden></div>
+    <label id="chL" hidden>내 캐릭터</label>
+    <div class="pick" id="chars" hidden></div>
+    <label id="hairL">내 머리 모양</label>
     <div class="pick" id="hairs"></div>
-    <label>머리 색</label>
+    <label id="hcL">머리 색</label>
     <div class="pick" id="hcs"></div>
     <label>모자 · 머리 장식</label>
     <div class="pick" id="hats"></div>
@@ -323,17 +329,133 @@ const PAPERS = [
 const PD = Object.fromEntries(PAPERS.map(k => [k.id, k]));
 PD.gold = {id:'gold', name:'금색', c:'#ffe39a', line:'#e0a800', mg:'#e0a800'};
 const HAIRS = [{id:'short', name:'짧은 머리', e:'👦'}, {id:'long', name:'긴 머리', e:'👩'}, {id:'pig', name:'양갈래', e:'👧'}, {id:'curl', name:'곱슬', e:'🧑‍🦱'},
-  {id:'bob', name:'단발', e:'💇'}, {id:'pony', name:'포니테일', e:'👱‍♀️'}, {id:'spike', name:'삐죽 머리', e:'🦔'}];
+  {id:'bob', name:'단발', e:'💇'}, {id:'pony', name:'포니테일', e:'👱‍♀️'}, {id:'spike', name:'삐죽 머리', e:'🦔'}, {id:'braid', name:'땋은 머리', e:'👧'}];
 const HD = Object.fromEntries(HAIRS.map(k => [k.id, k]));
 const HAIRCOLS = [{name:'검정', c:'#1e1a1a'}, {name:'갈색', c:'#4a2f20'}, {name:'밤색', c:'#7a4a2a'}, {name:'금발', c:'#e8c15a'}, {name:'분홍', c:'#ff8fb8'}, {name:'파랑', c:'#4f9dff'}, {name:'보라', c:'#9b6bff'}, {name:'초록', c:'#3fbf6a'}];
 const HATS = [{id:'grad', name:'학사모', e:'🎓'}, {id:'crown', name:'왕관', e:'👑'}, {id:'flower', name:'꽃 머리띠', e:'🌸'}, {id:'cat', name:'고양이 귀', e:'🐱'},
   {id:'bunny', name:'토끼 귀', e:'🐰'}, {id:'ribbon', name:'큰 리본', e:'🎀'}, {id:'cap', name:'야구 모자', e:'🧢'}, {id:'beanie', name:'방울 모자', e:'🧶'},
-  {id:'pilot', name:'비행사', e:'🥽'}, {id:'wizard', name:'마법사', e:'🧙'}, {id:'chick', name:'병아리', e:'🐥'}, {id:'horn', name:'유니콘', e:'🦄'}];
+  {id:'pilot', name:'비행사', e:'🥽'}, {id:'wizard', name:'마법사', e:'🧙'}, {id:'chick', name:'병아리', e:'🐥'}, {id:'horn', name:'유니콘', e:'🦄'},
+  {id:'straw', name:'밀짚모자', e:'👒'}, {id:'none', name:'없음', e:'🙂'}];
 const HTD = Object.fromEntries(HATS.map(k => [k.id, k]));
 const GLASSES = [{id:'none', name:'없음', e:'🙂'}, {id:'round', name:'동그란 안경', e:'👓'}, {id:'sun', name:'선글라스', e:'🕶️'}, {id:'star', name:'별 안경', e:'⭐'}];
 const GLD = Object.fromEntries(GLASSES.map(k => [k.id, k]));
-const lookOf = o => { o = o || {}; return {hair:HD[o.hair] ? o.hair : 'short', hc:HAIRCOLS[o.hc] ? +o.hc : 0, hat:HTD[o.hat] ? o.hat : 'grad', gl:GLD[o.gl] ? o.gl : 'none'}; };
-const randLook = () => ({hair:HAIRS[Math.floor(Math.random() * HAIRS.length)].id, hc:Math.floor(Math.random() * HAIRCOLS.length), hat:HATS[Math.floor(Math.random() * HATS.length)].id, gl:GLASSES[Math.floor(Math.random() * GLASSES.length)].id});
+// 그림 캐릭터 (img/characters 그림의 칸 위치와 얼굴 자리: 0~1 비율)
+const CHARS = [
+  {id:'boy', name:'남자아이', e:'👦', c:0, r:0, top:0.07, eye:0.37, cx:0.49, hw:0.62},
+  {id:'girl', name:'여자아이', e:'👧', c:1, r:0, top:0.08, eye:0.39, cx:0.49, hw:0.64},
+  {id:'cat', name:'고양이', e:'🐱', c:2, r:0, top:0.24, eye:0.45, cx:0.5, hw:0.56},
+  {id:'dog', name:'강아지', e:'🐶', c:3, r:0, top:0.12, eye:0.45, cx:0.5, hw:0.62},
+  {id:'leaf', name:'숲 요정', e:'🌿', c:0, r:1, top:0.28, eye:0.49, cx:0.48, hw:0.62},
+  {id:'bunny', name:'토끼', e:'🐰', c:1, r:1, top:0.36, eye:0.53, cx:0.5, hw:0.5},
+  {id:'bear', name:'곰', e:'🐻', c:2, r:1, top:0.22, eye:0.54, cx:0.5, hw:0.58},
+  {id:'chick', name:'병아리', e:'🐥', c:3, r:1, top:0.26, eye:0.56, cx:0.5, hw:0.56},
+  {id:'me', name:'나 꾸미기', e:'🙂', me:true, top:0.16, eye:0.47, cx:0.5, hw:0.5}];
+const CHD = Object.fromEntries(CHARS.map(k => [k.id, k]));
+const ART_HAIRS = ['pig', 'curl', 'pony', 'spike', 'braid'], ART_HATS = ['none', 'grad', 'straw', 'ribbon', 'flower'];
+const HAIRMAP = {short:'spike', long:'braid', bob:'curl'};
+const lookOf = o => { o = o || {}; return {ch:CHD[o.ch] ? o.ch : 'me', hair:HD[o.hair] ? o.hair : 'short', hc:HAIRCOLS[o.hc] ? +o.hc : 0, hat:HTD[o.hat] ? o.hat : 'grad', gl:GLD[o.gl] ? o.gl : 'none'}; };
+const pickOne = a => a[Math.floor(Math.random() * a.length)];
+const randLook = () => ART.ok ? {ch:pickOne(CHARS).id, hair:pickOne(ART_HAIRS), hc:Math.floor(Math.random() * HAIRCOLS.length), hat:pickOne(ART_HATS), gl:pickOne(GLASSES).id}
+  : {ch:'me', hair:pickOne(HAIRS).id, hc:Math.floor(Math.random() * HAIRCOLS.length), hat:pickOne(HATS.filter(h => h.id !== 'straw')).id, gl:pickOne(GLASSES).id};
+
+/* =================== 그림 파일: 이 html과 같은 곳의 img 폴더 (있으면 그림으로, 없으면 3D로 그려요) =================== */
+const ART = (() => {
+  const A = {ok:false, chars:{}, items:{}, plane:null, cbs:[], thumbs:{}};
+  A.ready = cb => { if (A.ok) cb(); else A.cbs.push(cb); };
+  A.load = n => new Promise(res => { const ex = ['png', 'jpg', 'jpeg', 'webp']; let i = 0; const im = new Image(); im.onload = () => res(im); im.onerror = () => { if (++i < ex.length) im.src = './img/' + n + '.' + ex[i]; else res(null); }; im.src = './img/' + n + '.' + ex[0]; });
+  const cv = A.cv = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
+  const crop = (im, fx, fy, fw, fh) => { const W = im.naturalWidth, H = im.naturalHeight, c = cv(fw * W, fh * H); c.getContext('2d').drawImage(im, fx * W, fy * H, fw * W, fh * H, 0, 0, c.width, c.height); return c; };
+  function trim(c) {
+    const w = c.width, h = c.height, a = c.getContext('2d').getImageData(0, 0, w, h).data; let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (a[(y * w + x) * 4 + 3] > 20) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) return c; const o = cv(x1 - x0 + 1, y1 - y0 + 1); o.getContext('2d').drawImage(c, -x0, -y0); return o;
+  }
+  // 가장자리에서부터 배경색만 지워요 (안경알처럼 안쪽에 갇힌 밝은 곳은 그대로)
+  function keyOut(c, test) {
+    const w = c.width, h = c.height, x = c.getContext('2d'), d = x.getImageData(0, 0, w, h), a = d.data, seen = new Uint8Array(w * h), st = [];
+    for (let i = 0; i < w; i++) st.push(i, (h - 1) * w + i);
+    for (let j = 0; j < h; j++) st.push(j * w, j * w + w - 1);
+    while (st.length) {
+      const q = st.pop(); if (seen[q]) continue; seen[q] = 1; const o = q * 4;
+      if (!test(a[o], a[o + 1], a[o + 2])) continue;
+      a[o + 3] = 0; const px = q % w;
+      if (px > 0) st.push(q - 1); if (px < w - 1) st.push(q + 1); if (q >= w) st.push(q - w); if (q < w * (h - 1)) st.push(q + w);
+    }
+    for (let q = 0; q < w * h; q++) if (a[q * 4 + 3] && ((q % w > 0 && !a[q * 4 - 1]) || (q % w < w - 1 && !a[q * 4 + 7]) || (q >= w && !a[(q - w) * 4 + 3]) || (q < w * (h - 1) && !a[(q + w) * 4 + 3]))) a[q * 4 + 3] = 140;
+    x.putImageData(d, 0, 0); return trim(c);
+  }
+  // 소품 그림 칸: 4줄 × 3칸
+  const ITEM_AT = {pig:[0, 0], curl:[1, 0], pony:[2, 0], spike:[3, 0], braid:[0, 1], round:[1, 1], sun:[2, 1], star:[3, 1], grad:[0, 2], straw:[1, 2], ribbon:[2, 2], flower:[3, 2]};
+  const IX = [72, 403, 733, 1063], IY = [163, 568, 975], ISZ = 296, IIN = 30;
+  const CX = [38, 386, 733, 1081], CY = [350, 762], CW = 314, CH = 325, CIN = 22;
+  A.start = () => Promise.all([A.load('characters'), A.load('items'), A.load('plane')]).then(([ch, it, pl]) => {
+    try {
+      if (ch) for (const k of CHARS) if (!k.me) A.chars[k.id] = crop(ch, (CX[k.c] + CIN) / 1434, (CY[k.r] + CIN) / 1434, (CW - CIN * 2) / 1434, (CH - CIN * 2) / 1434);
+      if (it) for (const [id, [c, r]] of Object.entries(ITEM_AT)) {
+        const cc = crop(it, (IX[c] + IIN) / 1434, (IY[r] + IIN) / 1434, (ISZ - IIN * 2) / 1434, (ISZ - IIN * 2) / 1434);
+        const d = cc.getContext('2d').getImageData(2, 2, 1, 1).data, br = d[0], bg = d[1], bb = d[2];
+        A.items[id] = keyOut(cc, (r2, g2, b2) => Math.abs(r2 - br) + Math.abs(g2 - bg) + Math.abs(b2 - bb) < 70);
+      }
+      if (pl) {
+        const c = crop(pl, 0, 0, 1, 1), x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(c.width * 0.88, c.height * 0.88, c.width, c.height);
+        A.plane = keyOut(c, (r2, g2, b2) => r2 + g2 + b2 < 110);
+      }
+    } catch (err) { console.error('그림 자르기 실패', err); }
+    A.ok = !!(ch && it);
+    if (A.ok) { const l = A.cbs; A.cbs = []; for (const cb of l) try { cb(); } catch (err) { console.error(err); } }
+    return A.ok;
+  });
+  const rr = (x, a, b, w, h, r) => { x.beginPath(); if (x.roundRect) x.roundRect(a, b, w, h, r); else x.rect(a, b, w, h); };
+  // "나 꾸미기" 얼굴: 피부·눈·볼을 그리고 고른 머리 그림을 씌워요
+  function drawMe(x, ix, iy, iw, ih, L, shirt) {
+    const g = x.createLinearGradient(0, iy, 0, iy + ih); g.addColorStop(0, '#fbf3e4'); g.addColorStop(1, '#f1e4cc'); x.fillStyle = g; x.fillRect(ix, iy, iw, ih);
+    const cx = ix + iw / 2, fy = iy + ih * 0.47, rx = iw * 0.21, ry = ih * 0.24;
+    const hair = A.items[HAIRMAP[L.hair] || L.hair] || A.items.spike, hc = (HAIRCOLS[L.hc] || HAIRCOLS[0]).c;
+    let hw = 0, hh = 0, hx = 0, hy = 0;
+    if (hair) { hw = iw * 0.8; hh = hw * hair.height / hair.width; hx = cx - hw / 2; hy = fy - ry * 1.32; }
+    const tint = () => { const t = cv(hair.width, hair.height), tx = t.getContext('2d'); tx.drawImage(hair, 0, 0); tx.globalCompositeOperation = 'multiply'; tx.fillStyle = hc; tx.globalAlpha = 0.85; tx.fillRect(0, 0, t.width, t.height); tx.globalAlpha = 1; tx.globalCompositeOperation = 'screen'; tx.fillStyle = 'rgba(60,50,40,.35)'; tx.fillRect(0, 0, t.width, t.height); tx.globalCompositeOperation = 'destination-in'; tx.drawImage(hair, 0, 0); return t; };
+    const th = hair ? tint() : null;
+    if (th) { x.save(); x.beginPath(); x.rect(hx, fy, hw, hh); x.clip(); x.drawImage(th, hx, hy, hw, hh); x.restore(); } // 뒷머리
+    x.fillStyle = shirt; rr(x, cx - iw * 0.36, iy + ih * 0.8, iw * 0.72, ih * 0.4, iw * 0.18); x.fill();
+    x.fillStyle = '#f3c9a6'; x.fillRect(cx - iw * 0.06, fy + ry * 0.7, iw * 0.12, ih * 0.14);
+    x.fillStyle = '#fbdcc2'; x.beginPath(); x.ellipse(cx, fy, rx, ry, 0, 0, Math.PI * 2); x.fill();
+    x.strokeStyle = 'rgba(150,100,70,.45)'; x.lineWidth = 2; x.stroke();
+    for (const s of [-1, 1]) {
+      x.fillStyle = '#3a2a22'; x.beginPath(); x.ellipse(cx + s * rx * 0.42, fy + ry * 0.05, rx * 0.12, ry * 0.15, 0, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#fff'; x.beginPath(); x.arc(cx + s * rx * 0.42 + rx * 0.04, fy - ry * 0.02, rx * 0.045, 0, Math.PI * 2); x.fill();
+      x.fillStyle = 'rgba(255,130,130,.35)'; x.beginPath(); x.ellipse(cx + s * rx * 0.62, fy + ry * 0.34, rx * 0.17, ry * 0.08, 0, 0, Math.PI * 2); x.fill();
+    }
+    x.strokeStyle = '#a0524a'; x.lineWidth = 2.5; x.beginPath(); x.arc(cx, fy + ry * 0.3, rx * 0.22, 0.2, Math.PI - 0.2); x.stroke();
+    if (th) x.drawImage(th, hx, hy, hw, hh);
+  }
+  // 캐릭터 카드: 그림 + 친구 색 테두리 + 안경 + 모자 (위쪽은 모자 자리로 비워 둬요)
+  const CARD_W = 256, CARD_H = 340, TOPR = 84, cards = {};
+  A.cardAspect = CARD_H / CARD_W;
+  A.card = (L, shirt, teacher) => {
+    L = lookOf(L); if (teacher) L = {ch:'me', hair:'spike', hc:1, hat:'none', gl:'round'};
+    const key = [L.ch, L.hair, L.hc, L.hat, L.gl, shirt, teacher ? 1 : 0].join('|'); if (cards[key]) return cards[key];
+    const c = cv(CARD_W, CARD_H), x = c.getContext('2d'), k = CHD[L.ch] || CHD.me;
+    const bx = 6, by = TOPR, bw = CARD_W - 12, bh = CARD_H - TOPR - 6, ix = bx + 10, iy = by + 10, iw = bw - 20, ih = bh - 20;
+    x.fillStyle = '#fffaf0'; rr(x, bx, by, bw, bh, 30); x.fill();
+    x.save(); rr(x, ix, iy, iw, ih, 22); x.clip();
+    if (k.me || !A.chars[k.id]) drawMe(x, ix, iy, iw, ih, L, shirt); else x.drawImage(A.chars[k.id], ix, iy, iw, ih);
+    x.restore();
+    x.lineWidth = 7; x.strokeStyle = teacher ? '#e0a800' : shirt; rr(x, bx + 3.5, by + 3.5, bw - 7, bh - 7, 27); x.stroke();
+    const hx = ix + k.cx * iw, hw = k.hw * iw, top = iy + k.top * ih;
+    const put = (im, w, cxp, cyp) => { const h = w * im.height / im.width; x.drawImage(im, cxp - w / 2, cyp - h / 2, w, h); return h; };
+    const gi = L.gl !== 'none' && A.items[L.gl]; if (gi) put(gi, hw * 0.92, hx, iy + k.eye * ih);
+    const hi = L.hat !== 'none' && A.items[L.hat];
+    if (hi) {
+      if (L.hat === 'grad') { const w = hw * 1.12, h = w * hi.height / hi.width; put(hi, w, hx, top - h * 0.18); }
+      else if (L.hat === 'straw') { const w = hw * 1.25, h = w * hi.height / hi.width; put(hi, w, hx, top - h * 0.05); }
+      else if (L.hat === 'ribbon') { const w = hw * 0.5; put(hi, w, hx + hw * 0.3, top + w * 0.12); }
+      else if (L.hat === 'flower') { const w = hw * 1.02, h = w * hi.height / hi.width; put(hi, w, hx, top + h * 0.15); }
+    }
+    return cards[key] = c;
+  };
+  A.thumb = (id, from) => A.thumbs[id] || (A.thumbs[id] = (() => { const im = from[id]; if (!im) return ''; const s = 96 / Math.max(im.width, im.height), c = cv(im.width * s, im.height * s); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return c.toDataURL(); })());
+  return A;
+})();
 const CLASSES = [
   {c:'#ff5a4e', l1:'1반 화이팅!', l2:'졸업 축하해'}, {c:'#ff9f1c', l1:'멋진 2반', l2:'졸업 축하해'},
   {c:'#e6b800', l1:'빛나는 3반', l2:'꿈을 향해'}, {c:'#27ae60', l1:'4반 최고!', l2:'졸업 축하해'},
@@ -439,6 +561,7 @@ else if (isPhone && !Q.has('tv')) {
   document.getElementById('gateTv').onclick = () => { g.hidden = true; startHost(); };
 }
 else startHost();
+ART.start();
 
 /* =================== 폰 조종기 =================== */
 function startPad() {
@@ -450,16 +573,28 @@ function startPad() {
   let paper = PD[saved.paper] && saved.paper !== 'gold' ? saved.paper : 'note';
   let look = lookOf(saved.look || {hair:saved.hair});
   $('#nameIn').value = saved.name || '';
+  const ico = (k, from) => { const u = ART.ok && from && ART.thumb(k.id, from); return u ? `<img src="${u}" alt="">` : `<i>${k.e}</i>`; };
   const drawPick = () => {
+    const art = ART.ok, me = !art || look.ch === 'me';
+    if (art && HAIRMAP[look.hair]) look.hair = HAIRMAP[look.hair];
+    if (art && !ART_HATS.includes(look.hat)) look.hat = 'grad';
     $('#papers').innerHTML = PAPERS.map(k => `<button data-k="${k.id}" aria-pressed="${k.id === paper}"><i style="--d:${k.c}"></i>${k.name}</button>`).join('');
-    $('#hairs').innerHTML = HAIRS.map(k => `<button data-v="${k.id}" aria-pressed="${k.id === look.hair}"><i>${k.e}</i>${k.name}</button>`).join('');
+    $('#chL').hidden = $('#chars').hidden = $('#preview').hidden = !art;
+    if (art) {
+      $('#chars').innerHTML = CHARS.map(k => `<button data-v="${k.id}" aria-pressed="${k.id === look.ch}">${ico(k, ART.chars)}${k.name}</button>`).join('');
+      $('#preview').innerHTML = `<img src="${ART.card(look, '#ff6f91').toDataURL()}" alt="내 캐릭터">`;
+    }
+    $('#hairL').hidden = $('#hairs').hidden = $('#hcL').hidden = $('#hcs').hidden = !me;
+    $('#hairs').innerHTML = (art ? ART_HAIRS.map(id => HD[id]) : HAIRS.filter(h => h.id !== 'braid')).map(k => `<button data-v="${k.id}" aria-pressed="${k.id === look.hair}">${ico(k, art && ART.items)}${k.name}</button>`).join('');
     $('#hcs').innerHTML = HAIRCOLS.map((k, i) => `<button data-v="${i}" aria-pressed="${i === look.hc}"><i class="sw" style="--d:${k.c}"></i>${k.name}</button>`).join('');
-    $('#hats').innerHTML = HATS.map(k => `<button data-v="${k.id}" aria-pressed="${k.id === look.hat}"><i>${k.e}</i>${k.name}</button>`).join('');
-    $('#gls').innerHTML = GLASSES.map(k => `<button data-v="${k.id}" aria-pressed="${k.id === look.gl}"><i>${k.e}</i>${k.name}</button>`).join('');
+    $('#hats').innerHTML = (art ? ART_HATS.map(id => HTD[id]) : HATS.filter(h => h.id !== 'straw')).map(k => `<button data-v="${k.id}" aria-pressed="${k.id === look.hat}">${ico(k, art && ART.items)}${k.name}</button>`).join('');
+    $('#gls').innerHTML = GLASSES.map(k => `<button data-v="${k.id}" aria-pressed="${k.id === look.gl}">${ico(k, art && ART.items)}${k.name}</button>`).join('');
   };
   drawPick();
+  ART.ready(drawPick);
+  ART.load('bg_coral').then(im => { if (im) document.body.style.setProperty('--padbg', `linear-gradient(rgba(255,255,255,.15), rgba(255,255,255,.75) 55%, #fff 75%), url("${im.src}")`); });
   $('#papers').onclick = e => { const b = e.target.closest('button'); if (b) { paper = b.dataset.k; drawPick(); } };
-  for (const [id, key] of [['#hairs', 'hair'], ['#hcs', 'hc'], ['#hats', 'hat'], ['#gls', 'gl']]) $(id).onclick = e => { const b = e.target.closest('button'); if (b) { look[key] = key === 'hc' ? +b.dataset.v : b.dataset.v; drawPick(); } };
+  for (const [id, key] of [['#chars', 'ch'], ['#hairs', 'hair'], ['#hcs', 'hc'], ['#hats', 'hat'], ['#gls', 'gl']]) $(id).onclick = e => { const b = e.target.closest('button'); if (b) { look[key] = key === 'hc' ? +b.dataset.v : b.dataset.v; drawPick(); } };
   $('#rndBtn').onclick = () => { look = randLook(); paper = PAPERS[Math.floor(Math.random() * PAPERS.length)].id; drawPick(); };
 
   let net = null, phase = 'lobby', sensor = null, offset = 0, btn = 0, up = 0, dn = 0, lastSent = 9, lastF = -1, lastT = 0, gotSensor = false;
@@ -554,7 +689,7 @@ function startPad() {
     try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); } catch (_) {}
     setTimeout(() => { if (!gotSensor) $('#tiltTip').textContent = '이 폰은 기울이기가 안 돼요. ◀ ▶ 버튼으로 조종해요'; }, 2500);
     document.documentElement.style.setProperty('--d', PD[paper].c);
-    $('#meE').textContent = HTD[look.hat].e;
+    if (ART.ok) $('#meE').innerHTML = `<img src="${ART.card(look, '#ff6f91').toDataURL()}" alt="">`; else $('#meE').textContent = HTD[look.hat].e;
     $('#meN').textContent = name;
     $('#padMsg').textContent = '연결하는 중…';
     $('#joinBtn').disabled = true;
@@ -667,6 +802,53 @@ function startHost(V) {
           c += (vec3(st) + vec3(0.55, 0.6, 0.95) * neb * 0.22) * uStar * up; }
         gl_FragColor = vec4(c, 1.0); }`}));
   skyDome.renderOrder = -10; scene.add(skyDome);
+  // 구간마다 수채화 배경 그림 (이름, 구간, 구간 안 위치, 그림 속 지평선 높이: 위에서부터 비율)
+  const BG = (() => {
+    const LIST = [['playground', 0, 0, 0.42], ['field', 1, 0.4, 0.47], ['field2', 1, 0.75, 0.5], ['forest', 2, 0, 0.6], ['village', 2, 0.35, 0.43], ['village2', 2, 0.7, 0.36],
+      ['fjord', 3, 0, 0.6], ['sea', 4, 0, 0.39], ['sunset', 4, 0.5, 0.55], ['dusk', 5, 0, 0.52], ['night', 5, 0.4, 0.62]];
+    const tex = {}, info = {}, black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+    const avg = (x, w, y0, y1) => { try { const d = x.getImageData(0, y0, w, Math.max(1, y1 - y0)).data; let r = 0, g = 0, b = 0, n = 0; for (let i = 0; i < d.length; i += 16) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; } return new THREE.Color(r / n / 255, g / n / 255, b / n / 255); } catch (_) { return null; } };
+    const want = n => { if (n in tex) return; tex[n] = null; ART.load('bg_' + n).then(im => {
+      if (!im) { tex[n] = false; return; }
+      const sc = Math.min(1, (VIEW ? 1024 : 1600) / im.naturalWidth), c = ART.cv(im.naturalWidth * sc, im.naturalHeight * sc), x = c.getContext('2d'); x.drawImage(im, 0, 0, c.width, c.height);
+      const L = LIST.find(l => l[0] === n), hy = Math.round(c.height * L[3]);
+      info[n] = {asp:c.width / c.height, hv:1 - L[3], hor:avg(x, c.width, hy - 6, hy + 6) || new THREE.Color(0xcfe9ff), top:avg(x, c.width, 0, 10) || new THREE.Color(0x4aa3f0)};
+      const t = new THREE.CanvasTexture(c); t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; tex[n] = t; }); };
+    const U = {tA:{value:black}, tB:{value:black}, uK:{value:0}, uAA:{value:1.78}, uAB:{value:1.78}, uHA:{value:0.5}, uHB:{value:0.5}, uScr:{value:1.78}, uHy:{value:0.5}, uPx:{value:0}, uZ:{value:1.12}};
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({uniforms:U, depthTest:false, depthWrite:false, fog:false,
+      vertexShader:'varying vec2 vS; void main(){ vS = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.9999, 1.0); }',
+      fragmentShader:`uniform sampler2D tA; uniform sampler2D tB; uniform float uK; uniform float uAA; uniform float uAB; uniform float uHA; uniform float uHB; uniform float uScr; uniform float uHy; uniform float uPx; uniform float uZ; varying vec2 vS;
+        vec3 samp(sampler2D t, float ia, float hv) {
+          vec2 sc = ia > uScr ? vec2(uScr / ia, 1.0) : vec2(1.0, ia / uScr); sc /= uZ;
+          float x0 = clamp(0.5 - 0.5 * sc.x + uPx, 0.0, 1.0 - sc.x), y0 = clamp(hv - uHy * sc.y, 0.0, 1.0 - sc.y);
+          return texture2D(t, vec2(x0 + vS.x * sc.x, y0 + vS.y * sc.y)).rgb; }
+        void main(){ gl_FragColor = vec4(mix(samp(tA, uAA, uHA), samp(tB, uAB, uHB), uK), 1.0); }`}));
+    mesh.frustumCulled = false; mesh.renderOrder = -20; mesh.visible = false; scene.add(mesh);
+    want(LIST[0][0]);
+    const fwd = new THREE.Vector3(), v = new THREE.Vector3(), hor = new THREE.Color(), top = new THREE.Color();
+    return {get on() { return mesh.visible; }, hor, top,
+      frame(z, lobby) {
+        let i = 0, k = 1;
+        if (stages.length && !lobby) {
+          const zs = LIST.map(l => { const st = stages[l[1]]; return st.z0 - l[2] * (st.z0 - st.z1); });
+          while (i + 1 < LIST.length && z <= zs[i + 1]) i++;
+          k = clamp((zs[i] - z) / 60, 0, 1);
+          if (i + 1 < LIST.length && zs[i + 1] - z > -90) want(LIST[i + 1][0]);
+        }
+        const cur = LIST[i][0], prev = i > 0 ? LIST[i - 1][0] : cur; want(cur); if (i > 0) want(prev);
+        let a = tex[prev] ? prev : cur, b = tex[cur] ? cur : a; if (!tex[a]) a = b;
+        if (!tex[b]) { mesh.visible = false; return false; }
+        if (a === b) k = 1;
+        mesh.visible = true;
+        U.tA.value = tex[a]; U.tB.value = tex[b]; U.uK.value = k; U.uAA.value = info[a].asp; U.uAB.value = info[b].asp; U.uHA.value = info[a].hv; U.uHB.value = info[b].hv;
+        hor.copy(info[a].hor).lerp(info[b].hor, k); top.copy(info[a].top).lerp(info[b].top, k);
+        const sz = renderer.getSize(v); U.uScr.value = sz.x / Math.max(1, sz.y);
+        camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
+        v.copy(camera.position).addScaledVector(fwd, 1000).project(camera); U.uHy.value = clamp(v.y * 0.5 + 0.5, 0.05, 0.95);
+        U.uPx.value = Math.atan2(fwd.x, -fwd.z) * 0.12;
+        return true;
+      }};
+  })();
 
   const SPHL = new THREE.SphereGeometry(1, 10, 8), SPH = new THREE.SphereGeometry(1, 18, 14), BOX = new THREE.BoxGeometry(1, 1, 1);
   const CYL = new THREE.CylinderGeometry(1, 1, 1, 14), CONE = new THREE.ConeGeometry(1, 1, 12);
@@ -689,6 +871,11 @@ function startHost(V) {
     const k = PD[id] || PAPERS[0];
     return paperTexC[id] = canvasTex(256, 256, (x) => {
       x.fillStyle = k.c; x.fillRect(0, 0, 256, 256);
+      if (ART.plane) { // 수채화 별무늬 종이에 고른 종이 색을 살짝 입혀요
+        const im = ART.plane, sw = im.width * 0.46, sh = im.height * 0.5; x.drawImage(im, im.width * 0.3, im.height * 0.22, sw, sh, 0, 0, 256, 256);
+        if (id !== 'note') { x.globalCompositeOperation = 'multiply'; x.globalAlpha = 0.45; x.fillStyle = k.c; x.fillRect(0, 0, 256, 256); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; }
+        return;
+      }
       for (let i = 0; i < 700; i++) { x.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,.10)' : 'rgba(0,0,0,.035)'; x.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 4, 1); }
       if (k.line) { x.strokeStyle = k.line; x.lineWidth = 2; for (let y = 22; y < 256; y += 17) { x.beginPath(); x.moveTo(0, y); x.lineTo(256, y); x.stroke(); } x.strokeStyle = k.mg; x.beginPath(); x.moveTo(0, 60); x.lineTo(256, 60); x.stroke(); }
       if (k.chk) { x.fillStyle = k.chk; x.globalAlpha = 0.3; for (let i = 0; i < 256; i += 32) { x.fillRect(i, 0, 14, 256); x.fillRect(0, i, 256, 14); } x.globalAlpha = 1; }
@@ -729,7 +916,7 @@ function startHost(V) {
     // 머리 모양
     const hm = part(HAIRG, hc, 0, 0.02, 0.04, 0.47, 0.47, 0.47, head); hm.rotation.x = 0.55;
     if (hair === 'long') { S(head, hc, 0, -0.32, 0.25, 0.42, 1.05, 1.15, 0.5); }
-    else if (hair === 'pig') { for (const s of [-1, 1]) { S(head, hc, s * 0.5, -0.12, 0.18, 0.17, 1, 1.4, 1); S(head, '#ff5c8a', s * 0.46, 0.06, 0.16, 0.08); } }
+    else if (hair === 'pig' || hair === 'braid') { for (const s of [-1, 1]) { S(head, hc, s * 0.5, -0.12, 0.18, 0.17, 1, 1.4, 1); S(head, '#ff5c8a', s * 0.46, 0.06, 0.16, 0.08); } }
     else if (hair === 'curl') { for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; S(head, hc, Math.cos(a) * 0.34, 0.26, 0.1 + Math.sin(a) * 0.32, 0.17); } }
     else if (hair === 'bob') { for (const s of [-1, 1]) S(head, hc, s * 0.36, -0.12, 0.08, 0.22, 1, 1.6, 1.7); S(head, hc, 0, -0.14, 0.26, 0.42, 1.05, 0.75, 0.5); }
     else if (hair === 'pony') { S(head, '#ff5c8a', 0, 0.1, 0.44, 0.08); S(head, hc, 0, -0.22, 0.56, 0.14, 1, 2.6, 1); }
@@ -798,6 +985,21 @@ function startHost(V) {
     g.userData = {head, tas, arms};
     return g;
   }
+  // 탑승자: 그림이 있으면 캐릭터 카드, 없으면 3D 아이 (충돌 판정은 그대로: 위치만으로 계산해요)
+  function makeRider(p) {
+    if (ART.ok) {
+      const t = new THREE.CanvasTexture(ART.card(p.look, p.color, p.teacher)); t.minFilter = THREE.LinearFilter;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({map:t, alphaTest:0.35}));
+      sp.center.set(0.5, 0); const w = 1.75; sp.scale.set(w, w * ART.cardAspect, 1); sp.position.set(0, 0.15, 0.3);
+      const g = new THREE.Group(); g.add(sp); g.userData = {head:new THREE.Object3D(), tas:null, arms:[], card:sp}; return g;
+    }
+    const kid = makeKid(p.look, p.color, hashOf(p.cid), p.teacher); kid.position.set(0, 0.06, 0.25); kid.traverse(o => { if (o.isMesh) o.castShadow = true; }); return kid;
+  }
+  function reRide(p) { if (!p || !p.body) return; p.body.remove(p.kid); p.kid = makeRider(p); p.body.add(p.kid); }
+  ART.ready(() => setTimeout(() => {
+    for (const k in paperTexC) { const t = paperTexC[k], x = t.image.getContext('2d'); delete paperTexC[k]; const n = paperTex(k); x.drawImage(n.image, 0, 0); t.needsUpdate = true; paperTexC[k] = t; }
+    for (const p of players.values()) reRide(p); if (teacher) reRide(teacher);
+  }, 0));
   function makeLabel(text, color) {
     const c = document.createElement('canvas'); c.width = 320; c.height = 84;
     const x = c.getContext('2d');
@@ -815,7 +1017,7 @@ function startHost(V) {
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
     body.add(new THREE.Mesh(PLANEG, planeMat(p.paper)));
     body.add(new THREE.LineSegments(PLANEE, edgeMat));
-    const kid = makeKid(p.look, p.color, hashOf(p.cid), p.teacher); kid.position.set(0, 0.06, 0.25); body.add(kid);
+    const kid = makeRider(p); body.add(kid);
     const lab = makeLabel(p.name, p.color); lab.position.y = 3.6; g.add(lab);
     g.scale.setScalar(p.teacher ? 1.9 : 1.25);
     body.traverse(o => { if (o.isMesh) o.castShadow = true; });
@@ -1719,6 +1921,7 @@ function startHost(V) {
     $('#awards').innerHTML = aw.map(([e, t, p, s]) => p ? `<div class="aw card" style="--c:${p.color}"><i>${e}</i><small>${t}</small><b>${esc(p.name)}</b><small>${s}</small></div>` : '').join('');
     $('#allRes').innerHTML = list.sort((a, b) => (a.ord || 99) - (b.ord || 99)).map((p, i) => `<div class="row" style="--c:${p.color};--d:${PD[p.paper].c}"><b>${i + 1}</b><i class="dot"></i><span>${esc(p.name)}</span><em>💛${p.good} 💌${p.sent}</em></div>`).join('');
   }
+  ART.load('bg_school').then(im => { if (im) { const r = $('#results'); r.style.background = `linear-gradient(rgba(16,24,60,.45), rgba(16,24,60,.7)), url("${im.src}") center/cover`; } });
   function savePhoto() {
     draw();
     const src = renderer.domElement, c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
@@ -1958,6 +2161,7 @@ function startHost(V) {
       for (const a of u.arms) { const tx = cheer ? Math.PI - 0.35 + Math.sin(t * 10 + a.s) * 0.2 : -1.25, tz = cheer ? a.s * 0.4 : a.s * 0.15; a.a.rotation.x += (tx - a.a.rotation.x) * 0.2; a.a.rotation.z += (tz - a.a.rotation.z) * 0.2; }
       u.head.rotation.y = lobby ? 0 : -(v.steer || 0) * 0.4;
       u.head.rotation.x = p.bumpT > 0 ? Math.sin(t * 18) * 0.25 : 0;
+      if (u.card) { u.card.position.y = 0.15 + (cheer ? Math.abs(Math.sin(t * 8 + p.x)) * 0.35 : 0); u.card.material.rotation = -(p.sBank || 0) * 0.3 + (p.bumpT > 0 ? Math.sin(t * 18) * 0.2 : 0); }
       if (p.shadow) { const land = stages.length && p.z > stages[5].z0 - 25 && p.z < 1; p.shadow.visible = land && !lobby && !(FX && FX.shadow); p.shadow.position.set(p.x + pcx, 0.12, p.z); p.shadow.material.opacity = clamp(0.45 - p.y / 50, 0.08, 0.4); const s = 3.5 + p.y * 0.12; p.shadow.scale.set(s, s, 1); }
       if (!lobby && p.boostT > 0 && Math.random() < 0.6) for (const s of [-1, 1]) { spark(p.x + pcx + s * 1.9, p.y + 0.3, p.z + 1.6, 0, 0, 6, '#ffffff', 0.45, 0.45); }
       if (p.pop) { p.popT -= dt; p.pop.position.y = 5 + (1 - p.popT) * 1.5; p.pop.material.opacity = clamp(p.popT * 2, 0, 1); if (p.popT <= 0) { p.mesh.remove(p.pop); p.pop = null; } }
@@ -2005,6 +2209,11 @@ function startHost(V) {
     if (stages.length) { const dz = Math.abs(camera.position.z - (stages[5].z0 + 4)); if (dz < 30) { const k = 1 - dz / 30; near = 90 - 85 * k; far = 430 - 380 * k; scene.fog.color.lerp(cB.setHex(0xffffff), k); } }
     if (phase === 'lobby') { near = 120; far = 600; }
     scene.fog.near = near; scene.fog.far = far;
+    if (BG.frame(focusZ, phase === 'lobby')) {
+      skyDome.visible = sunSpr.visible = moon.visible = moonGlow.visible = false; pal.bg = true;
+      scene.fog.color.copy(BG.hor); if (stages.length) { const dz = Math.abs(camera.position.z - (stages[5].z0 + 4)); if (dz < 30) scene.fog.color.lerp(cB.setHex(0xffffff), 1 - dz / 30); }
+      waterU.uSky.value.copy(BG.top); waterU.uHor.value.copy(BG.hor);
+    } else skyDome.visible = sunSpr.visible = true;
     if (FX) FX.frame(pal);
     { let si = 0, si2 = 0, k2 = 0; if (stages.length && phase !== 'lobby') { si = stages.findIndex(st => focusZ <= st.z0 && focusZ > st.z1); if (si < 0) si = focusZ <= -L ? 5 : 0; const st = stages[si]; si2 = Math.min(5, si + 1); k2 = clamp(((st.z0 - focusZ) / (st.z0 - st.z1) - 0.75) / 0.25, 0, 1); } AMB.frame(si, k2, si2); }
     // 순위표와 폰 알림
@@ -2173,7 +2382,7 @@ function startHost(V) {
           // 햇살 줄기: 해(밤엔 달)가 화면 쪽에 있을 때만
           const D = pal.st > 0.5 ? MOOND : skyU.sunD.value, face = fwd.dot(D);
           v3.copy(camera.position).addScaledVector(D, 1000).project(camera);
-          const edge = Math.max(Math.abs(v3.x), Math.abs(v3.y)), want = face > 0.15 ? clamp((face - 0.15) / 0.35, 0, 1) * clamp((1.6 - edge) / 0.6, 0, 1) * (pal.st > 0.5 ? 0.35 : 0.45) : 0;
+          const edge = Math.max(Math.abs(v3.x), Math.abs(v3.y)), want = face > 0.15 && !pal.bg ? clamp((face - 0.15) / 0.35, 0, 1) * clamp((1.6 - edge) / 0.6, 0, 1) * (pal.st > 0.5 ? 0.35 : 0.45) : 0;
           rayK += (want - rayK) * 0.05; compU.uRay.value = rayK;
           rayM.uniforms.uSun.value.set(v3.x * 0.5 + 0.5, v3.y * 0.5 + 0.5); rayM.uniforms.uAsp.value = W / H;
           compU.uRayC.value.setHex(pal.st > 0.5 ? 0xbfcaff : pal.sun);
