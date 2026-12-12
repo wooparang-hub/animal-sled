@@ -1372,6 +1372,329 @@ function startHost(V) {
     }
     return {build, frame, meshes:{cumMesh, cragMesh, pineMesh, bushMesh, patchMesh, chimMesh}};
   })();
+  /* ---------- 강가 마을: 풀 뜯는 소, 손 흔드는 사람들, 낚시꾼, 오리 가족, 갈대, 연잎, 풀숲, 들꽃, 조약돌 ---------- */
+  const LIFE = (() => {
+    const white = new THREE.Color(0xffffff);
+    const prep = m => { m.frustumCulled = false; m.setColorAt(0, white); m.count = 0; world.add(m); return m; };
+    // 바람에 살랑: 위로 갈수록 많이 흔들려요
+    const sway = (m, amt) => { m.onBeforeCompile = sh => {
+      sh.uniforms.uT = ptU.uT;
+      sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+        float ph = instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.23; float hw = max(position.y, 0.0); hw *= hw;
+        transformed.x += (sin(uT * 2.1 + ph) + 0.5 * sin(uT * 3.7 + ph * 1.7)) * ${amt.toFixed(3)} * hw;
+        transformed.z += cos(uT * 1.7 + ph) * ${(amt * 0.6).toFixed(3)} * hw;
+        #endif`);
+    }; };
+    // 풀잎 다발 모양 (앞뒤 모두 보이게 삼각형을 두 번)
+    let gs = 11; const gr = () => (gs = gs * 16807 % 2147483647) / 2147483647;
+    function blades(n, hMin, hMax, wid, lean, cBase, cTip, extra) {
+      const pos = [], col = [], cb = new THREE.Color(cBase), ct = new THREE.Color(cTip);
+      const tri = (a, b, c, ca, cc) => { pos.push(...a, ...b, ...c, ...a, ...c, ...b); for (const q of [ca, ca, cc, ca, cc, ca]) col.push(q.r, q.g, q.b); };
+      for (let i = 0; i < n; i++) {
+        const a = gr() * Math.PI * 2, h = hMin + gr() * (hMax - hMin), w = wid * (0.7 + gr() * 0.6), d = gr() * 0.22;
+        const bx = Math.cos(a) * d, bz = Math.sin(a) * d, px = -Math.sin(a) * w, pz = Math.cos(a) * w, l = lean * (0.5 + gr());
+        tri([bx - px, 0, bz - pz], [bx + px, 0, bz + pz], [bx + Math.cos(a) * l * h, h, bz + Math.sin(a) * l * h], cb, ct);
+      }
+      if (extra) extra(tri);
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      const nor = new Float32Array(pos.length); for (let i = 1; i < nor.length; i += 3) nor[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      return g;
+    }
+    const bladeMat = amt => { const m = new THREE.MeshLambertMaterial({color:0xffffff, vertexColors:true}); sway(m, amt); return m; };
+    const GRASSN = VIEW ? 1300 : 4200, REEDN = VIEW ? 380 : 1100, FLOWN = VIEW ? 400 : 1300, LILYN = VIEW ? 90 : 240, ROCKN = VIEW ? 120 : 320;
+    const grassMesh = prep(new THREE.InstancedMesh(blades(11, 0.55, 1, 0.08, 0.35, 0x2c6a2a, 0x8fbf5c), bladeMat(0.09), GRASSN));
+    const brown = new THREE.Color(0x6a4326), stem = new THREE.Color(0x5d8a3a);
+    const reedMesh = prep(new THREE.InstancedMesh(blades(9, 0.55, 1, 0.05, 0.22, 0x3f6e32, 0xc8d98a, tri => {
+      for (const [ox, oz, h] of [[0.06, 0.02, 1.08], [-0.08, 0.05, 0.98]]) {
+        tri([ox - 0.015, 0, oz], [ox + 0.015, 0, oz], [ox, h, oz], stem, stem);
+        for (const [dx, dz] of [[0.045, 0], [0, 0.045]]) { tri([ox - dx, h - 0.24, oz - dz], [ox + dx, h - 0.24, oz + dz], [ox + dx, h - 0.02, oz + dz], brown, brown); tri([ox - dx, h - 0.24, oz - dz], [ox + dx, h - 0.02, oz + dz], [ox - dx, h - 0.02, oz - dz], brown, brown); }
+      }
+    }), bladeMat(0.05), REEDN));
+    const flowMesh = prep(new THREE.InstancedMesh(new THREE.SphereGeometry(1, 7, 5), new THREE.MeshLambertMaterial({color:0xffffff, emissive:0x222222}), FLOWN));
+    const lilyMesh = prep(new THREE.InstancedMesh(new THREE.CircleGeometry(1, 14, 0.35, Math.PI * 2 - 0.7).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({color:0xffffff}), LILYN));
+    const lotusMesh = prep(new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 7), new THREE.MeshLambertMaterial({color:0xffffff, emissive:0x331820}), 70));
+    const pebMesh = prep(new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshPhongMaterial({color:0xffffff, flatShading:true, shininess:4, specular:0x111111}), ROCKN));
+
+    // 소: 얼룩소, 누렁소(한우), 갈색소. 머리를 숙여 풀을 뜯다가 가끔 고개를 들어 둘러봐요
+    const COWS = [{b:'#f7f4ee', s:'#26262b', h:'#e9dcc0'}, {b:'#c07a32', s:null, h:'#efe2c2'}, {b:'#8a5a3c', s:'#f4efe6', h:'#efe2c2'}];
+    function cow(kind) {
+      const C = COWS[kind], g = new THREE.Group();
+      S(g, C.b, 0, 1.3, 0, 0.66, 1, 0.92, 1.6); S(g, C.b, 0, 1.36, 0.72, 0.6, 1, 0.92, 0.8); S(g, C.b, 0, 1.4, -0.7, 0.58, 1, 0.95, 0.75);
+      if (C.s) for (const [x, y, z, r, sx, sy, sz] of [[0.5, 1.42, 0.25, 0.34, 0.5, 1, 1.3], [-0.5, 1.28, -0.35, 0.32, 0.5, 1, 1.2], [0.45, 1.12, -0.75, 0.22, 0.5, 1, 1], [-0.48, 1.5, 0.75, 0.26, 0.5, 1, 1.1], [0.05, 1.85, -0.1, 0.32, 1.2, 0.33, 1.3], [-0.2, 1.84, 0.7, 0.2, 1, 0.33, 1]]) S(g, C.s, x, y, z, r, sx, sy, sz);
+      for (const x of [-0.36, 0.36]) for (const z of [-0.75, 0.75]) { part(CYL, C.b, x, 0.47, z, 0.14, 0.9, 0.14, g); part(CYL, '#3a2e2a', x, 0.07, z, 0.155, 0.14, 0.155, g); }
+      S(g, '#f2a7a7', 0, 0.8, 0.45, 0.2, 1, 0.7, 1.1);
+      const tail = new THREE.Group(); tail.position.set(0, 1.72, 1.25); g.add(tail);
+      part(CYL, C.b, 0, -0.48, 0, 0.045, 0.96, 0.045, tail); S(tail, C.s || '#5a3a22', 0, -1.02, 0, 0.11, 0.9, 1.7, 0.9);
+      const hd = new THREE.Group(); hd.position.set(0, 1.55, -0.95); g.add(hd);
+      S(hd, C.b, 0, -0.05, -0.25, 0.37, 0.95, 0.95, 1.2);
+      S(hd, C.b, 0, -0.12, -0.72, 0.31, 0.85, 0.92, 1.25);
+      if (kind === 0) S(hd, C.s, 0.13, 0.04, -0.82, 0.17, 0.75, 0.6, 1);
+      if (kind === 2) S(hd, C.s, 0, 0.12, -0.86, 0.12, 0.8, 0.5, 1.4);
+      S(hd, '#f2b0a8', 0, -0.3, -1.07, 0.23, 1.1, 0.85, 0.8);
+      for (const s of [-1, 1]) {
+        S(hd, '#7a4a4a', s * 0.08, -0.3, -1.26, 0.035);
+        S(hd, '#1a1418', s * 0.22, 0.0, -0.88, 0.055); S(hd, '#ffffff', s * 0.235, 0.025, -0.92, 0.018);
+        const e = S(hd, C.b, s * 0.37, 0.02, -0.6, 0.16, 1.5, 0.5, 0.85); e.rotation.z = s * 0.3;
+        const ei = S(hd, '#f2b0a8', s * 0.38, 0.0, -0.64, 0.1, 1.3, 0.3, 0.6); ei.rotation.z = s * 0.3;
+        part(CONE, C.h, s * 0.17, 0.25, -0.6, 0.06, 0.26, 0.06, hd).rotation.z = -s * 0.5;
+      }
+      part(CYL, '#c0392b', 0, -0.38, -0.3, 0.035, 0.32, 0.035, hd); S(hd, '#ffcf33', 0, -0.56, -0.3, 0.11, 1, 1.1, 1);
+      g.userData = {hd, tail};
+      return g;
+    }
+    // 강가 사람들: 아이, 어른, 밀짚모자 농부. 비행기가 오면 손을 흔들고 깡충깡충
+    const SKINS = ['#ffd9b8', '#f2c49b', '#d9a47a'], HAIRS = ['#2a1d18', '#3d2a1e', '#5a3a22', '#1a1a22', '#8a5a32'];
+    const SHIRTS = ['#ff6b6b', '#4fb0ff', '#ffd166', '#6ee7a0', '#b088ff', '#ff9a5a', '#ffffff', '#ff8fc8'], PANTS = ['#2f4a7a', '#3a3a48', '#6a4a3a', '#2f6a5a'];
+    function person(o) {
+      const g = new THREE.Group(), {skin, shirt, pants, hair} = o;
+      for (const s of [-1, 1]) { part(CYL, pants, s * 0.15, 0.43, 0, 0.11, 0.84, 0.11, g); S(g, '#3a2a2a', s * 0.15, 0.06, -0.06, 0.12, 1, 0.6, 1.5); }
+      S(g, shirt, 0, 1.16, 0, 0.34, 1, 1.25, 0.8);
+      if (o.dress) part(CONE, shirt, 0, 0.86, 0, 0.44, 0.8, 0.44, g);
+      const hd = new THREE.Group(); hd.position.set(0, 1.9, 0); g.add(hd);
+      S(hd, skin, 0, 0, 0, 0.3);
+      for (const s of [-1, 1]) { S(hd, '#2a2030', s * 0.1, 0.03, -0.27, 0.04); S(hd, '#ff9eb0', s * 0.18, -0.07, -0.23, 0.055, 1, 0.6, 0.5); S(hd, skin, s * 0.3, 0, 0, 0.07); }
+      S(hd, '#c0504d', 0, -0.11, -0.27, 0.035, 1.8, 0.6, 0.6);
+      part(HAIRG, hair, 0, 0.02, 0.03, 0.32, 0.32, 0.32, hd).rotation.x = 0.5;
+      if (o.pig) for (const s of [-1, 1]) S(hd, hair, s * 0.33, -0.1, 0.1, 0.11, 1, 1.5, 1);
+      if (o.hat) { part(CYL, '#e8c872', 0, 0.22, 0, 0.56, 0.05, 0.56, hd); part(CYL, '#e8c872', 0, 0.33, 0, 0.27, 0.22, 0.27, hd); part(CYL, '#c0392b', 0, 0.27, 0, 0.28, 0.06, 0.28, hd); }
+      const arms = [];
+      for (const s of [-1, 1]) {
+        const a = new THREE.Group(); a.position.set(s * 0.36, 1.5, 0); g.add(a);
+        part(CYL, shirt, 0, -0.28, 0, 0.09, 0.56, 0.09, a); S(a, skin, 0, -0.6, 0, 0.1);
+        if (o.flag && s === 1) { part(CYL, '#eeeeee', 0, -0.98, 0, 0.025, 0.8, 0.025, a); part(BOX, o.flag, s * 0.22, -1.2, 0, 0.42, 0.28, 0.03, a); }
+        arms.push({a, s});
+      }
+      g.userData = {hd, arms};
+      return g;
+    }
+    function duck(baby) {
+      const g = new THREE.Group(), k = baby ? 0.5 : 1, body = baby ? '#ffe066' : '#f4efe6', head = baby ? '#ffe066' : '#2f7a4a';
+      S(g, body, 0, 0.25 * k, 0, 0.42 * k, 0.8, 0.65, 1.25); S(g, body, 0, 0.42 * k, 0.42 * k, 0.16 * k, 1, 1.2, 1);
+      const h = new THREE.Group(); h.position.set(0, 0.62 * k, -0.4 * k); g.add(h);
+      S(h, head, 0, 0, 0, 0.22 * k); const b = part(CONE, '#ff9f1c', 0, -0.03 * k, -0.27 * k, 0.07 * k, 0.2 * k, 0.05 * k, h); b.rotation.x = -Math.PI / 2;
+      for (const s of [-1, 1]) S(h, '#1a1418', s * 0.12 * k, 0.05 * k, -0.15 * k, 0.035 * k);
+      if (!baby) S(g, '#ffffff', 0, 0.48, -0.4, 0.23, 1, 0.2, 1);
+      g.userData = {h};
+      return g;
+    }
+
+    let cows = [], folk = [], ducks = [], floats = [];
+    function build(o) {
+      const {rnd, pick, cxAt, rivAt, stages, landEnd, group, houses, bridges, seaZ} = o;
+      const sRiv = stages[2], s1 = stages[1];
+      cows = []; folk = []; ducks = []; floats = [];
+      const halfW = z => 15 + 2 * Math.sin(z * 0.05), halfS = z => 21 + 2 * Math.sin(z * 0.05);
+      const nearBridge = (z, m) => bridges.some(b => Math.abs(b - z) < m);
+      const nearHouse = (x, z, m) => houses.some(h => Math.abs(h[0] - x) < m && Math.abs(h[2] - z) < m);
+      const inRiverZ = z => z < sRiv.z0 + 30 && z > seaZ;
+      const onField = (x, z) => z < s1.z0 && z > s1.z1 && Math.abs(x) < 58;
+      // 풀숲: 길 가까이일수록 촘촘하게
+      let gi = 0;
+      for (let i = 0; i < GRASSN * 3 && gi < GRASSN; i++) {
+        const z = -6 - rnd() * (-6 - landEnd - 4), c = cxAt(z), sd = rnd() < 0.5 ? -1 : 1, x = c + sd * (18 + Math.pow(rnd(), 1.6) * 150);
+        if (onField(x, z)) continue;
+        if (inRiverZ(z) && Math.abs(x - rivAt(z)) < halfS(z) + 0.5) continue;
+        const s = 0.85 + rnd() * 1.0;
+        dummy.rotation.set(0, rnd() * 6, 0); dummy.position.set(x, 0, z); dummy.scale.set(s * 1.4, s, s * 1.4); dummy.updateMatrix(); grassMesh.setMatrixAt(gi, dummy.matrix);
+        icol.setHSL(0.22 + rnd() * 0.08, 0.3 + rnd() * 0.25, 0.42 + rnd() * 0.12).multiplyScalar(1.3); grassMesh.setColorAt(gi++, icol);
+      }
+      grassMesh.count = gi;
+      // 들꽃
+      let fi = 0; const FC = [0xffffff, 0xffe14d, 0xff8fc8, 0xc9a8f0, 0xff6b6b, 0x8ad1ff, 0xffb84d];
+      for (let k = 0; k < 140 && fi < FLOWN; k++) {
+        const z0 = -6 - rnd() * (-6 - landEnd - 4), sd = rnd() < 0.5 ? -1 : 1, x0 = cxAt(z0) + sd * (24 + rnd() * 110), col = pick(FC), n = 6 + Math.floor(rnd() * 12);
+        for (let j = 0; j < n && fi < FLOWN; j++) {
+          const x = x0 + (rnd() - 0.5) * 9, z = z0 + (rnd() - 0.5) * 9;
+          if (onField(x, z) || (inRiverZ(z) && Math.abs(x - rivAt(z)) < halfS(z) + 0.5)) continue;
+          const s = 0.22 + rnd() * 0.14; dummy.rotation.set(0, 0, 0); dummy.position.set(x, 0.55 + rnd() * 0.35, z); dummy.scale.set(s, s * 0.7, s); dummy.updateMatrix(); flowMesh.setMatrixAt(fi, dummy.matrix);
+          icol.setHex(col); flowMesh.setColorAt(fi++, icol);
+        }
+      }
+      flowMesh.count = fi;
+      // 갈대: 물가를 따라 무리 지어
+      let ri = 0;
+      for (let k = 0; k < 400 && ri < REEDN; k++) {
+        const z0 = sRiv.z0 + 20 - rnd() * (sRiv.z0 + 20 - seaZ - 10), sd = rnd() < 0.5 ? -1 : 1, n = 4 + Math.floor(rnd() * 8);
+        if (nearBridge(z0, 10)) continue;
+        for (let j = 0; j < n && ri < REEDN; j++) {
+          const z = z0 + (rnd() - 0.5) * 8, x = rivAt(z) + sd * (halfW(z) - 1.2 + rnd() * 3), s = 2.2 + rnd() * 1.6;
+          dummy.rotation.set(0, rnd() * 6, 0); dummy.position.set(x, 0, z); dummy.scale.set(s, s, s); dummy.updateMatrix(); reedMesh.setMatrixAt(ri, dummy.matrix);
+          icol.setHSL(0.15 + rnd() * 0.07, 0.25 + rnd() * 0.2, 0.5 + rnd() * 0.1).multiplyScalar(1.25); reedMesh.setColorAt(ri++, icol);
+        }
+      }
+      reedMesh.count = ri;
+      // 연잎과 연꽃
+      let li = 0, lo = 0;
+      for (let k = 0; k < 60 && li < LILYN; k++) {
+        const z0 = sRiv.z0 - rnd() * (sRiv.z0 - seaZ - 20), sd = rnd() < 0.5 ? -1 : 1, n = 3 + Math.floor(rnd() * 5);
+        if (nearBridge(z0, 12)) continue;
+        for (let j = 0; j < n && li < LILYN; j++) {
+          const z = z0 + (rnd() - 0.5) * 7, x = rivAt(z) + sd * (halfW(z) - 2.2 - rnd() * 3.5), s = 0.8 + rnd() * 0.7;
+          dummy.rotation.set(0, rnd() * 6, 0); dummy.position.set(x, 0.12, z); dummy.scale.set(s, 1, s); dummy.updateMatrix(); lilyMesh.setMatrixAt(li, dummy.matrix);
+          icol.setHex(pick([0x3f9e4a, 0x4fae52, 0x5bb85a, 0x3a8f45])); lilyMesh.setColorAt(li++, icol);
+          if (lo < 70 && rnd() < 0.3) { dummy.rotation.set(0, rnd() * 6, 0); dummy.position.set(x + 0.2, 0.42, z); dummy.scale.set(0.32, 0.55, 0.32); dummy.updateMatrix(); lotusMesh.setMatrixAt(lo, dummy.matrix); icol.setHex(pick([0xff8fc8, 0xffc4dd, 0xffffff])); lotusMesh.setColorAt(lo++, icol); }
+        }
+      }
+      lilyMesh.count = li; lotusMesh.count = lo;
+      // 모래톱 조약돌
+      let pi2 = 0;
+      for (let k = 0; k < ROCKN * 2 && pi2 < ROCKN; k++) {
+        const z = sRiv.z0 + 20 - rnd() * (sRiv.z0 + 20 - seaZ - 10), sd = rnd() < 0.5 ? -1 : 1, x = rivAt(z) + sd * (halfW(z) + 0.5 + rnd() * 5), s = 0.3 + Math.pow(rnd(), 2) * 1.3;
+        dummy.rotation.set(rnd() * 3, rnd() * 6, rnd() * 3); dummy.position.set(x, s * 0.15, z); dummy.scale.set(s * 1.3, s * 0.6, s); dummy.updateMatrix(); pebMesh.setMatrixAt(pi2, dummy.matrix);
+        const v = 0.55 + rnd() * 0.3; icol.setRGB(v, v * 0.97, v * 0.92); pebMesh.setColorAt(pi2++, icol);
+      }
+      pebMesh.count = pi2;
+      for (const m of [grassMesh, flowMesh, reedMesh, lilyMesh, lotusMesh, pebMesh]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+
+      // 소 떼: 강가 풀밭에서 한가롭게
+      const z0 = sRiv.z0 - 50, z1 = sRiv.z1 + 30, nHerd = VIEW ? 3 : 6;
+      for (let h = 0; h < nHerd; h++) {
+        let hz = z0 - (h + 0.2 + rnd() * 0.6) * (z0 - z1) / nHerd; if (nearBridge(hz, 22)) hz -= 26;
+        const sd = h % 2 ? 1 : -1, hx = rivAt(hz) + sd * (32 + rnd() * 8);
+        const n = 2 + Math.floor(rnd() * 3), kind = Math.floor(rnd() * 3);
+        for (let j = 0; j < n; j++) {
+          let x = hx + (rnd() - 0.5) * 12, z = hz + (rnd() - 0.5) * 18;
+          if (Math.abs(x - rivAt(z)) < halfS(z) + 4) x = rivAt(z) + sd * (halfS(z) + 4 + rnd() * 3);
+          if (nearHouse(x, z, 7)) x += sd * 12;
+          const calf = j === n - 1 && n > 2, m = cow(rnd() < 0.75 ? kind : Math.floor(rnd() * 3));
+          m.scale.setScalar(calf ? 1.15 : 1.85); m.position.set(x, 0, z); m.rotation.y = rnd() * Math.PI * 2; group.add(m);
+          cows.push({m, z, ph:rnd() * 9, st:rnd() * 6, look:rnd() < 0.3});
+        }
+        // 울타리와 건초 더미
+        const fx = hx + sd * 11, len = 30, posts = 11;
+        const fg = new THREE.Group(); fg.position.set(fx, 0, hz); fg.rotation.y = headAt(hz); group.add(fg);
+        for (let p = 0; p < posts; p++) part(BOX, '#9a7350', 0, 1.1, -len / 2 + p * len / (posts - 1), 0.28, 2.2, 0.28, fg);
+        for (const y of [0.85, 1.7]) part(BOX, '#b88a5e', 0, y, 0, 0.12, 0.2, len, fg);
+        for (let b = 0; b < 2; b++) { const hb = part(CYL, '#e6c46a', hx + sd * (4 + rnd() * 4), 1.05, hz + (b ? 8 : -9) + rnd() * 3, 1.05, 1.5, 1.05, group); hb.rotation.z = Math.PI / 2; hb.rotation.y = rnd() * 3;
+          part(CYL, '#d4ae52', hb.position.x, 1.05, hb.position.z, 0.8, 1.52, 0.8, group).rotation.copy(hb.rotation); }
+      }
+      // 손 흔드는 사람들
+      const mk = (x, y, z, kid, tx, tz) => {
+        const g = person({skin:pick(SKINS), shirt:pick(SHIRTS), pants:pick(PANTS), hair:pick(HAIRS), dress:rnd() < 0.3, pig:kid && rnd() < 0.4, hat:!kid && rnd() < 0.45, flag:rnd() < 0.4 ? pick(['#ff5c8a', '#ffd23f', '#4fb0ff', '#6ee7a0']) : null});
+        const k = kid ? 1.25 : 1.6; g.scale.setScalar(k); g.position.set(x, y, z); g.rotation.y = Math.atan2(-(tx - x), -(tz - z)); group.add(g);
+        folk.push({m:g, y, z, kid, ph:rnd() * 9, both:kid && rnd() < 0.6, wave:rnd() < 0.85});
+      };
+      const nGrp = VIEW ? 5 : 11;
+      for (let i = 0; i < nGrp; i++) {
+        let z = sRiv.z0 - 30 - (i + rnd() * 0.7) * (sRiv.z0 - sRiv.z1 - 30) / nGrp; if (nearBridge(z, 10)) z -= 14;
+        const sd = rnd() < 0.5 ? -1 : 1, n = 1 + Math.floor(rnd() * 3);
+        for (let j = 0; j < n; j++) { const zz = z + j * 2.4, x = rivAt(zz) + sd * (halfS(zz) + 2 + rnd() * 3 + j * 0.6); mk(x, 0, zz, rnd() < 0.55, rivAt(zz), zz + 30); }
+      }
+      for (const bz of bridges) for (let j = 0; j < (VIEW ? 1 : 3); j++) { const x = rivAt(bz) + (j - 1) * 7 + (rnd() - 0.5) * 3; mk(x, 3.05, bz + 2.2, rnd() < 0.6, x, bz + 40); }
+      // 나룻터 낚시꾼
+      for (let i = 0; i < (VIEW ? 1 : 2); i++) {
+        let z = sRiv.z0 - 80 - rnd() * (sRiv.z0 - sRiv.z1 - 160); if (nearBridge(z, 16)) z -= 24;
+        const sd = i % 2 ? 1 : -1, xb = rivAt(z) + sd * halfS(z), dk = new THREE.Group(); dk.position.set(xb, 0, z); group.add(dk);
+        for (let p = 0; p < 6; p++) part(BOX, p % 2 ? '#a07850' : '#8f6a46', -sd * (1 + p * 1.6), 0.75, 0, 1.5, 0.22, 3.4, dk);
+        for (const zz of [-1.5, 1.5]) for (const xx of [2.2, 6.2, 9.4]) part(CYL, '#6a4a2a', -sd * xx, 0.3, zz, 0.16, 1.3, 0.16, dk);
+        const fm = person({skin:pick(SKINS), shirt:pick(['#4f7ab8', '#e8e0c8', '#7a9a5a']), pants:'#3a3a48', hair:pick(HAIRS), hat:true});
+        fm.scale.setScalar(1.6); fm.position.set(xb - sd * 8.5, 0.86, z); fm.rotation.y = sd > 0 ? Math.PI / 2 : -Math.PI / 2; group.add(fm);
+        const ar = fm.userData.arms; for (const a of ar) a.a.rotation.x = -1.0;
+        const rod = new THREE.Group(); rod.position.set(xb - sd * 9.5, 2.6, z); group.add(rod);
+        const rl = part(CYL, '#5a3a22', 0, 0, 0, 0.05, 6, 0.05, rod); rl.position.set(-sd * 2.4, 1.6, 0); rl.rotation.z = sd * 1.0;
+        const tip = new THREE.Vector3(xb - sd * 9.5 - sd * 4.9, 2.6 + 3.2, z), fl = new THREE.Vector3(tip.x - sd * 1.2, 0.2, z + 1);
+        group.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(tip, fl), 1, 0.02, 3, false), mat('#e8e8e8')));
+        const bob = new THREE.Group(); bob.position.copy(fl); group.add(bob); S(bob, '#ff4f4f', 0, 0.12, 0, 0.16); S(bob, '#ffffff', 0, -0.02, 0, 0.15);
+        folk.push({m:fm, y:0.86, z, fisher:true, ph:rnd() * 9}); floats.push({m:bob, y:0.2, ph:rnd() * 9, rod});
+      }
+      // 오리 가족: 엄마 오리 뒤로 아기 오리가 졸졸
+      for (let i = 0; i < (VIEW ? 2 : 5); i++) {
+        const z = sRiv.z0 - 40 - (i + rnd() * 0.6) * (sRiv.z0 - seaZ - 80) / (VIEW ? 2 : 5), sd = rnd() < 0.5 ? -1 : 1, off = sd * (halfW(z) - 4.5 - rnd() * 2);
+        const fam = {z, off, ph:rnd() * 9, sp:0.2 + rnd() * 0.15, ms:[]};
+        for (let j = 0; j < 4; j++) { const d = duck(j > 0); d.scale.setScalar(1.6); group.add(d); fam.ms.push(d); }
+        ducks.push(fam);
+      }
+    }
+    function frame(dt, t) {
+      const cz = camera.position.z, fz = cz - 18;
+      for (const c of cows) {
+        const on = Math.abs(c.z - cz) < 280; c.m.visible = on; if (!on) continue;
+        const u = c.m.userData; c.st -= dt; if (c.st <= 0) { c.look = !c.look; c.st = c.look ? 2 + Math.random() * 2.5 : 4 + Math.random() * 6; }
+        const tx = c.look ? 0.08 : -1.15 + Math.sin(t * 7 + c.ph) * 0.06, k = Math.min(1, dt * 2.2);
+        u.hd.rotation.x += (tx - u.hd.rotation.x) * k;
+        u.hd.rotation.y += ((c.look ? Math.sin(t * 0.8 + c.ph) * 0.55 : 0) - u.hd.rotation.y) * k;
+        u.tail.rotation.z = Math.sin(t * 2.3 + c.ph) * 0.35; u.tail.rotation.x = 0.25 + Math.sin(t * 1.6 + c.ph) * 0.12;
+      }
+      for (const p of folk) {
+        const on = Math.abs(p.z - cz) < 260; p.m.visible = on; if (!on || p.fisher) continue;
+        const near = Math.abs(p.z - fz) < 45, u = p.m.userData;
+        p.m.position.y = p.y + (near ? Math.abs(Math.sin(t * 7 + p.ph)) * (p.kid ? 0.6 : 0.3) : 0);
+        for (const a of u.arms) {
+          const up = p.wave && (a.s === 1 || p.both || near && p.kid);
+          a.a.rotation.z = up ? a.s * (2.55 + Math.sin(t * (near ? 11 : 6) + p.ph + a.s) * 0.45) : a.s * (0.12 + Math.sin(t * 1.5 + p.ph) * 0.04);
+        }
+        u.hd.rotation.z = Math.sin(t * 2 + p.ph) * 0.08;
+      }
+      for (const f of floats) { f.m.position.y = f.y + Math.sin(t * 2.4 + f.ph) * 0.06 - (Math.sin(t * 0.7 + f.ph) > 0.93 ? 0.18 : 0); }
+      for (const d of ducks) {
+        const on = Math.abs(d.z - cz) < 260; for (const m of d.ms) m.visible = on; if (!on) continue;
+        const dz = Math.sin(t * d.sp + d.ph) * 14, mv = Math.cos(t * d.sp + d.ph) >= 0 ? 1 : -1;
+        d.ms.forEach((m, j) => {
+          const z = d.z + dz - mv * j * 2.1, x = rivAt(z) + d.off + (j ? Math.sin(t * 1.3 + j) * 0.5 : 0);
+          const ry = mv > 0 ? Math.PI : 0; m.rotation.y += (ry - m.rotation.y) * Math.min(1, dt * 3);
+          m.position.set(x, 0.08 + Math.sin(t * 3 + j + d.ph) * 0.05, z);
+          m.userData.h.rotation.x = Math.sin(t * 2 + j * 1.7) > 0.85 ? 0.5 : 0;
+        });
+      }
+    }
+    return {build, frame};
+  })();
+  /* ---------- 바다 쇼: 돌고래와 범고래가 아이들 머리 위로 크게 뛰어넘어요 ---------- */
+  const SEA = (() => {
+    function fish(orca) {
+      const g = new THREE.Group(), b = orca ? '#1c1f26' : '#7fa3c8', bl = orca ? '#f4f6f8' : '#e8f0f6', fin = orca ? '#16181e' : '#6f93b8';
+      S(g, b, 0, 0, 0, 0.8, 0.8, 0.75, 2.6); S(g, bl, 0, -0.25, -0.3, 0.6, 0.9, 0.6, 2); S(g, b, 0, 0.05, -2.3, 0.3, 0.8, 0.6, 1.4);
+      const df = part(CONE, fin, 0, orca ? 1.25 : 0.75, 0.2, orca ? 0.32 : 0.5, orca ? 2.1 : 1.1, 0.5, g); df.rotation.x = orca ? -0.12 : -0.4;
+      part(BOX, fin, 0, 0, 2.1, 1.7, 0.12, 0.55, g);
+      for (const s of [-1, 1]) {
+        part(BOX, fin, s * 0.78, -0.35, -0.6, 0.9, 0.08, 0.38, g).rotation.z = s * 0.4;
+        if (orca) S(g, '#f4f6f8', s * 0.45, 0.22, -1.25, 0.2, 0.55, 0.5, 1.6);
+        else { S(g, '#1a1418', s * 0.42, 0.25, -1.75, 0.07); S(g, '#ffffff', s * 0.45, 0.28, -1.79, 0.025); }
+      }
+      if (orca) { S(g, '#d8dde4', 0, 0.62, 0.9, 0.3, 1.1, 0.35, 1.4); S(g, '#1a1418', 0, 0.2, -1.95, 0.06, 6, 1, 1); }
+      g.rotation.order = 'YXZ'; g.visible = false; world.add(g); return g;
+    }
+    const pool = [];
+    for (let i = 0; i < (VIEW ? 4 : 7); i++) pool.push({m:fish(i >= (VIEW ? 3 : 5)), orca:i >= (VIEW ? 3 : 5), on:false});
+    let nextT = 1, sndT = 0;
+    const splash = (x, z, big) => {
+      const n = big ? 60 : 36;
+      for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, r = Math.random() * (big ? 6 : 4); spark(x + Math.cos(a) * r * 0.4, 0.3, z + Math.sin(a) * r * 0.4, Math.cos(a) * r, 7 + Math.random() * (big ? 12 : 9), Math.sin(a) * r, ['#ffffff', '#d8f2ff', '#9fd8ff'][i % 3], 0.9 + Math.random() * 0.5, big ? 1.1 : 0.85, 24); }
+      if (sndT <= 0) { SND.play('splash'); sndT = 0.25; }
+    };
+    const leap = (L, z, dir, delay) => {
+      const span = 2 * (HW + 14);
+      Object.assign(L, {on:true, t:-delay, dur:L.orca ? 2.8 : 2.3, z, dir, span, x0:cxAt(z) - dir * span / 2, H:L.orca ? 15 + Math.random() * 6 : 19 + Math.random() * 9, spin:!L.orca && Math.random() < 0.35, up:false, down:false});
+      L.m.scale.setScalar(L.orca ? 2.5 : 1.6); L.m.rotation.y = dir > 0 ? -Math.PI / 2 : Math.PI / 2;
+    };
+    function frame(dt, t) {
+      sndT -= dt;
+      const sea = stages.length ? stages[4] : null, cz = camera.position.z;
+      const inSea = sea && cz < sea.z0 + 10 && cz > sea.z1 + 40;
+      if (inSea) { nextT -= dt; if (nextT <= 0) {
+        const free = pool.filter(p => !p.on), dir = Math.random() < 0.5 ? -1 : 1, z = cz - 50 - Math.random() * 35;
+        const orca = free.find(p => p.orca), dol = free.filter(p => !p.orca);
+        if (orca && Math.random() < 0.3) { leap(orca, z, dir, 0); nextT = 2.4 + Math.random() * 1.4; }
+        else if (dol.length) { const n = Math.min(dol.length, 1 + Math.floor(Math.random() * 3)); for (let i = 0; i < n; i++) leap(dol[i], z - i * 4.5, dir, i * 0.28); nextT = 1.8 + Math.random() * 1.6; }
+        else nextT = 0.4;
+      } }
+      for (const L of pool) {
+        if (!L.on) continue;
+        L.t += dt; const u = L.t / L.dur;
+        if (u < 0) { L.m.visible = false; continue; }
+        if (u >= 1) { L.on = false; L.m.visible = false; continue; }
+        const x = L.x0 + L.dir * L.span * u, hh = L.H + 3, y = -3 + 4 * hh * u * (1 - u);
+        L.m.visible = y > -2.2; L.m.position.set(x, y, L.z);
+        L.m.rotation.x = Math.atan2(4 * hh * (1 - 2 * u), L.span);
+        L.m.rotation.z = L.spin ? u * Math.PI * 2 * L.dir : Math.sin(u * Math.PI) * 0.15 * L.dir;
+        if (!L.up && y > 0) { L.up = true; splash(x, L.z, L.orca); }
+        if (L.up && !L.down && u > 0.5 && y < 0) { L.down = true; splash(x, L.z, true); }
+        if (y > 0.5 && Math.random() < 0.7) { const tx = x - L.dir * 2.6 * L.m.scale.x / 1.6; spark(tx, y, L.z, (Math.random() - 0.5) * 1.5, -1 - Math.random() * 2, (Math.random() - 0.5) * 1.5, Math.random() < 0.5 ? '#ffffff' : '#bfe8ff', 0.7, 0.55, 14); }
+      }
+    }
+    return {frame};
+  })();
   const sunSpr = new THREE.Sprite(glowMat(0xfff0c0)); sunSpr.scale.set(260, 260, 1); scene.add(sunSpr);
   const moonTex = canvasTex(256, 256, (x) => { const g = x.createRadialGradient(110, 110, 10, 128, 128, 128); g.addColorStop(0, '#fffdf2'); g.addColorStop(1, '#efe6c4'); x.fillStyle = g; x.beginPath(); x.arc(128, 128, 126, 0, Math.PI * 2); x.fill(); x.fillStyle = 'rgba(190,178,140,.35)'; for (const [a, b, r] of [[90, 80, 22], [160, 120, 30], [110, 170, 18], [175, 70, 12], [70, 140, 10]]) { x.beginPath(); x.arc(a, b, r, 0, Math.PI * 2); x.fill(); } x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(178, 96, 112, 0, Math.PI * 2); x.fill(); });
   const moon = new THREE.Sprite(new THREE.SpriteMaterial({map:moonTex, transparent:true, depthWrite:false, fog:false})); moon.scale.set(150, 150, 1); scene.add(moon);
@@ -1508,6 +1831,24 @@ function startHost(V) {
   }
   const sandTex = canvasTex(256, 256, (x) => { x.fillStyle = '#e8d3a0'; x.fillRect(0, 0, 256, 256); for (let i = 0; i < 6000; i++) { x.fillStyle = ['rgba(200,170,110,.45)', 'rgba(255,245,215,.5)', 'rgba(170,140,90,.3)'][i % 3]; x.fillRect(Math.random() * 256, Math.random() * 256, 1.5, 1.5); } });
   sandTex.wrapS = sandTex.wrapT = THREE.RepeatWrapping; sandTex.repeat.set(60, 2);
+  // 강둑: 바깥은 풀빛이 섞인 흙, 가운데는 모래, 물가는 젖은 모래와 자갈 (양쪽 대칭)
+  const bankTex = canvasTex(512, 256, (x, w, h) => {
+    const g = x.createLinearGradient(0, 0, w, 0);
+    for (const [u, c] of [[0, '#7fae4e'], [0.035, '#a9b86a'], [0.07, '#e3cf9c'], [0.105, '#d9c38e'], [0.135, '#a8946a'], [0.16, '#8a7a5a']]) { g.addColorStop(u, c); g.addColorStop(1 - u, c); }
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 5000; i++) { const u = Math.random() < 0.5 ? Math.random() * 0.16 : 1 - Math.random() * 0.16; x.fillStyle = ['rgba(120,95,60,.35)', 'rgba(255,248,225,.45)', 'rgba(90,80,70,.3)', 'rgba(70,120,50,.25)'][i % 4]; x.fillRect(u * w, Math.random() * h, 1.5 + Math.random() * 2, 1.5 + Math.random() * 2); }
+    for (let i = 0; i < 260; i++) { const u = (Math.random() < 0.5 ? 0.1 + Math.random() * 0.05 : 0.85 + Math.random() * 0.05), r = 1.5 + Math.random() * 3; x.fillStyle = `rgba(${150 + Math.random() * 60 | 0},${140 + Math.random() * 50 | 0},${120 + Math.random() * 40 | 0},.9)`; x.beginPath(); x.ellipse(u * w, Math.random() * h, r * 1.3, r, 0, 0, Math.PI * 2); x.fill(); }
+  });
+  bankTex.wrapT = THREE.RepeatWrapping;
+  // 풀밭에 큰 얼룩: 진한 풀, 연한 풀, 누런 풀이 넓게 섞여 반복 무늬가 안 보이게
+  ground.material.onBeforeCompile = sh => {
+    sh.vertexShader = 'varying vec2 vGW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vGW = (modelMatrix * vec4(transformed, 1.0)).xz;');
+    sh.fragmentShader = 'varying vec2 vGW;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      { vec2 q = vGW; float n = sin(q.x * 0.013 + q.y * 0.007) * 0.5 + sin(q.x * 0.031 - q.y * 0.023 + 1.7) * 0.3 + sin(q.x * 0.083 + q.y * 0.061 + 4.1) * 0.2;
+        float m = sin(q.x * 0.0041 - q.y * 0.0029 + 0.6);
+        diffuseColor.rgb *= 0.88 + 0.16 * n;
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.12, 1.04, 0.7), smoothstep(0.35, 0.9, m) * 0.55); }`);
+  };
   function waterTexOf(c1, c2) {
     const t = canvasTex(128, 128, (x) => { x.fillStyle = c1; x.fillRect(0, 0, 128, 128); for (let i = 0; i < 70; i++) { x.fillStyle = i % 3 ? 'rgba(255,255,255,.18)' : c2; x.fillRect(Math.random() * 128, Math.random() * 128, 8 + Math.random() * 26, 2); } });
     t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
@@ -1605,9 +1946,11 @@ function startHost(V) {
       const m = new THREE.Mesh(g, material); courseGroup.add(m); return m;
     };
     const rTex = waterTexOf('#3aa0d8', '#7fd0f5'); waterTex.push(rTex);
-    ribbon(sRiv.z0 + 30, seaZ, rivAt, z => 21 + 2 * Math.sin(z * 0.05), 0.04, new THREE.MeshLambertMaterial({color:0xe0cc98}), 0);
+    ribbon(sRiv.z0 + 30, seaZ, rivAt, z => 21 + 2 * Math.sin(z * 0.05), 0.04, new THREE.MeshLambertMaterial({map:bankTex}), 0.025);
     ribbon(sRiv.z0 + 30, seaZ, rivAt, z => 15 + 2 * Math.sin(z * 0.05), 0.08, waterMat(0x1f6f8f, 0x3fa8b8, 0.7, -6, 1), 0.02);
+    const bridges = [];
     for (let bz = sRiv.z0 - 120; bz > sRiv.z1 + 40; bz -= 230 + rnd() * 80) {
+      bridges.push(bz);
       const g = new THREE.Group(); g.position.set(rivAt(bz), 0, bz); courseGroup.add(g);
       part(BOX, '#c8553d', 0, 2.6, 0, 46, 0.9, 7, g); for (const s of [-1, 1]) { part(BOX, '#f2e2c4', 0, 3.6, s * 3.2, 46, 1.1, 0.35, g); part(CYL, '#9a8a7a', s * 13, 1.2, 0, 1, 2.6, 1, g); }
     }
@@ -1708,6 +2051,7 @@ function startHost(V) {
     while (pi < nPuff) { const s = 6 + rnd() * 8, zz = 40 - rnd() * (c0 + 60 - 40); put(cxAt(zz) + (rnd() < 0.5 ? -1 : 1) * (40 + rnd() * 200), 50 + rnd() * 40, zz, s * 2, s * 0.7, s); }
     puffMesh.instanceMatrix.needsUpdate = true;
     DET.build({rnd, pick, cxAt, rivAt, stages, landEnd, sc, group:courseGroup, L, houses, pn});
+    LIFE.build({rnd, pick, cxAt, rivAt, stages, landEnd, group:courseGroup, houses, bridges, seaZ});
   }
 
   // 하늘 글씨: 반 문구를 점으로 바꿔 사람 수만큼 나눠 맡아요
@@ -1841,7 +2185,8 @@ function startHost(V) {
         case 'praise': [1319, 1568, 2093].forEach((f, i) => tone(f, t + i * 0.08, 0.3, 'sine', 0.15)); break;
         case 'pin': [1568, 1319, 1568, 2093].forEach((f, i) => tone(f, t + i * 0.07, 0.22, 'sine', 0.15)); break;
         case 'pout': tone(1175, t, 0.2, 'sine', 0.12); break;
-        case 'boom': noise(t, 1.2, 'lowpass', 1200, 60, 0.5); tone(80, t, 0.5, 'sine', 0.3, 40); break;
+        case 'splash': noise(t, 0.8, 'lowpass', 2600, 250, 0.32); noise(t + 0.04, 0.45, 'highpass', 3500, 1800, 0.14); break;
+        case 'boom':noise(t, 1.2, 'lowpass', 1200, 60, 0.5); tone(80, t, 0.5, 'sine', 0.3, 40); break;
         case 'cap': noise(t, 0.6, 'bandpass', 800, 3000, 0.3); [523, 784, 1047].forEach((f, i) => tone(f, t + i * 0.06, 0.3, 'triangle', 0.14)); break;
         case 'done': [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, t + i * 0.13, i === 6 ? 0.9 : 0.16, 'square', 0.15)); break;
       }
@@ -2435,7 +2780,7 @@ function startHost(V) {
     sun.position.copy(skyU.sunD.value).multiplyScalar(100);
     sunSpr.position.copy(camera.position).addScaledVector(skyU.sunD.value, 1400); sunSpr.material.color.setHex(pal.sun); sunSpr.material.opacity = 1 - pal.st * 0.6;
     skyU.uStar.value = pal.st; hemi.intensity = 0.75 - pal.st * 0.15;
-    hemi.color.setHex(0xffffff).lerp(cB.setHex(pal.top), 0.3); puffMesh.material.emissive.setHex(pal.cl); DET.frame(dt, pal, t);
+    hemi.color.setHex(0xffffff).lerp(cB.setHex(pal.top), 0.3); puffMesh.material.emissive.setHex(pal.cl); DET.frame(dt, pal, t); LIFE.frame(dt, t); SEA.frame(dt, t);
     waterU.uSky.value.setHex(pal.top); waterU.uHor.value.setHex(pal.hor);
     if (pal.st > 0.5) { waterU.uSunC.value.setHex(0xdfe6ff); waterU.uSunD.value.copy(MOOND); } else { waterU.uSunC.value.setHex(pal.sun); waterU.uSunD.value.copy(skyU.sunD.value); }
     moon.position.copy(camera.position).addScaledVector(MOOND, 1300); moonGlow.position.copy(moon.position);
