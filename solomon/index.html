@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AI 솔로몬 밸런스 법정 - TV 화면</title>
+<title>솔로몬 부엉이 법정 - TV 화면</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet">
@@ -12,9 +12,9 @@
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <style>
 /* VOICE: 교실 TV용 학교폭력 예방 비밀 투표 재판. 아이들 대사는 진짜 말투, 설명은 한 줄.
-   IDEA: 횃불 켜진 옛 법정의 솔로몬 왕(표정 4가지 그림) + 똑같은 망토 배심원들이 우르르 움직이는 투표장.
-   COLOUR and TYPE: 따뜻한 검정 #0c0b0a, 금 #d4a537, A 빨강 #e5383b, B 파랑 #2f6fed. Black Han Sans(큰 제목) + Pretendard. */
-:root{--bg:#0c0b0a;--line:#2a2621;--gold:#d4a537;--ink:#f3ede2;--mute:#9c9386;--a:#e5383b;--b:#2f6fed;--h:#4a453f}
+   IDEA: 나무 법정의 솔로몬 부엉이 판사(수채화 표정 4가지) + 똑같은 아기 부엉이 배심원들이 우르르 움직이는 투표장.
+   COLOUR and TYPE: 오래된 종이 #f1e4cc, 나무색 #8a4f1f, 진한 갈색 글씨 #2e2015, A 빨강 #e5383b, B 파랑 #2f6fed. Black Han Sans(큰 제목) + Pretendard. */
+:root{--bg:#f1e4cc;--line:#d6c09a;--gold:#8a4f1f;--ink:#2e2015;--mute:#7d6649;--a:#e5383b;--b:#2f6fed;--h:#8b8073}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere;overflow:hidden}
@@ -23,7 +23,7 @@ button:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
 .hd{font-family:"Black Han Sans",Pretendard,sans-serif;font-weight:400}
 .screen{display:none;height:100vh}
 .screen.on{display:flex}
-.court{position:relative;flex:none;height:100vh;aspect-ratio:900/915;max-width:42vw;overflow:hidden;background:#000}
+.court{position:relative;flex:none;height:100vh;aspect-ratio:900/952;max-width:42vw;overflow:hidden;background:#000}
 .court img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;transition:opacity .35s}
 .court img.off{opacity:0}
 .court::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 72%,var(--bg));pointer-events:none}
@@ -31,17 +31,17 @@ button:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
 .court .glow.a{opacity:1;box-shadow:inset 0 0 0 10px var(--a),inset 0 0 120px 30px rgba(229,56,59,.55)}
 .court .glow.b{opacity:1;box-shadow:inset 0 0 0 10px var(--b),inset 0 0 120px 30px rgba(47,111,237,.55)}
 .court .glow.h{opacity:1;box-shadow:inset 0 0 0 10px #8a8278,inset 0 0 120px 30px rgba(138,130,120,.45)}
-.court .talk{position:absolute;left:4%;bottom:4%;display:flex;gap:4px;align-items:flex-end;height:28px;opacity:0;transition:opacity .2s;z-index:2}
+.court .talk{filter:drop-shadow(0 0 3px #fff8ec);position:absolute;left:4%;bottom:4%;display:flex;gap:4px;align-items:flex-end;height:28px;opacity:0;transition:opacity .2s;z-index:2}
 .talking .talk{opacity:1}
 .talk i{width:6px;background:var(--gold);animation:wave .6s ease-in-out infinite alternate}
 .talk i:nth-child(2){animation-delay:-.2s}.talk i:nth-child(3){animation-delay:-.4s}.talk i:nth-child(4){animation-delay:-.1s}.talk i:nth-child(5){animation-delay:-.3s}
 @keyframes wave{from{height:6px}to{height:28px}}
-.badge{position:absolute;left:4%;top:3%;background:rgba(12,11,10,.8);border:1px solid var(--gold);color:var(--gold);padding:6px 14px;font-size:clamp(14px,1.3vw,20px);letter-spacing:2px}
+.badge{position:absolute;left:4%;top:3%;background:rgba(255,248,236,.92);border:1px solid var(--gold);color:var(--gold);padding:6px 14px;font-size:clamp(14px,1.3vw,20px);letter-spacing:2px}
 .side{flex:1;display:flex;flex-direction:column;padding:clamp(14px,2vw,34px) clamp(16px,2.4vw,40px);gap:clamp(8px,1.4vh,18px);min-height:0}
 .top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .tbtn{border:1px solid var(--line);padding:8px 16px;font-size:clamp(15px,1.3vw,21px);color:var(--mute)}
 .tbtn:hover{border-color:var(--gold);color:var(--ink)}
-.conn{color:#ff8a80;font-size:clamp(14px,1.2vw,18px)}
+.conn{color:#c62828;font-size:clamp(14px,1.2vw,18px)}
 #lobby .side{gap:clamp(10px,2vh,22px)}
 .kicker{color:var(--gold);font-size:clamp(15px,1.4vw,22px);letter-spacing:4px}
 #lobby h1{margin:0;font-size:clamp(46px,5.6vw,100px);line-height:.95}
@@ -53,13 +53,13 @@ button:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
 .rules li span{color:var(--gold);font-family:"Black Han Sans",sans-serif;margin-right:8px}
 .joined{font-size:clamp(22px,2vw,34px);font-weight:800}
 .joined b{color:var(--gold);font-size:1.4em}
-.go{background:var(--gold);color:#1b1406;font-size:clamp(24px,2.4vw,40px);padding:12px 36px}
-.go:hover{background:#e8bb48}
+.go{background:var(--gold);color:#fff8ec;font-size:clamp(24px,2.4vw,40px);padding:12px 36px}
+.go:hover{background:#a3622c}
 .go:active{transform:translateY(2px)}
 .arena{position:relative;flex:1;min-height:clamp(150px,24vh,300px);border-top:1px solid var(--line)}
 .tok{position:absolute;left:0;top:0;width:60px;transition:transform 1s cubic-bezier(.3,.9,.3,1),opacity .3s}
 .tok svg{width:100%;height:auto;display:block}
-.tok .ok{position:absolute;top:-10%;right:-6%;width:44%;aspect-ratio:1;border-radius:50%;background:var(--gold);color:#1b1406;font-weight:900;display:none;align-items:center;justify-content:center;font-size:calc(var(--s,60px)*.26)}
+.tok .ok{position:absolute;top:-10%;right:-6%;width:44%;aspect-ratio:1;border-radius:50%;background:var(--gold);color:#fff8ec;font-weight:900;display:none;align-items:center;justify-content:center;font-size:calc(var(--s,60px)*.26)}
 .tok.voted .ok{display:flex}
 .tok.nv{opacity:.3}
 .tok.run svg{animation:hop .35s ease-in-out 3}
@@ -77,7 +77,7 @@ button:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
 .case svg{width:clamp(56px,5vw,84px);height:auto;stroke:var(--ink);fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .case b{font-size:clamp(22px,1.9vw,32px);font-weight:800;line-height:1.15}
 .case.done{border-color:#4b3f22}
-.case.done::after{content:"판결 완료";position:absolute;top:12px;right:12px;font-size:15px;color:#1b1406;background:var(--gold);padding:3px 8px}
+.case.done::after{content:"판결 완료";position:absolute;top:12px;right:12px;font-size:15px;color:#fff8ec;background:var(--gold);padding:3px 8px}
 @media(max-width:1100px){#cases{grid-template-columns:repeat(3,1fr)}}
 .bars{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .bar{font-size:clamp(13px,1.1vw,18px);color:var(--mute);border-top:5px solid var(--line);padding-top:5px}
@@ -85,7 +85,7 @@ button:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
 .bar.now{border-color:var(--gold);color:var(--gold);font-weight:700}
 .bar.tw.now{border-color:var(--a);color:var(--a)}
 .scene{display:flex;flex-direction:column;gap:clamp(8px,1.4vh,16px)}
-.tag{align-self:flex-start;background:var(--gold);color:#1b1406;font-weight:800;font-size:clamp(15px,1.3vw,21px);padding:3px 12px}
+.tag{align-self:flex-start;background:var(--gold);color:#fff8ec;font-weight:800;font-size:clamp(15px,1.3vw,21px);padding:3px 12px}
 .tag.tw{background:var(--a);color:#fff}
 .say{border-left:6px solid var(--gold);padding:2px 0 2px 16px}
 .say .who{color:var(--gold);font-size:clamp(16px,1.4vw,22px);font-weight:700;margin-bottom:2px}
@@ -107,9 +107,9 @@ button:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
 .story .ln{font-size:clamp(24px,2.2vw,38px);font-weight:900;text-align:center}
 .search{align-self:flex-start;background:#fff;color:#111;padding:12px 18px;border-radius:30px;font-size:clamp(22px,2.2vw,38px);font-weight:800;display:flex;gap:12px;align-items:center}
 .beep{background:#111;color:#ff4d4d;padding:0 10px;margin:0 2px;font-weight:900;letter-spacing:2px}
-.sit{font-size:clamp(22px,2.1vw,36px);font-weight:600;color:#d8d0c3;line-height:1.3;margin:0}
+.sit{font-size:clamp(22px,2.1vw,36px);font-weight:700;color:#5a4632;line-height:1.3;margin:0}
 .zones{display:grid;grid-template-columns:36fr 28fr 36fr;gap:clamp(6px,.8vw,12px)}
-.zone{padding:clamp(8px,1.2vh,14px) 10px;text-align:center;display:flex;flex-direction:column;gap:3px;justify-content:center;position:relative;transition:opacity .4s}
+.zone{color:#fff;padding:clamp(8px,1.2vh,14px) 10px;text-align:center;display:flex;flex-direction:column;gap:3px;justify-content:center;position:relative;transition:opacity .4s}
 .zone .k{font-family:"Black Han Sans",sans-serif;font-size:clamp(16px,1.4vw,24px);opacity:.8;line-height:1}
 .zone .t{font-size:clamp(20px,2vw,34px);font-weight:900;line-height:1.15}
 .zone .n{font-family:"Black Han Sans",sans-serif;font-size:clamp(30px,3vw,52px);line-height:1;display:none}
@@ -117,21 +117,21 @@ button:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
 .zone.a{background:var(--a)}.zone.h{background:var(--h)}.zone.b{background:var(--b)}
 .zone.h .t{font-size:clamp(17px,1.6vw,28px)}
 .counted .zone.lose{opacity:.55}
-.arena .lane{position:absolute;top:0;bottom:0;border-left:1px dashed #4a4239;opacity:0;transition:opacity .4s}
+.arena .lane{position:absolute;top:0;bottom:0;border-left:2px dashed #c9b18a;opacity:0;transition:opacity .4s}
 .counted .arena .lane{opacity:1}
 .foot{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .box{display:flex;align-items:center;gap:12px;font-size:clamp(20px,1.9vw,32px);font-weight:800}
 .box svg{width:clamp(40px,3.4vw,56px);height:auto}
 .box b{color:var(--gold)}
-.next{background:var(--gold);color:#1b1406;font-weight:900;font-size:clamp(20px,1.9vw,32px);padding:12px 30px}
-.next:hover{background:#e8bb48}
+.next{background:var(--gold);color:#fff8ec;font-weight:900;font-size:clamp(20px,1.9vw,32px);padding:12px 30px}
+.next:hover{background:#a3622c}
 #twist{position:fixed;inset:0;z-index:30;background:var(--a);display:none;flex-direction:column;align-items:center;justify-content:center;color:#fff}
 #twist.on{display:flex;animation:tw .25s steps(2) 6}
 #twist b{font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:clamp(110px,20vw,320px);line-height:.9;letter-spacing:6px}
 #twist span{font-size:clamp(26px,3vw,48px);font-weight:800}
-@keyframes tw{50%{background:#0c0b0a}}
+@keyframes tw{50%{background:#2e2015}}
 #result .side{justify-content:center}
-.paper{background:#f4ede0;color:#1d1812;padding:clamp(20px,2.6vw,44px);position:relative;max-width:1000px}
+.paper{background:#fffaf0;border:2px solid var(--line);box-shadow:0 10px 0 rgba(122,74,34,.18);color:#1d1812;padding:clamp(20px,2.6vw,44px);position:relative;max-width:1000px}
 .paper .pt{font-family:"Black Han Sans",sans-serif;font-size:clamp(34px,3.4vw,58px);line-height:1}
 .paper .pc{color:#6f6556;font-size:clamp(17px,1.5vw,25px);margin:8px 0 16px}
 .stamp{position:absolute;right:clamp(16px,3vw,44px);top:clamp(16px,3vw,40px);width:clamp(90px,8vw,130px);aspect-ratio:1;border:5px solid #c62828;color:#c62828;border-radius:50%;display:flex;align-items:center;justify-content:center;text-align:center;font-family:"Black Han Sans",sans-serif;font-size:clamp(18px,1.6vw,26px);line-height:1.1;transform:rotate(-14deg);animation:stamp .35s 1s both cubic-bezier(.3,1.8,.5,1)}
@@ -154,27 +154,32 @@ button:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
 <body>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <!-- 망토 두른 꼬마 배심원 (모두 똑같은 모습) -->
+  <!-- 아기 부엉이 배심원 (모두 똑같은 모습) -->
   <symbol id="juror" viewBox="0 0 60 72">
-    <ellipse cx="30" cy="69" rx="20" ry="3" fill="rgba(0,0,0,.45)"/>
-    <path d="M10 68 Q8 40 18 30 L42 30 Q52 40 50 68 Z" fill="#3b2470"/>
-    <path d="M10 68 Q30 62 50 68 L50 64 Q30 58 10 64 Z" fill="#d4a537"/>
-    <path d="M27 31 L30 44 L33 31 Z" fill="#d4a537"/>
-    <circle cx="30" cy="22" r="17" fill="#4a2e8a"/>
-    <path d="M14 26 Q14 6 30 5 Q46 6 46 26 Q46 20 30 19 Q14 20 14 26 Z" fill="#5b3aa3"/>
-    <ellipse cx="30" cy="26" rx="11" ry="10" fill="#1a1230"/>
-    <circle cx="25.5" cy="26" r="2.3" fill="#ffe08a"/><circle cx="34.5" cy="26" r="2.3" fill="#ffe08a"/>
+    <ellipse cx="30" cy="69" rx="18" ry="3" fill="rgba(60,40,20,.25)"/>
+    <ellipse cx="30" cy="47" rx="20" ry="21" fill="#a0703f"/>
+    <ellipse cx="12" cy="48" rx="6" ry="12" fill="#7d5229"/><ellipse cx="48" cy="48" rx="6" ry="12" fill="#7d5229"/>
+    <ellipse cx="30" cy="53" rx="12" ry="13" fill="#f3e2c3"/>
+    <path d="M24 50 q2 2 4 0 M32 50 q2 2 4 0 M28 57 q2 2 4 0" stroke="#c9a77a" stroke-width="1.4" fill="none"/>
+    <path d="M13 22 L11 7 L23 16 Z M47 22 L49 7 L37 16 Z" fill="#7d5229"/>
+    <circle cx="30" cy="27" r="17" fill="#a0703f"/>
+    <circle cx="23" cy="27" r="8" fill="#fff6e4"/><circle cx="37" cy="27" r="8" fill="#fff6e4"/>
+    <circle cx="23" cy="27" r="4.3" fill="#2e2015"/><circle cx="37" cy="27" r="4.3" fill="#2e2015"/>
+    <circle cx="24.4" cy="25.6" r="1.4" fill="#fff"/><circle cx="38.4" cy="25.6" r="1.4" fill="#fff"/>
+    <path d="M27.5 32 L32.5 32 L30 37 Z" fill="#e0a030"/>
+    <ellipse cx="24" cy="68" rx="4" ry="2" fill="#e0a030"/><ellipse cx="36" cy="68" rx="4" ry="2" fill="#e0a030"/>
   </symbol>
 </svg>
 
 <template id="courtTpl">
   <div class="court">
-    <img src="calm.jpg" alt="왕좌에 앉은 솔로몬 왕" data-face="calm">
+    <img src="owl.jpg" alt="법정에 앉은 솔로몬 부엉이 판사" data-face="owl">
+    <img src="calm.jpg" alt="" class="off" data-face="calm">
     <img src="think.jpg" alt="" class="off" data-face="think">
     <img src="twist.jpg" alt="" class="off" data-face="twist">
     <img src="judge.jpg" alt="" class="off" data-face="judge">
     <span class="glow"></span>
-    <span class="badge">AI 솔로몬</span>
+    <span class="badge">솔로몬 부엉이 판사</span>
     <span class="talk" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
   </div>
 </template>
@@ -184,12 +189,12 @@ button:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
   <div class="court-slot"></div>
   <div class="side">
     <div class="top"><span class="kicker">학교폭력 예방 · 비밀 투표 재판</span><span class="conn"></span></div>
-    <h1 class="hd">AI 솔로몬<br><em>밸런스 법정</em></h1>
+    <h1 class="hd">솔로몬 부엉이<br><em>법정</em></h1>
     <div class="lob">
       <a class="qr" id="qr" target="_blank"></a>
       <ul class="rules">
         <li><span>1</span>태블릿으로 QR을 찍어요</li>
-        <li><span>2</span>이름은 안 써요. 모두 똑같은 배심원!</li>
+        <li><span>2</span>이름은 안 써요. 모두 똑같은 아기 부엉이!</li>
         <li><span>3</span>A · 더 알아야 해 · B 중에 몰래 투표</li>
         <li><span>4</span>누가 뭘 골랐는지 아무도 몰라요 🔒</li>
       </ul>
@@ -224,7 +229,7 @@ button:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
     </div>
     <div class="arena" id="trialArena"><span class="lane" style="left:36%"></span><span class="lane" style="left:64%"></span></div>
     <div class="foot">
-      <div class="box"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="16" width="36" height="28" fill="#d4a537"/><rect x="16" y="14" width="16" height="4" fill="#0c0b0a"/><path d="M18 4 h12 v12 h-12z" fill="#f4ede0"/></svg><span id="boxTxt"></span></div>
+      <div class="box"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="16" width="36" height="28" fill="#8a4f1f"/><rect x="16" y="14" width="16" height="4" fill="#2e2015"/><path d="M18 4 h12 v12 h-12z" fill="#fffaf0" stroke="#8a4f1f"/></svg><span id="boxTxt"></span></div>
       <button class="next" id="nextBtn">개표하기</button>
     </div>
   </div>
@@ -235,11 +240,11 @@ button:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
   <div class="court-slot"></div>
   <div class="side">
     <div class="paper">
-      <div class="stamp">솔로몬<br>판결</div>
+      <div class="stamp">부엉이<br>판결</div>
       <div class="pt">판결문</div>
       <div class="pc" id="rName"></div>
       <div class="rows" id="rows"></div>
-      <div class="verdict"><small>솔로몬 왕의 한마디</small><span id="verdict"></span></div>
+      <div class="verdict"><small>부엉이 판사의 한마디</small><span id="verdict"></span></div>
       <div class="note" id="note"></div>
     </div>
     <div class="btns">
@@ -249,7 +254,7 @@ button:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
   </div>
 </section>
 
-<div id="twist" aria-live="assertive"><b>반전</b><span>솔로몬 왕이 숨겨진 사실을 공개합니다</span></div>
+<div id="twist" aria-live="assertive"><b>반전</b><span>부엉이 판사가 숨겨진 사실을 알려 줘요</span></div>
 
 <script>
 // ───────── 사건 10가지 ─────────
@@ -313,7 +318,7 @@ const CASES = [
     {d:say('담임 선생님', '수아가 며칠째 학교에 안 와요.'), s:'그 친구가 학교에 안 오겠단다.', a:'그 방만 조용히 나간다', b:'선생님께 알린다'}]}
 ];
 const STEPS = ['가벼운 장난', '갈등 심화', '반전', '최후의 선택'];
-const OPEN = ['', '상황이 더 심각해졌다.', '잠깐. 숨겨진 사실이 있다.', '이제 최후의 선택이다.'];
+const OPEN = ['', '상황이 더 심각해졌어요.', '잠깐! 숨겨진 사실이 있어요.', '이제 최후의 선택이에요.'];
 const FACE = ['calm', 'calm', 'twist', 'think'];
 const MID = i => i === 3 ? '그냥 가만히 있는다' : '더 알아야 해';
 const ICON = {
@@ -457,7 +462,7 @@ const toks = [];
 let perm = [], lastKey = '', arena = $('#lobbyArena');
 function show(id) {
   $$('.screen').forEach(s => s.classList.toggle('on', s.id === id));
-  if (id === 'lobby') { drawQr(); arena = $('#lobbyArena'); }
+  if (id === 'lobby') { drawQr(); arena = $('#lobbyArena'); face('lobby', 'owl'); }
   if (id === 'trial') arena = $('#trialArena');
   toks.forEach(t => arena.appendChild(t)); lastKey = '';
   if (id !== 'trial' && id !== 'result') stopTalk();
@@ -505,7 +510,7 @@ function startStep() {
 }
 function sayStep() {
   const s = CASES[G.ci].st[G.si];
-  talk(`${OPEN[G.si]} ${dialogueText(s.d)} ${s.s} 태블릿으로 투표하라. A, ${s.a}. 가운데, ${MID(G.si)}. B, ${s.b}.`);
+  talk(`${OPEN[G.si]} ${dialogueText(s.d)} ${s.s} 태블릿으로 투표해 주세요. A, ${s.a}. 가운데, ${MID(G.si)}. B, ${s.b}.`);
 }
 const sayCount = () => { const r = G.res[G.si]; talk(`개표 결과. A, ${r.a}명. 가운데, ${r.h}명. B, ${r.b}명.`); };
 function count() {
@@ -527,7 +532,7 @@ function count() {
   }, 950);
 }
 function next() {
-  if (G.phase === 'lobby') { drawCases(); G.phase = 'list'; show('list'); talk('솔로몬의 법정을 연다. 오늘의 사건을 골라라.'); return; }
+  if (G.phase === 'lobby') { drawCases(); G.phase = 'list'; show('list'); talk('솔로몬 부엉이 법정을 열게요. 오늘의 사건을 골라 주세요.'); return; }
   if (G.phase === 'vote') return count();
   if (G.phase === 'count') {
     if (G.si === 3) return showResult();
@@ -559,7 +564,7 @@ function showResult() {
   else note = '힘들면 혼자 참지 말고 선생님이나 117에 알려도 돼요. 본 사람도 알릴 수 있어요.';
   $('#note').textContent = note;
   gavel();
-  setTimeout(() => talk(`판결한다. ${c.verdict}`), 1500);
+  setTimeout(() => talk(`판결합니다. ${c.verdict}`), 1500);
 }
 
 // ───────── 배심원 그리기 ─────────
