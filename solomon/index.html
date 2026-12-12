@@ -3,18 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>솔로몬 부엉이 법정 - TV 화면</title>
+<title>솔로몬 부엉이 법정 - 지우의 하루 (TV)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet">
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="net.js"></script>
+<script src="story.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <style>
-/* VOICE: 교실 TV용 학교폭력 예방 비밀 투표 재판. 아이들 대사는 진짜 말투, 설명은 한 줄.
-   IDEA: 나무 법정의 솔로몬 부엉이 판사(수채화 표정 4가지) + 똑같은 아기 부엉이 배심원들이 우르르 움직이는 투표장.
-   COLOUR and TYPE: 오래된 종이 #f1e4cc, 나무색 #8a4f1f, 진한 갈색 글씨 #2e2015, A 빨강 #e5383b, B 파랑 #2f6fed. Black Han Sans(큰 제목) + Pretendard. */
-:root{--bg:#f1e4cc;--line:#d6c09a;--gold:#8a4f1f;--ink:#2e2015;--mute:#7d6649;--a:#e5383b;--b:#2f6fed;--h:#8b8073}
+/* VOICE: 교실 TV. 지우의 하루를 장면마다 크게 보여 주고, 아이들은 각자 태블릿으로 몰래 고른다. TV에는 숫자만.
+   IDEA: 손그림 애니메이션 같은 학교 배경 위에 종이 카드 한 장. 부엉이 판사가 구석에서 지켜본다.
+   COLOUR and TYPE: 종이 #fff8ec, 나무색 #8a4f1f, 글씨 #2e2015, A #e5383b, 보류 #8b8073, B #2f6fed. Black Han Sans + Pretendard. */
+:root{--bg:#f1e4cc;--line:#d6c09a;--gold:#8a4f1f;--ink:#2e2015;--mute:#7d6649;--a:#e5383b;--b:#2f6fed;--h:#8b8073;--paper:#fff8ec}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere;overflow:hidden}
@@ -23,136 +24,118 @@ button:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
 .hd{font-family:"Black Han Sans",Pretendard,sans-serif;font-weight:400}
 .screen{display:none;height:100vh}
 .screen.on{display:flex}
-.court{position:relative;flex:none;height:100vh;aspect-ratio:900/952;max-width:42vw;overflow:hidden;background:#000}
-.court img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;transition:opacity .35s}
-.court img.off{opacity:0}
-.court::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 72%,var(--bg));pointer-events:none}
-.court .glow{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s}
-.court .glow.a{opacity:1;box-shadow:inset 0 0 0 10px var(--a),inset 0 0 120px 30px rgba(229,56,59,.55)}
-.court .glow.b{opacity:1;box-shadow:inset 0 0 0 10px var(--b),inset 0 0 120px 30px rgba(47,111,237,.55)}
-.court .glow.h{opacity:1;box-shadow:inset 0 0 0 10px #8a8278,inset 0 0 120px 30px rgba(138,130,120,.45)}
-.court .talk{filter:drop-shadow(0 0 3px #fff8ec);position:absolute;left:4%;bottom:4%;display:flex;gap:4px;align-items:flex-end;height:28px;opacity:0;transition:opacity .2s;z-index:2}
-.talking .talk{opacity:1}
-.talk i{width:6px;background:var(--gold);animation:wave .6s ease-in-out infinite alternate}
-.talk i:nth-child(2){animation-delay:-.2s}.talk i:nth-child(3){animation-delay:-.4s}.talk i:nth-child(4){animation-delay:-.1s}.talk i:nth-child(5){animation-delay:-.3s}
-@keyframes wave{from{height:6px}to{height:28px}}
-.badge{position:absolute;left:4%;top:3%;background:rgba(255,248,236,.92);border:1px solid var(--gold);color:var(--gold);padding:6px 14px;font-size:clamp(14px,1.3vw,20px);letter-spacing:2px}
-.side{flex:1;display:flex;flex-direction:column;padding:clamp(14px,2vw,34px) clamp(16px,2.4vw,40px);gap:clamp(8px,1.4vh,18px);min-height:0}
-.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
-.tbtn{border:1px solid var(--line);padding:8px 16px;font-size:clamp(15px,1.3vw,21px);color:var(--mute)}
+.tbtn{border:1px solid var(--line);background:rgba(255,248,236,.92);padding:8px 16px;font-size:clamp(15px,1.3vw,21px);color:var(--mute)}
 .tbtn:hover{border-color:var(--gold);color:var(--ink)}
-.conn{color:#c62828;font-size:clamp(14px,1.2vw,18px)}
-#lobby .side{gap:clamp(10px,2vh,22px)}
-.kicker{color:var(--gold);font-size:clamp(15px,1.4vw,22px);letter-spacing:4px}
-#lobby h1{margin:0;font-size:clamp(46px,5.6vw,100px);line-height:.95}
-#lobby h1 em{font-style:normal;color:var(--gold)}
-.lob{display:flex;gap:clamp(16px,2vw,32px);align-items:center}
-.qr{flex:none;background:#fff;padding:10px;width:clamp(170px,17vw,280px);aspect-ratio:1;display:block}
-.qr svg{width:100%;height:100%;display:block}
-.rules{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px;font-size:clamp(19px,1.8vw,30px);font-weight:700}
-.rules li span{color:var(--gold);font-family:"Black Han Sans",sans-serif;margin-right:8px}
-.joined{font-size:clamp(22px,2vw,34px);font-weight:800}
-.joined b{color:var(--gold);font-size:1.4em}
 .go{background:var(--gold);color:#fff8ec;font-size:clamp(24px,2.4vw,40px);padding:12px 36px}
 .go:hover{background:#a3622c}
-.go:active{transform:translateY(2px)}
-.arena{position:relative;flex:1;min-height:clamp(150px,24vh,300px);border-top:1px solid var(--line)}
-.tok{position:absolute;left:0;top:0;width:60px;transition:transform 1s cubic-bezier(.3,.9,.3,1),opacity .3s}
-.tok svg{width:100%;height:auto;display:block}
-.tok .ok{position:absolute;top:-10%;right:-6%;width:44%;aspect-ratio:1;border-radius:50%;background:var(--gold);color:#fff8ec;font-weight:900;display:none;align-items:center;justify-content:center;font-size:calc(var(--s,60px)*.26)}
-.tok.voted .ok{display:flex}
-.tok.nv{opacity:.3}
-.tok.run svg{animation:hop .35s ease-in-out 3}
-@keyframes hop{50%{transform:translateY(-22%)}}
-.tok.new svg{animation:pop .4s cubic-bezier(.3,1.8,.5,1)}
+.conn{color:#c62828;font-size:clamp(14px,1.2vw,18px)}
+
+/* 1. 입장 */
+#lobby .pic{flex:none;height:100vh;aspect-ratio:1/1;max-width:46vw;position:relative;overflow:hidden}
+#lobby .pic img{width:100%;height:100%;object-fit:cover}
+#lobby .pic::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 70%,var(--bg))}
+#lobby .side{flex:1;display:flex;flex-direction:column;justify-content:center;gap:clamp(10px,2vh,22px);padding:clamp(16px,2.4vw,40px)}
+.kicker{color:var(--gold);font-size:clamp(15px,1.4vw,22px);letter-spacing:4px}
+#lobby h1{margin:0;font-size:clamp(46px,5.4vw,96px);line-height:.95}
+#lobby h1 em{font-style:normal;color:var(--gold)}
+.lob{display:flex;gap:clamp(16px,2vw,32px);align-items:center}
+.qr{flex:none;background:#fff;padding:10px;width:clamp(170px,16vw,270px);aspect-ratio:1;display:block}
+.qr svg{width:100%;height:100%;display:block}
+.rules{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px;font-size:clamp(18px,1.7vw,28px);font-weight:700}
+.rules li span{color:var(--gold);font-family:"Black Han Sans",sans-serif;margin-right:8px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.joined{font-size:clamp(22px,2vw,34px);font-weight:800}
+.joined b{color:var(--gold);font-size:1.4em}
+.arena{position:relative;flex:1;min-height:110px;max-height:30vh;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:6px;padding-top:8px}
+.arena svg{width:clamp(36px,3.4vw,58px);height:auto;animation:pop .4s cubic-bezier(.3,1.8,.5,1)}
 @keyframes pop{from{transform:scale(0)}}
-.nobody{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:clamp(18px,1.6vw,26px)}
-#list{flex-direction:column;padding:clamp(16px,2.4vw,40px)}
-#list h2{margin:12px 0 22px;font-size:clamp(40px,4.6vw,76px)}
-#list h2 span{color:var(--gold)}
-#cases{display:grid;grid-template-columns:repeat(5,1fr);gap:clamp(10px,1.2vw,18px)}
-.case{border:2px solid var(--line);padding:clamp(14px,1.4vw,22px);text-align:left;display:flex;flex-direction:column;gap:10px;position:relative;transition:border-color .15s,transform .15s}
-.case:hover{border-color:var(--gold);transform:translateY(-4px)}
-.case .no{font-family:"Black Han Sans",sans-serif;color:var(--gold);font-size:clamp(28px,2.6vw,44px);line-height:1}
-.case svg{width:clamp(56px,5vw,84px);height:auto;stroke:var(--ink);fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
-.case b{font-size:clamp(22px,1.9vw,32px);font-weight:800;line-height:1.15}
-.case.done{border-color:#4b3f22}
-.case.done::after{content:"판결 완료";position:absolute;top:12px;right:12px;font-size:15px;color:#fff8ec;background:var(--gold);padding:3px 8px}
-@media(max-width:1100px){#cases{grid-template-columns:repeat(3,1fr)}}
-.bars{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-.bar{font-size:clamp(13px,1.1vw,18px);color:var(--mute);border-top:5px solid var(--line);padding-top:5px}
-.bar.past{border-color:var(--gold);color:var(--ink)}
-.bar.now{border-color:var(--gold);color:var(--gold);font-weight:700}
-.bar.tw.now{border-color:var(--a);color:var(--a)}
-.scene{display:flex;flex-direction:column;gap:clamp(8px,1.4vh,16px)}
-.tag{align-self:flex-start;background:var(--gold);color:#fff8ec;font-weight:800;font-size:clamp(15px,1.3vw,21px);padding:3px 12px}
-.tag.tw{background:var(--a);color:#fff}
-.say{border-left:6px solid var(--gold);padding:2px 0 2px 16px}
-.say .who{color:var(--gold);font-size:clamp(16px,1.4vw,22px);font-weight:700;margin-bottom:2px}
-.say .ln{font-size:clamp(30px,3.2vw,58px);font-weight:900;line-height:1.2}
-.chat{background:#b2c7da;color:#111;padding:12px 14px;display:flex;flex-direction:column;gap:8px;max-width:820px}
+.nobody{color:var(--mute);font-size:clamp(18px,1.6vw,26px)}
+
+/* 2. 장면 */
+#scene{position:relative;flex-direction:column;overflow:hidden}
+.bgimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .6s}
+.bgimg.off{opacity:0}
+.shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(46,32,21,.25),transparent 25%,transparent 45%,rgba(46,32,21,.55));pointer-events:none}
+.top{position:relative;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:clamp(12px,1.6vw,26px) clamp(14px,2vw,34px)}
+.when{background:var(--gold);color:#fff8ec;padding:8px 18px;font-size:clamp(20px,2vw,34px)}
+.when small{font-family:Pretendard,sans-serif;font-size:.55em;opacity:.85;margin-left:10px}
+.when.tw{background:var(--a)}
+.judge{display:flex;flex-direction:column;align-items:center;gap:6px}
+.judge .face{width:clamp(90px,9vw,150px);aspect-ratio:1;border-radius:50%;overflow:hidden;border:4px solid var(--paper);box-shadow:0 6px 0 rgba(46,32,21,.25);position:relative;background:#e9d6b3}
+.judge .face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 18%;transition:opacity .3s}
+.judge .face img.off{opacity:0}
+.talking .face{animation:talk .45s ease-in-out infinite alternate}
+@keyframes talk{to{transform:translateY(-4px) rotate(-2deg)}}
+.judge span{background:var(--paper);padding:2px 10px;font-size:clamp(13px,1.1vw,17px);color:var(--gold);font-weight:700}
+.btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.spacer{flex:1;min-height:0}
+.card{position:relative;margin:0 clamp(14px,2vw,34px);background:var(--paper);border:2px solid var(--line);box-shadow:0 10px 0 rgba(46,32,21,.2);padding:clamp(14px,1.8vw,28px) clamp(16px,2.2vw,36px);display:flex;flex-direction:column;gap:clamp(8px,1.4vh,16px);max-height:64vh;overflow:hidden}
+.speak{display:flex;gap:clamp(12px,1.4vw,22px);align-items:center}
+.pf{flex:none;width:clamp(64px,6vw,104px);aspect-ratio:1;border-radius:50%;object-fit:cover;border:3px solid var(--line);background:#efe2c8;display:grid;place-items:center;font-size:clamp(28px,2.6vw,44px)}
+.who{color:var(--gold);font-weight:800;font-size:clamp(16px,1.4vw,22px)}
+.ln{font-size:clamp(28px,3vw,54px);font-weight:900;line-height:1.2}
+.chat{background:#b2c7da;color:#111;padding:10px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
 .chat .room{font-size:clamp(14px,1.2vw,19px);font-weight:700;color:#24323f;display:flex;justify-content:space-between}
 .msg{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
 .msg .n{font-size:clamp(13px,1.1vw,17px);color:#33414d}
-.msg .row{display:flex;align-items:flex-end;gap:6px}
-.msg .bb{background:#fff;padding:8px 13px;border-radius:4px 14px 14px 14px;font-size:clamp(24px,2.4vw,42px);font-weight:800;line-height:1.2}
+.msg .r{display:flex;align-items:flex-end;gap:6px}
+.msg .bb{background:#fff;padding:6px 12px;border-radius:4px 14px 14px 14px;font-size:clamp(22px,2.2vw,38px);font-weight:800;line-height:1.2}
 .msg .rd{font-size:clamp(13px,1.1vw,17px);color:#e0a400;font-weight:800}
-.msg.me{align-items:flex-end}
-.msg.me .row{flex-direction:row-reverse}
-.msg.me .bb{background:#fee500;border-radius:14px 4px 14px 14px}
-.sys{align-self:center;background:rgba(0,0,0,.18);color:#fff;font-size:clamp(13px,1.1vw,17px);padding:3px 12px;border-radius:20px}
-.story{align-self:flex-start;width:clamp(200px,16vw,280px);aspect-ratio:9/11;background:#1d1a17;border:2px solid #fff;padding:12px;display:flex;flex-direction:column;justify-content:space-between}
-.story .sb{height:3px;background:#fff;opacity:.8}
-.story .who{font-size:clamp(13px,1.1vw,17px)}
-.story .ln{font-size:clamp(24px,2.2vw,38px);font-weight:900;text-align:center}
-.search{align-self:flex-start;background:#fff;color:#111;padding:12px 18px;border-radius:30px;font-size:clamp(22px,2.2vw,38px);font-weight:800;display:flex;gap:12px;align-items:center}
-.beep{background:#111;color:#ff4d4d;padding:0 10px;margin:0 2px;font-weight:900;letter-spacing:2px}
-.sit{font-size:clamp(22px,2.1vw,36px);font-weight:700;color:#5a4632;line-height:1.3;margin:0}
-.zones{display:grid;grid-template-columns:36fr 28fr 36fr;gap:clamp(6px,.8vw,12px)}
-.zone{color:#fff;padding:clamp(8px,1.2vh,14px) 10px;text-align:center;display:flex;flex-direction:column;gap:3px;justify-content:center;position:relative;transition:opacity .4s}
-.zone .k{font-family:"Black Han Sans",sans-serif;font-size:clamp(16px,1.4vw,24px);opacity:.8;line-height:1}
-.zone .t{font-size:clamp(20px,2vw,34px);font-weight:900;line-height:1.15}
-.zone .n{font-family:"Black Han Sans",sans-serif;font-size:clamp(30px,3vw,52px);line-height:1;display:none}
-.counted .zone .n{display:block}
-.zone.a{background:var(--a)}.zone.h{background:var(--h)}.zone.b{background:var(--b)}
-.zone.h .t{font-size:clamp(17px,1.6vw,28px)}
-.counted .zone.lose{opacity:.55}
-.arena .lane{position:absolute;top:0;bottom:0;border-left:2px dashed #c9b18a;opacity:0;transition:opacity .4s}
-.counted .arena .lane{opacity:1}
-.foot{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.box{display:flex;align-items:center;gap:12px;font-size:clamp(20px,1.9vw,32px);font-weight:800}
-.box svg{width:clamp(40px,3.4vw,56px);height:auto}
+.sys{align-self:center;background:rgba(0,0,0,.18);color:#fff;font-size:clamp(13px,1.1vw,17px);padding:2px 12px;border-radius:20px}
+.beep{background:#111;color:#ff4d4d;padding:0 8px;font-weight:900}
+.sit{margin:0;font-size:clamp(20px,1.9vw,32px);font-weight:700;color:#5a4632;line-height:1.3}
+.opts{display:grid;grid-template-columns:36fr 28fr 36fr;gap:clamp(6px,.8vw,12px)}
+.opt{color:#fff;padding:clamp(8px,1.2vh,14px) 10px;display:flex;flex-direction:column;gap:3px;justify-content:center;text-align:center;position:relative;overflow:hidden;min-height:clamp(70px,11vh,120px)}
+.opt .k{font-family:"Black Han Sans",sans-serif;font-size:clamp(15px,1.3vw,22px);opacity:.85;line-height:1}
+.opt .t{font-size:clamp(18px,1.8vw,30px);font-weight:900;line-height:1.15;position:relative}
+.opt .n{font-family:"Black Han Sans",sans-serif;font-size:clamp(28px,2.8vw,48px);line-height:1;display:none;position:relative}
+.opt.a{background:var(--a)}.opt.h{background:var(--h)}.opt.b{background:var(--b)}
+.opt.h .t{font-size:clamp(16px,1.5vw,26px)}
+.revealed .opt .n{display:block}
+.revealed .opt.lose{opacity:.5}
+.foot{position:relative;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:clamp(10px,1.4vh,18px) clamp(14px,2vw,34px)}
+.box{background:var(--paper);padding:8px 16px;font-size:clamp(18px,1.7vw,28px);font-weight:800;display:flex;align-items:center;gap:10px}
 .box b{color:var(--gold)}
+.bar{width:clamp(120px,14vw,240px);height:12px;background:#e6d6b8;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--gold);width:0;transition:width .4s}
 .next{background:var(--gold);color:#fff8ec;font-weight:900;font-size:clamp(20px,1.9vw,32px);padding:12px 30px}
 .next:hover{background:#a3622c}
+
+/* 반전 */
 #twist{position:fixed;inset:0;z-index:30;background:var(--a);display:none;flex-direction:column;align-items:center;justify-content:center;color:#fff}
 #twist.on{display:flex;animation:tw .25s steps(2) 6}
 #twist b{font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:clamp(110px,20vw,320px);line-height:.9;letter-spacing:6px}
 #twist span{font-size:clamp(26px,3vw,48px);font-weight:800}
 @keyframes tw{50%{background:#2e2015}}
-#result .side{justify-content:center}
-.paper{background:#fffaf0;border:2px solid var(--line);box-shadow:0 10px 0 rgba(122,74,34,.18);color:#1d1812;padding:clamp(20px,2.6vw,44px);position:relative;max-width:1000px}
-.paper .pt{font-family:"Black Han Sans",sans-serif;font-size:clamp(34px,3.4vw,58px);line-height:1}
-.paper .pc{color:#6f6556;font-size:clamp(17px,1.5vw,25px);margin:8px 0 16px}
-.stamp{position:absolute;right:clamp(16px,3vw,44px);top:clamp(16px,3vw,40px);width:clamp(90px,8vw,130px);aspect-ratio:1;border:5px solid #c62828;color:#c62828;border-radius:50%;display:flex;align-items:center;justify-content:center;text-align:center;font-family:"Black Han Sans",sans-serif;font-size:clamp(18px,1.6vw,26px);line-height:1.1;transform:rotate(-14deg);animation:stamp .35s 1s both cubic-bezier(.3,1.8,.5,1)}
-@keyframes stamp{from{transform:rotate(-14deg) scale(3);opacity:0}}
-.rows{display:flex;flex-direction:column;gap:8px;margin:28px 0 18px}
-.rrow{display:grid;grid-template-columns:clamp(110px,10vw,160px) 1fr;gap:10px;align-items:center}
-.rrow > span{font-size:clamp(15px,1.3vw,21px);font-weight:700;color:#4f463a}
-.ratio{display:flex;height:clamp(38px,5vh,56px);font-size:clamp(16px,1.5vw,24px);font-weight:900;color:#fff;background:#ddd3c2}
-.ratio div{display:flex;align-items:center;justify-content:center;white-space:nowrap;flex-basis:0;transition:flex-grow 1s ease-out;overflow:hidden}
+
+/* 3. 엔딩·통계 */
+#end .pic{flex:none;height:100vh;aspect-ratio:900/952;max-width:40vw;position:relative;overflow:hidden}
+#end .pic img{width:100%;height:100%;object-fit:cover}
+#end .pic::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 72%,var(--bg))}
+#end .side{flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:clamp(14px,2vw,32px)}
+.paper{background:#fffaf0;border:2px solid var(--line);box-shadow:0 10px 0 rgba(122,74,34,.18);padding:clamp(12px,1.6vw,28px);position:relative;max-height:88vh;overflow:auto}
+.paper h2{margin:0;padding-right:clamp(70px,6vw,110px);font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:clamp(30px,3vw,52px);line-height:1}
+.paper .pc{color:var(--mute);font-size:clamp(15px,1.3vw,22px);margin:4px 0 10px}
+.stamp{position:absolute;right:clamp(10px,1.6vw,28px);top:clamp(8px,1.2vw,20px);width:clamp(70px,5.6vw,96px);aspect-ratio:1;border:5px solid #c62828;color:#c62828;border-radius:50%;display:flex;align-items:center;justify-content:center;text-align:center;font-family:"Black Han Sans",sans-serif;font-size:clamp(16px,1.4vw,24px);line-height:1.1;transform:rotate(-14deg)}
+.ends{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+.end{border:2px solid var(--line);padding:4px 12px;display:flex;align-items:center;gap:10px}
+.end .em{font-size:clamp(24px,2.2vw,38px)}
+.end b{display:block;font-size:clamp(16px,1.4vw,23px)}
+.end .c{margin-left:auto;font-family:"Black Han Sans",sans-serif;font-size:clamp(26px,2.4vw,40px);color:var(--gold)}
+.end.top{border-color:var(--gold);background:#fbefd6}
+.rows{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
+.rrow{display:grid;grid-template-columns:clamp(96px,8.6vw,140px) 1fr;gap:8px;align-items:center}
+.rrow > span{font-size:clamp(13px,1.1vw,18px);font-weight:700;color:#4f463a}
+.ratio{display:flex;height:clamp(18px,2.5vh,28px);font-size:clamp(12px,1vw,16px);font-weight:800;color:#fff;background:#e6d6b8}
+.ratio div{display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;flex-basis:0;transition:flex-grow 1s}
 .ratio .ra{background:var(--a)}.ratio .rh{background:#6d665d}.ratio .rb{background:var(--b)}
-.verdict{border-top:2px solid #1d1812;padding-top:16px;font-size:clamp(28px,3.2vw,54px);font-weight:900;line-height:1.25}
-.verdict small{display:block;font-size:.42em;font-weight:700;color:#8a6d1f;letter-spacing:2px;margin-bottom:6px}
-.note{margin-top:12px;font-size:clamp(17px,1.6vw,26px);color:#4f463a;line-height:1.4}
-.btns{display:flex;gap:12px;flex-wrap:wrap;margin-top:6px}
-.ghost{border:2px solid var(--line);font-size:clamp(20px,1.9vw,30px);padding:12px 28px;font-weight:700}
-.ghost:hover{border-color:var(--gold)}
+.verdict{border-top:2px solid var(--ink);padding-top:8px;font-size:clamp(20px,2.1vw,36px);font-weight:900;line-height:1.25}
+.verdict small{display:block;font-size:.45em;color:#8a6d1f;letter-spacing:2px;margin-bottom:4px}
+.ghost{border:2px solid var(--line);background:var(--paper);font-size:clamp(18px,1.7vw,28px);padding:10px 24px;font-weight:700}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <!-- 아기 부엉이 배심원 (모두 똑같은 모습) -->
   <symbol id="juror" viewBox="0 0 60 72">
@@ -160,193 +143,96 @@ button:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
     <ellipse cx="30" cy="47" rx="20" ry="21" fill="#a0703f"/>
     <ellipse cx="12" cy="48" rx="6" ry="12" fill="#7d5229"/><ellipse cx="48" cy="48" rx="6" ry="12" fill="#7d5229"/>
     <ellipse cx="30" cy="53" rx="12" ry="13" fill="#f3e2c3"/>
-    <path d="M24 50 q2 2 4 0 M32 50 q2 2 4 0 M28 57 q2 2 4 0" stroke="#c9a77a" stroke-width="1.4" fill="none"/>
     <path d="M13 22 L11 7 L23 16 Z M47 22 L49 7 L37 16 Z" fill="#7d5229"/>
     <circle cx="30" cy="27" r="17" fill="#a0703f"/>
     <circle cx="23" cy="27" r="8" fill="#fff6e4"/><circle cx="37" cy="27" r="8" fill="#fff6e4"/>
     <circle cx="23" cy="27" r="4.3" fill="#2e2015"/><circle cx="37" cy="27" r="4.3" fill="#2e2015"/>
     <circle cx="24.4" cy="25.6" r="1.4" fill="#fff"/><circle cx="38.4" cy="25.6" r="1.4" fill="#fff"/>
     <path d="M27.5 32 L32.5 32 L30 37 Z" fill="#e0a030"/>
-    <ellipse cx="24" cy="68" rx="4" ry="2" fill="#e0a030"/><ellipse cx="36" cy="68" rx="4" ry="2" fill="#e0a030"/>
   </symbol>
 </svg>
 
-<template id="courtTpl">
-  <div class="court">
-    <img src="owl.jpg" alt="법정에 앉은 솔로몬 부엉이 판사" data-face="owl">
-    <img src="calm.jpg" alt="" class="off" data-face="calm">
-    <img src="think.jpg" alt="" class="off" data-face="think">
-    <img src="twist.jpg" alt="" class="off" data-face="twist">
-    <img src="judge.jpg" alt="" class="off" data-face="judge">
-    <span class="glow"></span>
-    <span class="badge">솔로몬 부엉이 판사</span>
-    <span class="talk" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-  </div>
-</template>
-
 <!-- 1. 입장 -->
 <section id="lobby" class="screen on">
-  <div class="court-slot"></div>
+  <div class="pic"><img src="owl.jpg" alt="법정에 앉은 솔로몬 부엉이 판사"></div>
   <div class="side">
-    <div class="top"><span class="kicker">학교폭력 예방 · 비밀 투표 재판</span><span class="conn"></span></div>
-    <h1 class="hd">솔로몬 부엉이<br><em>법정</em></h1>
+    <div class="row"><span class="kicker">학교폭력 예방 · 선택 이야기 재판</span><span class="conn"></span></div>
+    <h1 class="hd">솔로몬 부엉이 법정<br><em>지우의 하루</em></h1>
     <div class="lob">
       <a class="qr" id="qr" target="_blank"></a>
       <ul class="rules">
         <li><span>1</span>태블릿으로 QR을 찍어요</li>
-        <li><span>2</span>이름은 안 써요. 모두 똑같은 아기 부엉이!</li>
-        <li><span>3</span>A · 더 알아야 해 · B 중에 몰래 투표</li>
-        <li><span>4</span>누가 뭘 골랐는지 아무도 몰라요 🔒</li>
+        <li><span>2</span>내가 오늘 하루 "지우"가 돼요</li>
+        <li><span>3</span>장면마다 몰래 골라요. 이야기는 내 선택대로!</li>
+        <li><span>4</span>TV에는 우리 반 숫자만 나와요 🔒</li>
       </ul>
     </div>
-    <div class="top"><span class="joined">입장한 배심원 <b id="joinN">0</b>명</span><button class="go hd" id="toList">모두 들어왔어요, 재판 시작</button></div>
-    <div class="arena" id="lobbyArena"><div class="nobody">들어온 배심원이 여기에 나와요</div></div>
+    <div class="row"><span class="joined">입장한 친구 <b id="joinN">0</b>명</span><button class="go hd" id="start">모두 들어왔어요, 하루 시작</button></div>
+    <div class="arena" id="arena"><span class="nobody">들어온 친구가 아기 부엉이로 나와요</span></div>
   </div>
 </section>
 
-<!-- 2. 사건 고르기 -->
-<section id="list" class="screen">
-  <div class="top"><button class="tbtn" data-go="lobby">← QR 다시 보기</button><span class="joined" style="font-size:clamp(18px,1.6vw,26px)">배심원 <b class="kidsN">0</b>명</span><button class="tbtn sound">소리 켜짐</button></div>
-  <h2 class="hd">오늘의 <span>사건</span>을 고르세요</h2>
-  <div id="cases"></div>
-</section>
-
-<!-- 3. 재판 -->
-<section id="trial" class="screen">
-  <div class="court-slot"></div>
-  <div class="side">
-    <div class="top">
-      <button class="tbtn" data-go="list">← 사건 목록</button>
-      <span id="caseName" style="font-size:clamp(15px,1.3vw,21px);color:var(--gold)"></span>
-      <span><button class="tbtn" id="again">다시 듣기</button> <button class="tbtn sound">소리 켜짐</button> <span class="conn"></span></span>
+<!-- 2. 장면 -->
+<section id="scene" class="screen">
+  <img class="bgimg" id="bg1" alt=""><img class="bgimg off" id="bg2" alt="">
+  <div class="shade"></div>
+  <div class="top">
+    <span class="when hd" id="when"></span>
+    <div class="btns"><button class="tbtn" id="again">다시 듣기</button><button class="tbtn" id="sound">소리 켜짐</button><button class="tbtn" id="showQr">QR</button><span class="conn"></span></div>
+    <div class="judge" id="judge"><div class="face"><img src="calm.jpg" data-f="calm" alt="부엉이 판사"><img src="think.jpg" data-f="think" class="off" alt=""><img src="twist.jpg" data-f="twist" class="off" alt=""></div><span>부엉이 판사</span></div>
+  </div>
+  <div class="spacer"></div>
+  <div class="card" id="card">
+    <div class="speak" id="speak"></div>
+    <p class="sit" id="sit"></p>
+    <div class="opts">
+      <div class="opt a"><span class="k">A</span><span class="t" id="ta"></span><span class="n" id="na"></span></div>
+      <div class="opt h"><span class="k" id="kh">판단 보류</span><span class="t" id="th">더 알아야 해</span><span class="n" id="nh"></span></div>
+      <div class="opt b"><span class="k">B</span><span class="t" id="tb"></span><span class="n" id="nb"></span></div>
     </div>
-    <div class="bars" id="bars"></div>
-    <div class="scene" id="scene"></div>
-    <div class="zones">
-      <div class="zone a"><span class="k">A</span><span class="t" id="za"></span><span class="n" id="na"></span></div>
-      <div class="zone h"><span class="k" id="hk">판단 보류</span><span class="t" id="zh">더 알아야 해</span><span class="n" id="nh"></span></div>
-      <div class="zone b"><span class="k">B</span><span class="t" id="zb"></span><span class="n" id="nb"></span></div>
-    </div>
-    <div class="arena" id="trialArena"><span class="lane" style="left:36%"></span><span class="lane" style="left:64%"></span></div>
-    <div class="foot">
-      <div class="box"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="16" width="36" height="28" fill="#8a4f1f"/><rect x="16" y="14" width="16" height="4" fill="#2e2015"/><path d="M18 4 h12 v12 h-12z" fill="#fffaf0" stroke="#8a4f1f"/></svg><span id="boxTxt"></span></div>
-      <button class="next" id="nextBtn">개표하기</button>
-    </div>
+  </div>
+  <div class="foot">
+    <div class="box"><span id="boxTxt"></span><span class="bar"><i id="barI"></i></span></div>
+    <button class="next" id="nextBtn">결과 보기</button>
   </div>
 </section>
 
-<!-- 4. 판결 -->
-<section id="result" class="screen">
-  <div class="court-slot"></div>
+<!-- 3. 엔딩 -->
+<section id="end" class="screen">
+  <div class="pic"><img src="judge.jpg" alt="법봉을 내리치는 부엉이 판사"></div>
   <div class="side">
     <div class="paper">
       <div class="stamp">부엉이<br>판결</div>
-      <div class="pt">판결문</div>
-      <div class="pc" id="rName"></div>
+      <h2>지우의 하루 · 우리 반 판결문</h2>
+      <div class="pc" id="endInfo"></div>
+      <div class="ends" id="ends"></div>
       <div class="rows" id="rows"></div>
       <div class="verdict"><small>부엉이 판사의 한마디</small><span id="verdict"></span></div>
-      <div class="note" id="note"></div>
     </div>
-    <div class="btns">
-      <button class="ghost" id="retry">이 사건 다시</button>
-      <button class="go hd" id="toList2">다른 사건</button>
-    </div>
+    <div class="row" style="justify-content:flex-start"><button class="ghost" id="again2">처음부터 다시</button></div>
   </div>
 </section>
 
-<div id="twist" aria-live="assertive"><b>반전</b><span>부엉이 판사가 숨겨진 사실을 알려 줘요</span></div>
+<div id="twist" aria-live="assertive"><b>반전</b><span>숨겨진 사실이 드러났어요</span></div>
 
 <script>
-// ───────── 사건 10가지 ─────────
-// 대사 d: say(말) / chat(단톡) / story(스토리) / search(검색) · [삐] = 가린 욕
-// 고칠 때는 여기 글자만 바꾸면 돼요.
-const say = (who, line) => ({t:'say', who, line});
-const chat = (room, ...msgs) => ({t:'chat', room, msgs});
-const m = (who, line, read, me) => ({who, line, read, me});
-const sys = line => ({sys:line});
-const ROOM6 = '6학년 3반 단톡방 25';
-const CASES = [
-  {name:'별명과 놀림', icon:'tag', verdict:'별명은 듣는 사람도 웃어야 별명이다.', st:[
-    {d:say('민준', '야 감자 ㅋㅋ 귀엽잖아~'), s:'친구가 나를 "감자"라고 부른다.', a:'웃고 넘긴다', b:'싫다고 말한다'},
-    {d:chat(ROOM6, m('민준', '돼지감자 등장 ㅋㅋㅋ 꿀꿀🐷', 18)), s:'이제 다 같이 "돼지감자"라고 부른다.', a:'꾹 참는다', b:'선생님께 말한다'},
-    {d:say('작년의 나', '멸치 ㅋㅋ 바람 불면 날아가냐?'), s:'사실 나도 작년에 민준이를 "멸치"라고 불렀다.', a:'그래도 걔가 더 나빠', b:'나도 먼저 사과한다'},
-    {d:say('민준', '너네 엄마도 감자 닮음? 집안 내력 ㄹㅇ'), s:'이제 우리 가족까지 놀린다.', a:'똑같이 놀려 준다', b:'학교폭력으로 알린다'}]},
-  {name:'장난과 폭력 사이', icon:'hit', verdict:'장난은 둘 다 웃을 때까지만 장난이다.', st:[
-    {d:say('도윤', '툭 ㅋㅋ 장난인데 왜 정색함?'), s:'지나갈 때마다 어깨를 툭툭 친다.', a:'그냥 둔다', b:'하지 말라고 한다'},
-    {d:say('도윤', '헤드록 들어간다~ 항복? 항복하라고 ㅋㅋ'), s:'이제 뒤통수 치고 헤드록까지 건다.', a:'같이 장난친다', b:'어른께 알린다'},
-    {d:say('도윤', '아 몰랐지;; 너 웃고 있었잖아'), s:'내가 웃고 있어서 장난인 줄 알았단다.', a:'내 탓도 있다', b:'그래도 걔 잘못이다'},
-    {d:say('나', '아 꺼지라고!'), s:'화나서 밀었는데 도윤이 팔이 다쳤다.', a:'걔가 먼저 했잖아', b:'바로 사과하고 알린다'}]},
-  {name:'욕설과 패드립', icon:'curse', verdict:'욕은 입 밖에 나가는 순간 못 주워 담는다.', st:[
-    {d:say('옆자리 서준 (혼잣말)', '아 [삐] 개킹받네'), s:'옆자리 친구가 혼잣말로 욕을 한다.', a:'신경 안 쓴다', b:'듣기 싫다고 한다'},
-    {d:say('서준', '[삐]아 그것도 못하냐?'), s:'이제 나한테 대놓고 욕한다.', a:'나도 욕한다', b:'그만하라고 한다'},
-    {d:chat(ROOM6, m('서준', '지우 ㄹㅇ 찐따 아님? ㅋㅋㅋ', 25), m('하린', 'ㅋㅋㅋㅋ ㅇㅈ', 24)), s:'반 단톡방에 내(지우) 욕이 올라왔다.', a:'캡처해 둔다', b:'단톡에서 따진다'},
-    {d:say('서준', '느금마 [삐]'), s:'결국 우리 엄마 욕까지 했다.', a:'주먹이 먼저 나간다', b:'선생님께 알린다'}]},
-  {name:'단톡방 사진 유출', icon:'camera', verdict:'허락 없는 사진 한 장이 학교폭력이 된다.', st:[
-    {d:chat(ROOM6, m('하린', '📷 사진'), m('하린', 'ㅋㅋㅋ 지우 하품 엽사 레전드', 21)), s:'단톡방에 내 엽사가 올라왔다.', a:'웃고 넘긴다', b:'지워 달라고 한다'},
-    {d:chat(ROOM6, m('하린', '프사 바꿨다 ㅋㅋ 좋🤙다👍', 20)), s:'그 사진을 자기 프사로 해 놨다.', a:'모른 척한다', b:'당장 바꾸라고 한다'},
-    {d:chat('지난달 · ' + ROOM6, m('나', '하린 급식 흘린 거 ㅋㅋㅋ', 23, true)), s:'사실 내가 먼저 하린이 엽사를 올렸었다.', a:'피장파장이다', b:'내 것부터 지운다'},
-    {d:chat(ROOM6, m('나', '엽사 10장 더 있음. 다 뿌린다?', 0, true)), s:'화가 나서 똑같이 갚아 주고 싶다.', a:'똑같이 갚아 준다', b:'멈추고 사과한다'}]},
-  {name:'비밀 폭로', icon:'lock', verdict:'지킬 비밀과 말해야 할 사실은 다르다.', st:[
-    {d:say('수아', '아무한테도 말하지 마. 나 도윤이 좋아해'), s:'친구가 짝사랑 비밀을 나한테만 말했다.', a:'단짝한테만 말한다', b:'끝까지 지킨다'},
-    {d:chat(ROOM6, m('민준', '수아 도윤이 좋아한대 ㅋㅋ 고백 ㄱㄱ?', 25)), s:'비밀이 반 전체에 퍼졌다. 수아가 운다.', a:'나는 모르는 척', b:'솔직히 사과한다'},
-    {d:say('나 (속마음)', '…? 저거 서아 에어팟 아냐?'), s:'수아가 남의 에어팟을 몰래 챙기는 걸 봤다.', a:'비밀로 해 준다', b:'선생님께 말한다'},
-    {d:say('반 친구들', '에어팟 서준이가 훔쳤대. 걔 맨날 거기 있었잖아'), s:'엉뚱한 서준이가 범인으로 몰렸다.', a:'수아가 말하길 기다린다', b:'본 걸 말한다'}]},
-  {name:'모둠 무임승차', icon:'paper', verdict:'공평함과 배려, 둘 다 지키는 길을 찾아라.', st:[
-    {d:say('짝꿍 민준', '자료 조사 니가 해 ㅇㅋ? 난 바빠서 ㅎ'), s:'모둠 숙제, 나 혼자 자료를 다 찾았다.', a:'그냥 혼자 한다', b:'같이 하자고 한다'},
-    {d:say('민준', '이름만 넣어 주라 ㅠ 담엔 내가 다 함 ㄹㅇ'), s:'아무것도 안 한 짝꿍이 이름을 넣어 달란다.', a:'넣어 준다', b:'안 된다고 한다'},
-    {d:say('담임 선생님', '민준이 할머니가 입원하셔서 매일 병원에 갔대요.'), s:'짝꿍 집에 급한 사정이 있었다.', a:'그래도 공평해야지', b:'사정을 봐준다'},
-    {d:say('민준', '내 이름 빼도 돼… 한 게 없으니까'), s:'발표 날, 짝꿍 이름은 어떻게 할까?', a:'이름을 뺀다', b:'이름을 넣는다'}]},
-  {name:'피구 반칙', icon:'ball', verdict:'이기는 것보다 떳떳한 게 오래 간다.', st:[
-    {d:say('나 (속마음)', '어 방금 스쳤나? …아닌가?'), s:'피구 공이 내 옷에 살짝 스쳤다.', a:'모른 척한다', b:'아웃이라고 말한다'},
-    {d:say('우리 팀', '말하지 마 ㅅㄱ. 지면 니 탓'), s:'팀원들이 말하지 말라고 눈치 준다.', a:'팀을 따른다', b:'솔직하게 나간다'},
-    {d:say('상대 팀', 'ㅋㅋ 일부러 얼굴 맞춤 ㅈㅅ~'), s:'상대 팀이 먼저 일부러 반칙했었다.', a:'그럼 우리도 괜찮아', b:'반칙은 반칙이야'},
-    {d:say('상대 팀', '너 맞았잖아. 양심 어디 감?'), s:'경기 끝나고 상대 팀이 따진다.', a:'끝까지 아니라고 한다', b:'맞았다고 인정한다'}]},
-  {name:'단짝과 새 친구', icon:'friends', verdict:'친구는 묶어 두는 게 아니라 믿어 주는 것.', st:[
-    {d:say('단짝 하린', '오늘은 서아랑 놀게~ 담에 놀자'), s:'단짝이 요즘 전학생하고만 논다.', a:'서운해도 참는다', b:'솔직히 말한다'},
-    {d:{t:'story', who:'하린', line:'서아랑 롯데월드🎢 찐친ㅎㅎ'}, s:'둘이서만 놀이공원에 갔다.', a:'나도 딴 애랑 논다', b:'다음엔 같이 가자고 한다'},
-    {d:say('전학생 서아', '하린이 좀 이기적이지 않냐? 너도 알지?'), s:'전학생이 내 단짝 험담을 한다.', a:'단짝에게 바로 전한다', b:'전학생에게 직접 묻는다'},
-    {d:say('나', '걔랑 놀지 마. 걔 니 뒷담 깜'), s:'단짝에게 이렇게 말할까?', a:'놀지 말라고 한다', b:'단짝이 정하게 둔다'}]},
-  {name:'빌려준 물건 파손', icon:'pencil', verdict:'내가 받고 싶은 사과를 먼저 해 보라.', st:[
-    {d:say('도윤', '아 미안 ㅋㅋ 샤프 좀 망가짐'), s:'빌려준 샤프가 고장 나서 돌아왔다.', a:'괜찮다고 한다', b:'물어 달라고 한다'},
-    {d:{t:'search', line:'단종 · 중고 3만 원'}, s:'다시는 못 사는 한정판이었다.', a:'그냥 포기한다', b:'꼭 사과받는다'},
-    {d:say('도윤', '원래 낡았잖아. 증거 있음? 응 아니야~'), s:'친구가 오히려 큰소리친다.', a:'크게 싸운다', b:'선생님께 도움 청한다'},
-    {d:say('도윤', '헐… 내 태블릿 액정 나감'), s:'다음 날, 내가 도윤이 태블릿을 떨어뜨렸다.', a:'"원래 금 가 있었잖아"', b:'솔직히 사과한다'}]},
-  {name:'단톡방 따돌림', icon:'phone', verdict:'구경만 하는 손가락도 상처를 만든다.', st:[
-    {d:chat('놀자방 6', m('나', '내일 뭐 함?', 5, true), m('하린', '서아 말 ㄹㅇ ㅋㅋ'), m('민준', 'ㅇㅈ')), s:'내 말에만 아무도 답을 안 한다.', a:'조용히 나간다', b:'왜 그러냐고 묻는다'},
-    {d:chat('🤫 수아 없는 방 12', sys('하린님이 지우님을 초대했습니다.'), m('하린', 'ㅎㅇ 여기 수아 얘기하는 방임 ㅋㅋ')), s:'한 친구를 욕하는 방에 초대됐다.', a:'구경만 한다', b:'바로 나간다'},
-    {d:chat('🤫 수아 없는 방 12', m('민준', '너도 수아 싫지? 솔까 ㅇㅈ?'), m('서준', '??'), m('하린', '???')), s:'다들 내 대답만 기다린다.', a:'"응" 하고 맞춘다', b:'"아니" 하고 말한다'},
-    {d:say('담임 선생님', '수아가 며칠째 학교에 안 와요.'), s:'그 친구가 학교에 안 오겠단다.', a:'그 방만 조용히 나간다', b:'선생님께 알린다'}]}
-];
-const STEPS = ['가벼운 장난', '갈등 심화', '반전', '최후의 선택'];
-const OPEN = ['', '상황이 더 심각해졌어요.', '잠깐! 숨겨진 사실이 있어요.', '이제 최후의 선택이에요.'];
-const FACE = ['calm', 'calm', 'twist', 'think'];
-const MID = i => i === 3 ? '그냥 가만히 있는다' : '더 알아야 해';
-const ICON = {
-  tag:'<path d="M8 30 L30 8 H54 V32 L32 54 Z"/><circle cx="44" cy="18" r="4"/>',
-  hit:'<path d="M32 6 L37 22 L54 16 L42 30 L58 40 L39 40 L40 58 L30 44 L18 56 L22 38 L6 34 L22 26 L14 12 L28 20 Z"/>',
-  curse:'<path d="M6 10 H58 V42 H26 L14 54 V42 H6 Z"/><path d="M18 26 h6 M30 22 v8 M38 26 l6 0 M48 22 l-4 8"/>',
-  camera:'<rect x="6" y="18" width="52" height="36" rx="4"/><path d="M22 18 L26 10 H38 L42 18"/><circle cx="32" cy="36" r="10"/>',
-  lock:'<rect x="12" y="28" width="40" height="28" rx="3"/><path d="M20 28 V20 a12 12 0 0 1 24 0 V28"/><path d="M32 38 v8"/>',
-  paper:'<path d="M16 6 H42 L52 16 V58 H16 Z"/><path d="M42 6 V16 H52 M24 28 H44 M24 36 H44 M24 44 H36"/>',
-  ball:'<circle cx="32" cy="32" r="24"/><path d="M14 16 Q32 32 14 48 M50 16 Q32 32 50 48 M8 32 H56"/>',
-  friends:'<circle cx="22" cy="20" r="9"/><circle cx="44" cy="20" r="9"/><path d="M6 56 Q8 34 22 34 Q30 34 33 42 Q36 34 44 34 Q58 34 58 56"/>',
-  pencil:'<path d="M10 54 L14 42 L34 22 L42 30 L22 50 Z"/><path d="M38 18 L44 12 L52 20 L46 26"/><path d="M30 34 L26 30" stroke-dasharray="3 4"/>',
-  phone:'<rect x="16" y="4" width="32" height="56" rx="5"/><path d="M22 18 H38 M22 26 H34 M30 36 H42 M30 44 H40"/>'
-};
-
 const $ = q => document.querySelector(q), $$ = q => document.querySelectorAll(q);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'}[c]));
 const beep = s => esc(s).replace(/\[삐\]/g, '<span class="beep">삐-</span>');
-const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const VERDICT = {
+  rainbow: '여러분의 작은 한마디가 수아를 교실로 데려왔습니다.',
+  sun: '늦어도 괜찮아요. 말하는 순간부터 교실은 달라집니다.',
+  rain: '구경꾼이 한 명만 줄어도 교실은 달라집니다.',
+  storm: '모두가 봤지만 아무도 말하지 않으면, 아무것도 바뀌지 않습니다.'
+};
 
-// ───────── 게임 상태 ─────────
-// phase: lobby → list → vote → count → (vote …) → result
-const G = { phase:'lobby', ci:0, si:0, round:0, res:[], allIn:false };
-const done = new Set();
-const vkey = () => `r${G.round}s${G.si}`;
+// ───────── 상태 ─────────
+// phase: lobby → scene(고르는 중) → reveal(숫자 공개) → … → end
+const G = { phase: 'lobby', si: 0, run: Math.random().toString(36).slice(2, 7), res: [], allIn: false };
+const vkey = () => `${G.run}s${G.si}`;
 
 // ───────── 태블릿 연결 (밸런스 게임과 같은 방식) ─────────
-// TV는 rooms/방/s 에 진행 상황을, 태블릿은 rooms/방/k/기기번호 에 표만 올려요. 이름은 없어요.
+// 태블릿은 rooms/방/k/기기번호 에 { at, v:{k,pick}, end:{run,id} } 만 올려요. 이름은 없어요.
 let room = localStorage.getItem('solomon-room');
 if (!room || room.length < 6) { room = String(100000 + Math.floor(Math.random() * 900000)); localStorage.setItem('solomon-room', room); }
 const ROOM = 'rooms/' + room;
@@ -357,10 +243,11 @@ NET.on(ROOM + '/k', all => {
     if (!v) continue;
     const k = kids[sid];
     if (!k) kids[sid] = { ...v, seen: performance.now() };
-    else { if (v.at !== k.at || JSON.stringify(v.v) !== JSON.stringify(k.v)) k.seen = performance.now(); Object.assign(k, v); }
+    else { if (v.at !== k.at || JSON.stringify(v.v) !== JSON.stringify(k.v) || JSON.stringify(v.end) !== JSON.stringify(k.end)) k.seen = performance.now(); Object.assign(k, v); }
   }
 });
 NET.join(room, true);
+const here = () => Object.values(kids).filter(alive);
 const tabletUrl = () => new URL('tablet.html', location.href).href.split('?')[0] + `?room=${room}${NET.mode === 'local' ? '&local' : ''}`;
 function drawQr() {
   const url = tabletUrl(), a = $('#qr'); a.href = url;
@@ -368,18 +255,14 @@ function drawQr() {
   const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
   a.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 1, scalable: true });
 }
-const here = () => Object.values(kids).filter(alive);
-function ballots() {   // 지금 단계의 표 (누가 냈는지는 보지 않고 숫자만 세요)
-  const r = { a:0, h:0, b:0 };
+function ballots() {   // 지금 장면의 표 (누가 냈는지는 보지 않고 숫자만)
+  const r = { a: 0, h: 0, b: 0 };
   for (const k of here()) if (k.v && k.v.k === vkey() && r[k.v.pick] !== undefined) r[k.v.pick]++;
   return r;
 }
 let pubLast = '';
 function publish() {
-  const c = CASES[G.ci], s = c.st[G.si];
-  const st = { phase: G.phase, key: vkey(), si: G.si, n: here().length,
-    name: c.name, step: STEPS[G.si], a: s.a, b: s.b, mid: MID(G.si), sit: s.s,
-    res: G.phase === 'count' ? G.res[G.si] : null };
+  const st = { phase: G.phase, run: G.run, si: G.si, key: vkey(), n: here().length, res: G.phase === 'reveal' ? G.res[G.si] : null };
   const j = JSON.stringify(st);
   if (j !== pubLast) { pubLast = j; NET.set(ROOM + '/s', st); }
 }
@@ -418,245 +301,154 @@ function gavel() {
 }
 const drum = () => { for (let i = 0; i < 10; i++) tone(90 + i * 6, .08, 'triangle', .35, i * .09); };
 
-// ───────── 목소리: 컴퓨터에 있는 가장 자연스러운 한국어 목소리를 골라 짧게 끊어 읽어요 ─────────
-// 엣지 브라우저로 열면 "선희" 같은 사람에 가까운 목소리가 나와요.
+// ───────── 목소리: 컴퓨터에 있는 가장 자연스러운 한국어 목소리, 문장마다 끊어 읽기 ─────────
 let koVoice = null;
 function pickVoice() {
   const vs = speechSynthesis.getVoices().filter(v => /^ko/i.test(v.lang) || /Korean|한국/i.test(v.name));
-  const rank = v => /SunHi/i.test(v.name) && /Natural|Online/i.test(v.name) ? 0
-    : /Natural|Online/i.test(v.name) ? 1 : /Google/i.test(v.name) ? 2 : /Yuna|Sora/i.test(v.name) ? 3 : 9;
+  const rank = v => /SunHi/i.test(v.name) && /Natural|Online/i.test(v.name) ? 0 : /Natural|Online/i.test(v.name) ? 1 : /Google/i.test(v.name) ? 2 : 9;
   koVoice = vs.sort((x, y) => rank(x) - rank(y))[0] || null;
 }
 if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
-function speakable(s) {
-  return s.replace(/\[삐\]/g, '삐').replace(/ㄹㅇ/g, '레알').replace(/ㅇㅈ/g, '인정').replace(/ㅅㄱ/g, '수고').replace(/ㅈㅅ/g, '죄송')
-    .replace(/ㄱㄱ/g, '고고').replace(/ㅎㅇ/g, '하이').replace(/ㅇㅋ/g, '오케이').replace(/ㅋ+/g, '').replace(/ㅎ+/g, '').replace(/ㅠ+/g, '')
-    .replace(/[🐷🤙👍🎢📷🤫;"“”~]/gu, ' ').replace(/…/g, ', ').replace(/\s+/g, ' ');
-}
+const speakable = s => s.replace(/\[삐\]/g, '삐').replace(/ㄹㅇ/g, '레알').replace(/ㅇㅈ/g, '인정').replace(/ㅅㄱ/g, '수고').replace(/ㅈㅅ/g, '죄송')
+  .replace(/ㅎㅇ/g, '하이').replace(/ㅇㅋ/g, '오케이').replace(/ㅋ+/g, '').replace(/ㅎ+/g, '').replace(/[📷🤫;"“”~]/gu, ' ').replace(/…/g, ', ').replace(/\s+/g, ' ');
 let talkId = 0;
 function talk(text) {
   if (!soundOn || !('speechSynthesis' in window)) return;
   speechSynthesis.cancel();
-  const id = ++talkId;
-  const parts = speakable(text).split(/(?<=[.!?])\s+/).map(x => x.trim()).filter(x => x && x !== '.');
-  const courts = () => $$('.court');
+  const id = ++talkId, parts = speakable(text).split(/(?<=[.!?])\s+/).map(x => x.trim()).filter(x => x && x !== '.');
   const say1 = i => {
     if (id !== talkId) return;
-    if (i >= parts.length) { courts().forEach(x => x.classList.remove('talking')); return; }
+    if (i >= parts.length) { $('#judge').classList.remove('talking'); return; }
     const u = new SpeechSynthesisUtterance(parts[i]);
     u.lang = 'ko-KR'; if (koVoice) u.voice = koVoice; u.rate = .95; u.pitch = 1;
-    u.onstart = () => courts().forEach(x => x.classList.add('talking'));
-    u.onend = () => setTimeout(() => say1(i + 1), 220);   // 문장 사이 잠깐 쉬기
-    u.onerror = () => courts().forEach(x => x.classList.remove('talking'));
+    u.onstart = () => $('#judge').classList.add('talking');
+    u.onend = () => setTimeout(() => say1(i + 1), 220);
+    u.onerror = () => $('#judge').classList.remove('talking');
     speechSynthesis.speak(u);
   };
   say1(0);
 }
-function stopTalk() { talkId++; if ('speechSynthesis' in window) speechSynthesis.cancel(); $$('.court').forEach(x => x.classList.remove('talking')); }
+function stopTalk() { talkId++; if ('speechSynthesis' in window) speechSynthesis.cancel(); $('#judge').classList.remove('talking'); }
 
 // ───────── 화면 ─────────
-$$('.court-slot').forEach(slot => slot.replaceWith($('#courtTpl').content.cloneNode(true)));
-const face = (id, f) => $$(`#${id} .court img`).forEach(img => img.classList.toggle('off', img.dataset.face !== f));
-const glow = (id, k) => { const g = $(`#${id} .court .glow`); g.className = 'glow' + (k ? ' ' + k : ''); };
-const toks = [];
-let perm = [], lastKey = '', arena = $('#lobbyArena');
-function show(id) {
-  $$('.screen').forEach(s => s.classList.toggle('on', s.id === id));
-  if (id === 'lobby') { drawQr(); arena = $('#lobbyArena'); face('lobby', 'owl'); }
-  if (id === 'trial') arena = $('#trialArena');
-  toks.forEach(t => arena.appendChild(t)); lastKey = '';
-  if (id !== 'trial' && id !== 'result') stopTalk();
+function show(id) { $$('.screen').forEach(s => s.classList.toggle('on', s.id === id)); if (id === 'lobby') drawQr(); if (id !== 'scene') stopTalk(); }
+const face = f => $$('#judge img').forEach(i => i.classList.toggle('off', i.dataset.f !== f));
+let bgFront = 1;
+function setBg(src) {
+  const cur = $('#bg' + bgFront);
+  if (cur.getAttribute('src') === src) return;
+  const nxt = $('#bg' + (3 - bgFront)); nxt.src = src; nxt.classList.remove('off'); cur.classList.add('off'); bgFront = 3 - bgFront;
 }
-function drawCases() {
-  $('#cases').innerHTML = CASES.map((c, i) =>
-    `<button class="case${done.has(i) ? ' done' : ''}" data-i="${i}"><span class="no">${String(i + 1).padStart(2, '0')}</span><svg viewBox="0 0 64 64" aria-hidden="true">${ICON[c.icon]}</svg><b>${c.name}</b></button>`).join('');
+const pf = who => PEOPLE[who] ? `<img class="pf" src="${PEOPLE[who]}" alt="">` : `<span class="pf">${who === '담임 선생님' ? '🧑‍🏫' : '🙋'}</span>`;
+function drawSpeak(s) {
+  // TV에는 모두에게 똑같은 장면만 보여요 (앞 선택에 따라 바뀌는 부분은 태블릿에서)
+  const chat = sceneChat(s, []);
+  if (chat) return `<div class="chat"><div class="room"><span>${esc(chat.room)}</span><span>${chat.n ? '👤 ' + chat.n : ''}</span></div>${chat.msgs.map(m => m.sys
+    ? `<div class="sys">${esc(m.sys)}</div>`
+    : `<div class="msg"><span class="n">${esc(m.who)}</span><div class="r"><span class="bb">${typeof s.chat === 'function' ? '…' : beep(m.line)}</span>${m.read ? `<span class="rd">${m.read}</span>` : ''}</div></div>`).join('')}</div>`;
+  return `${pf(s.who)}<div><div class="who">${esc(s.who)}</div><div class="ln">"${beep(s.line)}"</div></div>`;
 }
-function drawDialogue(d) {
-  if (d.t === 'say') return `<div class="say"><div class="who">${esc(d.who)}</div><div class="ln">"${beep(d.line)}"</div></div>`;
-  if (d.t === 'story') return `<div class="story"><div class="sb"></div><div class="ln">${beep(d.line)}</div><div class="who">${esc(d.who)}님의 스토리</div></div>`;
-  if (d.t === 'search') return `<div class="search"><svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="3"><circle cx="10" cy="10" r="7"/><path d="M15 15 L22 22"/></svg>${esc(d.line)}</div>`;
-  const [rm, n] = d.room.split(/ (?=\d+$)/);
-  return `<div class="chat"><div class="room"><span>${esc(rm)}</span><span>${n ? '👤 ' + n : ''}</span></div>${d.msgs.map(x => x.sys
-    ? `<div class="sys">${esc(x.sys)}</div>`
-    : `<div class="msg${x.me ? ' me' : ''}">${x.me ? '' : `<span class="n">${esc(x.who)}</span>`}<div class="row"><span class="bb">${beep(x.line)}</span>${x.read ? `<span class="rd">${x.read}</span>` : ''}</div></div>`).join('')}</div>`;
+function startScene() {
+  const s = SCENES[G.si];
+  G.phase = 'scene'; G.allIn = false;
+  show('scene'); setBg(PLACES[s.place]);
+  face(s.twist ? 'twist' : s.last ? 'think' : 'calm');
+  $('#scene').classList.remove('revealed');
+  $('#when').className = 'when hd' + (s.twist ? ' tw' : '');
+  $('#when').innerHTML = `${s.twist ? '반전! ' : ''}${esc(s.time)}<small>장면 ${G.si + 1} / ${SCENES.length}</small>`;
+  $('#speak').innerHTML = drawSpeak(s);
+  $('#sit').textContent = s.sit;
+  $('#ta').textContent = s.a.t; $('#tb').textContent = s.b.t;
+  $('#kh').textContent = s.last ? '아무것도 안 함' : HOLD.k; $('#th').textContent = s.last ? s.h.t : HOLD.t;
+  $$('.opt').forEach(o => o.classList.remove('lose'));
+  $('#nextBtn').textContent = '결과 보기';
+  $('#card').animate([{ opacity: 0, transform: 'translateY(20px)' }, { opacity: 1, transform: 'none' }], { duration: 400, easing: 'ease-out' });
+  sayScene();
 }
-function dialogueText(d) {
-  if (d.t === 'say') return `${d.who}. ${d.line}.`;
-  if (d.t === 'chat') return d.msgs.filter(x => !x.sys).map(x => `${x.me ? '나' : x.who}. ${x.line}.`).join(' ');
-  if (d.t === 'story') return `${d.who}의 스토리. ${d.line}.`;
-  return `검색 결과. ${d.line}.`;
+function sayScene() {
+  const s = SCENES[G.si], chat = sceneChat(s, []);
+  const line = chat ? (typeof s.chat === 'function' ? '' : chat.msgs.filter(m => !m.sys).map(m => `${m.who}. ${m.line}.`).join(' ')) : `${s.who}. ${s.line}.`;
+  talk(`${s.time}. ${line} ${s.sit} 태블릿에서 골라 주세요.`);
 }
-
-// ───────── 진행 ─────────
-function startCase(i) {
-  G.ci = i; G.si = 0; G.res = []; G.round++;
-  $('#caseName').textContent = `CASE ${String(i + 1).padStart(2, '0')} · ${CASES[i].name}`;
-  show('trial'); startStep();
-}
-function startStep() {
-  const s = CASES[G.ci].st[G.si], tw = G.si === 2;
-  G.phase = 'vote'; G.allIn = false; perm = [];
-  face('trial', FACE[G.si]); glow('trial', '');
-  $('#trial').classList.remove('counted');
-  $('#bars').innerHTML = STEPS.map((n, i) => `<div class="bar${i === 2 ? ' tw' : ''}${i === G.si ? ' now' : i < G.si ? ' past' : ''}">${i + 1}단계 ${n}</div>`).join('');
-  $('#scene').innerHTML = `<span class="tag${tw ? ' tw' : ''}">${tw ? '반전!' : `${G.si + 1}단계 · ${STEPS[G.si]}`}</span>${drawDialogue(s.d)}<p class="sit">${esc(s.s)}</p>`;
-  $('#scene').animate([{opacity:0, transform:'translateY(14px)'}, {opacity:1, transform:'none'}], {duration:350, easing:'ease-out'});
-  $('#za').textContent = s.a; $('#zb').textContent = s.b;
-  $('#hk').textContent = G.si === 3 ? '아무것도 안 함' : '판단 보류'; $('#zh').textContent = MID(G.si);
-  $$('.zone').forEach(z => z.classList.remove('lose'));
-  $('#nextBtn').textContent = '개표하기';
-  lastKey = '';
-  sayStep();
-}
-function sayStep() {
-  const s = CASES[G.ci].st[G.si];
-  talk(`${OPEN[G.si]} ${dialogueText(s.d)} ${s.s} 태블릿으로 투표해 주세요. A, ${s.a}. 가운데, ${MID(G.si)}. B, ${s.b}.`);
-}
-const sayCount = () => { const r = G.res[G.si]; talk(`개표 결과. A, ${r.a}명. 가운데, ${r.h}명. B, ${r.b}명.`); };
-function count() {
-  if (G.phase !== 'vote') return;
-  const r = ballots();
-  G.res[G.si] = r; G.phase = 'count';
+function reveal() {
+  if (G.phase !== 'scene') return;
+  const r = ballots(); G.res[G.si] = r; G.phase = 'reveal';
   stopTalk(); drum();
-  $('#nextBtn').textContent = G.si < 3 ? '다음 단계' : '판결 보기';
+  $('#nextBtn').textContent = G.si < SCENES.length - 1 ? '다음 장면' : '엔딩 보기';
   setTimeout(() => {
-    $('#trial').classList.add('counted');
+    $('#scene').classList.add('revealed');
     $('#na').textContent = r.a + '명'; $('#nh').textContent = r.h + '명'; $('#nb').textContent = r.b + '명';
     const top = Math.max(r.a, r.h, r.b);
-    $$('.zone').forEach(z => z.classList.toggle('lose', top > 0 && r[z.classList[1]] < top));
-    const win = top === 0 ? '' : r.h === top || r.a === r.b ? 'h' : r.a > r.b ? 'a' : 'b';
-    glow('trial', win); if (win === 'h') face('trial', 'think');
+    $$('.opt').forEach(o => o.classList.toggle('lose', top > 0 && r[o.classList[1]] < top));
+    if (top && r.h === top) face('think');
     tone(660, .15, 'triangle', .25); tone(990, .25, 'triangle', .25, .12);
-    lastKey = '';
-    sayCount();
+    talk(`우리 반은, A ${r.a}명, 가운데 ${r.h}명, B ${r.b}명.`);
   }, 950);
 }
 function next() {
-  if (G.phase === 'lobby') { drawCases(); G.phase = 'list'; show('list'); talk('솔로몬 부엉이 법정을 열게요. 오늘의 사건을 골라 주세요.'); return; }
-  if (G.phase === 'vote') return count();
-  if (G.phase === 'count') {
-    if (G.si === 3) return showResult();
+  if (G.phase === 'lobby') { G.si = 0; G.res = []; return startScene(); }
+  if (G.phase === 'scene') return reveal();
+  if (G.phase === 'reveal') {
+    if (G.si === SCENES.length - 1) return showEnd();
     G.si++;
-    if (G.si === 2) { stopTalk(); siren(); G.phase = 'twist'; $('#twist').classList.add('on'); setTimeout(() => { $('#twist').classList.remove('on'); startStep(); }, 1700); return; }
-    return startStep();
+    if (SCENES[G.si].twist) { stopTalk(); siren(); G.phase = 'twist'; $('#twist').classList.add('on'); setTimeout(() => { $('#twist').classList.remove('on'); startScene(); }, 1700); return; }
+    startScene();
   }
 }
-function showResult() {
-  const c = CASES[G.ci]; done.add(G.ci); G.phase = 'result';
-  show('result'); face('result', 'judge'); glow('result', '');
-  const last = G.res[3] || {a:0, h:0, b:0}, ltop = Math.max(last.a, last.h, last.b);
-  setTimeout(() => glow('result', !ltop ? '' : last.h === ltop || last.a === last.b ? 'h' : last.a > last.b ? 'a' : 'b'), 1000);
-  $('#rName').textContent = `CASE ${String(G.ci + 1).padStart(2, '0')} · ${c.name} · 배심원 ${here().length}명`;
-  $('#rows').innerHTML = c.st.map((s, i) => `<div class="rrow"><span>${i + 1}단계 ${STEPS[i]}</span><div class="ratio" data-i="${i}"><div class="ra"></div><div class="rh"></div><div class="rb"></div></div></div>`).join('');
-  $$('#rows .ratio').forEach(el => {
-    const r = G.res[+el.dataset.i] || {a:0, h:0, b:0}, tot = r.a + r.h + r.b;
-    [['a', '.ra', 'A'], ['h', '.rh', '보류'], ['b', '.rb', 'B']].forEach(([k, q, lab]) => {
-      const d = el.querySelector(q); d.style.flexGrow = 0;
-      d.textContent = r[k] ? `${lab} ${Math.round(r[k] / tot * 100)}%` : '';
-      requestAnimationFrame(() => requestAnimationFrame(() => d.style.flexGrow = r[k]));
-    });
-  });
-  $('#verdict').textContent = c.verdict;
-  const holds = G.res.reduce((t, r) => t + (r ? r.h : 0), 0), all = G.res.reduce((t, r) => t + (r ? r.a + r.h + r.b : 0), 0);
-  let note;
-  if (last.h > 0) note = `마지막에 ${last.h}명이 "그냥 가만히 있는다"를 골랐어요. 가만히 있는 것도 선택이에요. 구경만 하면 친구의 상처는 그대로 남아요.`;
-  else if (all && holds / all >= .4) note = '고민이 많았던 사건이에요. 더 알고 싶은 마음은 좋아요. 그런데 마지막엔 한 걸음 내디뎌야 해요.';
-  else note = '힘들면 혼자 참지 말고 선생님이나 117에 알려도 돼요. 본 사람도 알릴 수 있어요.';
-  $('#note').textContent = note;
-  gavel();
-  setTimeout(() => talk(`판결합니다. ${c.verdict}`), 1500);
+function endCounts() {
+  const c = {}; ENDINGS.forEach(e => c[e.id] = 0);
+  for (const k of here()) if (k.end && k.end.run === G.run && c[k.end.id] !== undefined) c[k.end.id]++;
+  return c;
 }
-
-// ───────── 배심원 그리기 ─────────
-// 배심원 그림은 기기와 짝지어지지 않아요. 몇 명인지만 보고 똑같은 그림을 그만큼 세워요.
-function grid(n, x, y, w, h) {
-  if (!n) return { pos: [], s: 0 };
-  let best = null;
-  for (let cols = 1; cols <= n; cols++) {
-    const rows = Math.ceil(n / cols), s = Math.min(w / cols, h / rows / 1.2);
-    if (!best || s > best.s) best = { cols, rows, s };
-  }
-  const s = Math.min(best.s, 84), pos = [], gh = best.rows * s * 1.2;
-  for (let i = 0; i < n; i++) {
-    const c = i % best.cols, r = Math.floor(i / best.cols), inRow = Math.min(best.cols, n - r * best.cols);
-    pos.push([x + (w - inRow * s) / 2 + c * s, y + (h - gh) / 2 + r * s * 1.2]);
-  }
-  return { pos, s };
+function showEnd() {
+  G.phase = 'end'; show('end'); gavel();
+  $('#rows').innerHTML = SCENES.map((s, i) => {
+    const r = G.res[i] || { a: 0, h: 0, b: 0 }, tot = r.a + r.h + r.b || 1;
+    const seg = (k, cls, lab) => `<div class="${cls}" style="flex-grow:${r[k]}">${r[k] && r[k] / tot >= .12 ? `${lab} ${Math.round(r[k] / tot * 100)}%` : ''}</div>`;
+    return `<div class="rrow"><span>${i + 1}. ${esc(s.time)}</span><div class="ratio">${seg('a', 'ra', 'A')}${seg('h', 'rh', '보류')}${seg('b', 'rb', 'B')}</div></div>`;
+  }).join('');
+  drawEnds(); setTimeout(() => talk(`판결합니다. ${$('#verdict').textContent}`), 2500);
 }
-function layout() {
-  const N = here().length, W = arena.clientWidth, H = arena.clientHeight, pad = 8;
-  const nb = arena.querySelector('.nobody'); if (nb) nb.style.display = N ? 'none' : 'grid';
-  while (toks.length < N) {
-    const el = document.createElement('div'); el.className = 'tok new';
-    el.innerHTML = '<svg viewBox="0 0 60 72"><use href="#juror"/></svg><span class="ok">✔</span>';
-    el.style.transform = `translate(${W / 2}px, ${H}px)`;
-    arena.appendChild(el); toks.push(el); setTimeout(() => el.classList.remove('new'), 500);
-  }
-  while (toks.length > N) toks.pop().remove();
-  if (perm.length !== N) perm = shuffle([...Array(N).keys()]);
-  const P = G.phase, voted = P === 'vote' ? Object.values(ballots()).reduce((a, b) => a + b, 0) : 0;
-  toks.forEach((t, i) => t.classList.toggle('voted', P === 'vote' && perm.indexOf(i) < voted));
-  const counted = P === 'count' && $('#trial').classList.contains('counted');
-  const key = [N, W, H, P, counted, G.si].join();
-  if (key === lastKey) return;
-  lastKey = key;
-  const place = (ids, x, y, w, h, run, nv) => {
-    const g = grid(ids.length, x, y, w, h);
-    ids.forEach((ti, i) => {
-      const t = toks[ti];
-      t.style.setProperty('--s', g.s + 'px'); t.style.width = g.s + 'px';
-      t.style.transform = `translate(${g.pos[i][0]}px, ${g.pos[i][1]}px)`;
-      t.classList.toggle('nv', !!nv);
-      if (run) { t.classList.remove('run'); void t.offsetWidth; t.classList.add('run'); }
-    });
-  };
-  if (counted) {   // 개표: 표 숫자만큼 아무 배심원이나 각 칸으로 달려가요
-    const r = G.res[G.si], order = shuffle([...Array(N).keys()]);
-    const A = order.splice(0, r.a), Hh = order.splice(0, r.h), B = order.splice(0, r.b), rest = order;
-    place(A, pad, pad, W * .36 - pad * 2, H - pad * 2, true);
-    place(Hh, W * .36 + pad, pad, W * .28 - pad * 2, H * .62 - pad, true);
-    place(rest, W * .36 + pad, H * .62, W * .28 - pad * 2, H * .38 - pad, false, true);
-    place(B, W * .64 + pad, pad, W * .36 - pad * 2, H - pad * 2, true);
-  } else {
-    toks.forEach(t => t.classList.remove('nv'));
-    place([...Array(N).keys()], pad, pad, W - pad * 2, H - pad * 2, false);
-  }
+let endsLast = '';
+function drawEnds() {
+  const c = endCounts(), j = JSON.stringify(c);
+  if (j === endsLast) return; endsLast = j;
+  const total = Object.values(c).reduce((a, b) => a + b, 0), top = ENDINGS.reduce((m, e) => c[e.id] > c[m.id] ? e : m, ENDINGS[0]);
+  $('#ends').innerHTML = ENDINGS.map(e => `<div class="end${total && e.id === top.id ? ' top' : ''}"><span class="em">${e.em}</span><div><b>${esc(e.name)}</b></div><span class="c">${c[e.id]}명</span></div>`).join('');
+  $('#endInfo').textContent = `배심원 ${here().length}명 중 ${total}명이 엔딩에 도착했어요`;
+  $('#verdict').textContent = total ? VERDICT[top.id] : '친구들이 엔딩을 보는 중이에요…';
 }
 function tick() {
   const N = here().length;
-  $('#joinN').textContent = N; $$('.kidsN').forEach(x => x.textContent = N);
+  $('#joinN').textContent = N;
   $$('.conn').forEach(x => x.textContent = NET.error ? '⚠️ ' + NET.error : NET.connected ? '' : '연결하는 중…');
-  if (G.phase === 'vote') {
-    const v = Object.values(ballots()).reduce((a, b) => a + b, 0);
-    $('#boxTxt').innerHTML = `배심원 ${N}명 중 <b>${v}명</b> 투표했어요`;
-    if (N > 0 && v >= N && !G.allIn) { G.allIn = true; setTimeout(() => { if (G.phase === 'vote' && G.allIn) count(); }, 1500); }
-    if (v < N) G.allIn = false;
-  } else if (G.phase === 'count') {
-    $('#boxTxt').textContent = '개표 완료!';
+  const ar = $('#arena');
+  if (ar.offsetParent) {
+    const have = ar.querySelectorAll('svg').length;
+    if (have !== N) ar.innerHTML = N ? '<svg viewBox="0 0 60 72"><use href="#juror"/></svg>'.repeat(N) : '<span class="nobody">들어온 친구가 아기 부엉이로 나와요</span>';
   }
-  if (arena.offsetParent) layout();
+  if (G.phase === 'scene') {
+    const v = Object.values(ballots()).reduce((a, b) => a + b, 0);
+    $('#boxTxt').innerHTML = `${N}명 중 <b>${v}명</b> 골랐어요`; $('#barI').style.width = (N ? v / N * 100 : 0) + '%';
+    if (N > 0 && v >= N && !G.allIn) { G.allIn = true; setTimeout(() => { if (G.phase === 'scene' && G.allIn) reveal(); }, 3000); }
+    if (v < N) G.allIn = false;
+  } else if (G.phase === 'reveal') { $('#boxTxt').textContent = '우리 반 선택이에요'; $('#barI').style.width = '100%'; }
+  if (G.phase === 'end') drawEnds();
   publish();
   requestAnimationFrame(tick);
 }
 
-// ───────── 버튼·키보드 ─────────
-$('#toList').onclick = () => { audio(); G.phase = 'lobby'; next(); };
-$('#toList2').onclick = () => { drawCases(); G.phase = 'list'; show('list'); };
-$$('[data-go]').forEach(b => b.onclick = () => {
-  if (b.dataset.go === 'list') { drawCases(); G.phase = 'list'; show('list'); }
-  else { G.phase = 'lobby'; show('lobby'); }
-});
-$('#cases').onclick = e => { const b = e.target.closest('.case'); if (b) { audio(); tone(420, .1, 'triangle', .25, 0, 700); startCase(+b.dataset.i); } };
+// ───────── 버튼 ─────────
+$('#start').onclick = () => { audio(); next(); };
 $('#nextBtn').onclick = () => { audio(); next(); };
-$('#again').onclick = () => { if (G.phase === 'vote') sayStep(); else if (G.phase === 'count') sayCount(); };
-$('#retry').onclick = () => startCase(G.ci);
-const drawSound = () => $$('.sound').forEach(b => b.textContent = soundOn ? '소리 켜짐' : '소리 꺼짐');
-$$('.sound').forEach(b => b.onclick = () => { soundOn = !soundOn; if (!soundOn) stopTalk(); drawSound(); });
+$('#again').onclick = () => G.phase === 'scene' ? sayScene() : G.phase === 'reveal' && talk(`우리 반은, A ${G.res[G.si].a}명, 가운데 ${G.res[G.si].h}명, B ${G.res[G.si].b}명.`);
+$('#sound').onclick = () => { soundOn = !soundOn; if (!soundOn) stopTalk(); $('#sound').textContent = soundOn ? '소리 켜짐' : '소리 꺼짐'; };
+$('#showQr').onclick = () => { const back = G.phase; show('lobby'); $('#start').textContent = '돌아가기'; $('#start').onclick = () => { $('#start').textContent = '모두 들어왔어요, 하루 시작'; $('#start').onclick = () => { audio(); next(); }; show(back === 'end' ? 'end' : 'scene'); }; };
+$('#again2').onclick = () => { if (confirm('처음부터 다시 할까요?')) { G.run = Math.random().toString(36).slice(2, 7); G.phase = 'lobby'; endsLast = ''; show('lobby'); } };
 addEventListener('keydown', e => {
-  if ((e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowRight') && ['vote', 'count'].includes(G.phase)) { e.preventDefault(); audio(); next(); }
+  if ((e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowRight') && ['scene', 'reveal'].includes(G.phase)) { e.preventDefault(); audio(); next(); }
 });
-addEventListener('resize', () => { lastKey = ''; });
-show('lobby'); requestAnimationFrame(tick);
+setBg(PLACES.gate); show('lobby'); requestAnimationFrame(tick);
 </script>
 </body>
 </html>

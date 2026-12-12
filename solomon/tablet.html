@@ -3,51 +3,72 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>솔로몬 부엉이 법정 - 내 투표판</title>
+<title>솔로몬 부엉이 법정 - 나는 지우</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet">
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="net.js"></script>
+<script src="story.js"></script>
 <style>
-:root{--bg:#f1e4cc;--line:#d6c09a;--gold:#8a4f1f;--ink:#2e2015;--mute:#7d6649;--a:#e5383b;--b:#2f6fed;--h:#8b8073}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--bg:#f1e4cc;--line:#d6c09a;--gold:#8a4f1f;--ink:#2e2015;--mute:#7d6649;--a:#e5383b;--b:#2f6fed;--h:#8b8073;--paper:#fff8ec}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;min-width:0}
 html,body{margin:0;height:100%;overflow:hidden;color:var(--ink);font-family:Pretendard,'Malgun Gothic',sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation;word-break:keep-all}
-body{background:var(--bg);display:flex;flex-direction:column;padding:3vmin;gap:2.5vmin}
-button{font-family:inherit;color:inherit;border:0;cursor:pointer}
-.hd{font-family:"Black Han Sans",sans-serif;font-weight:400}
+body{background:var(--bg);display:flex;flex-direction:column;padding:2.5vmin;gap:2vmin}
+button{font-family:inherit;color:inherit;border:0;cursor:pointer;background:none}
 #top{display:flex;align-items:center;gap:2vmin}
-#top svg{width:10vmin;height:auto}
-#top b{font-size:5vmin;font-weight:800}
-#conn{margin-left:auto;font-size:3.4vmin;color:var(--mute);border:1px solid var(--line);padding:.8vmin 2.4vmin}
-main{flex:1;min-height:0;display:flex;flex-direction:column;gap:2.5vmin}
-.wait{flex:1;display:grid;place-content:center;text-align:center;gap:2.5vmin}
-.wait svg{width:30vmin;height:auto;margin:0 auto}
-.wait h1{margin:0;font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:10vmin;line-height:1.1}
-.wait p{margin:0;font-size:5vmin;color:var(--mute);line-height:1.4}
-.wait.tw{background:var(--a);color:#fff}
-.wait.tw p{color:#fff}
-.head{display:flex;justify-content:space-between;gap:2vmin;align-items:baseline}
-.head .step{background:var(--gold);color:#fff8ec;font-weight:800;font-size:4vmin;padding:.6vmin 2.4vmin}
-.head .step.tw{background:var(--a);color:#fff}
-.head .nm{color:var(--gold);font-size:3.8vmin}
-.sit{font-size:5.6vmin;font-weight:700;line-height:1.3;margin:0}
-.picks{flex:1;display:flex;flex-direction:column;gap:2.5vmin;min-height:0}
-@media (orientation:landscape){.picks{flex-direction:row}}
-.pk{color:#fff;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.4vmin;padding:2vmin;text-align:center;transition:transform .1s}
+#top svg{width:9vmin;height:auto}
+#top b{font-size:4.6vmin;font-weight:800}
+#conn{margin-left:auto;font-size:3.2vmin;color:var(--mute);border:1px solid var(--line);padding:.6vmin 2vmin}
+main{flex:1;min-height:0;display:flex;flex-direction:column;gap:2vmin;overflow-y:auto}
+.wait{flex:1;display:grid;place-content:center;text-align:center;gap:2.4vmin}
+.wait svg{width:28vmin;height:auto;margin:0 auto}
+.wait h1{margin:0;font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:9.5vmin;line-height:1.1}
+.wait p{margin:0;font-size:4.8vmin;color:var(--mute);line-height:1.4}
+.wait.tw{background:var(--a);color:#fff}.wait.tw p{color:#fff}
+.pic{position:relative;flex:none;aspect-ratio:16/9;max-height:28vh;overflow:hidden;border:3px solid var(--paper)}
+.pic img{width:100%;height:100%;object-fit:cover;display:block}
+.pic span{position:absolute;left:0;top:0;background:var(--gold);color:#fff8ec;font-family:"Black Han Sans",sans-serif;font-size:4.4vmin;padding:.6vmin 2.4vmin}
+.pic span.tw{background:var(--a)}
+.speak{display:flex;gap:2.4vmin;align-items:center}
+.pf{flex:none;width:13vmin;height:13vmin;border-radius:50%;object-fit:cover;border:3px solid var(--line);background:#efe2c8;display:grid;place-items:center;font-size:7vmin}
+.who{color:var(--gold);font-weight:800;font-size:3.8vmin}
+.ln{font-size:6vmin;font-weight:900;line-height:1.25}
+.chat{background:#b2c7da;color:#111;padding:2vmin 2.6vmin;display:flex;flex-direction:column;gap:1.2vmin;flex:1}
+.chat .room{font-size:3.4vmin;font-weight:700;color:#24323f}
+.msg{display:flex;flex-direction:column;align-items:flex-start;gap:.4vmin}
+.msg .n{font-size:3vmin;color:#33414d}
+.msg .bb{background:#fff;padding:1.2vmin 2.4vmin;border-radius:4px 14px 14px 14px;font-size:5vmin;font-weight:800;line-height:1.25}
+.sys{align-self:center;background:rgba(0,0,0,.18);color:#fff;font-size:3vmin;padding:.4vmin 2vmin;border-radius:20px}
+.sit{margin:0;font-size:4.8vmin;font-weight:700;color:#5a4632;line-height:1.35}
+.extra{margin:0;font-size:4.6vmin;font-weight:800;color:var(--gold)}
+.picks{display:flex;flex-direction:column;gap:2vmin}
+.pk{color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.8vmin;padding:3vmin 2.4vmin;text-align:center;min-height:15vmin;transition:transform .1s}
 .pk:active{transform:scale(.97)}
-.pk .k{font-family:"Black Han Sans",sans-serif;font-size:6vmin;opacity:.8;line-height:1}
-.pk .t{font-size:7vmin;font-weight:900;line-height:1.2}
-.pk.a{background:var(--a)}.pk.b{background:var(--b)}.pk.h{background:var(--h);flex:.75}
-.pk.h .t{font-size:6vmin}
-.lock{flex:1;display:grid;place-content:center;text-align:center;gap:2.5vmin;border:2px solid var(--gold)}
-.lock .ic{font-size:22vmin;line-height:1}
-.lock h1{margin:0;font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:11vmin;color:var(--gold)}
-.lock p{margin:0;font-size:5vmin;color:var(--mute);line-height:1.4}
-.redo{align-self:center;font-size:4.4vmin;background:none;color:var(--mute);border:1px solid var(--line);padding:1.6vmin 4vmin;margin-top:1vmin}
-.res{display:flex;gap:2vmin;justify-content:center}
-.res span{font-family:"Black Han Sans",sans-serif;font-size:7vmin;padding:1vmin 3vmin}
-.res .a{background:var(--a)}.res .h{background:var(--h)}.res .b{background:var(--b)}
+.pk .k{font-family:"Black Han Sans",sans-serif;font-size:4.6vmin;opacity:.85;line-height:1}
+.pk .t{font-size:5.8vmin;font-weight:900;line-height:1.2}
+.pk.a{background:var(--a)}.pk.b{background:var(--b)}.pk.h{background:var(--h)}
+.pk.h .t{font-size:5vmin}
+.hint{background:var(--paper);border:2px dashed var(--gold);padding:2.4vmin;font-size:5vmin;font-weight:800;line-height:1.35}
+.hint small{display:block;color:var(--mute);font-size:3.6vmin;font-weight:600;margin-top:1vmin}
+.res{background:var(--paper);border:2px solid var(--line);padding:3vmin;display:flex;flex-direction:column;gap:1.6vmin}
+.res .me{font-size:3.6vmin;color:var(--mute)}
+.res .me b{color:#fff;padding:.2vmin 1.6vmin;margin-right:1vmin}
+.res .me b.a{background:var(--a)}.res .me b.b{background:var(--b)}.res .me b.h{background:var(--h)}
+.res .r{font-size:5.4vmin;font-weight:800;line-height:1.35}
+.res .after{font-size:4.4vmin;color:var(--gold);font-weight:700}
+.lock{text-align:center;font-size:4.4vmin;color:var(--mute)}
+.lock b{display:block;font-family:"Black Han Sans",sans-serif;font-weight:400;color:var(--gold);font-size:7vmin}
+.redo{align-self:center;font-size:4vmin;color:var(--mute);border:1px solid var(--line);padding:1.4vmin 4vmin;background:var(--paper)}
+.ending{background:var(--paper);border:3px solid var(--gold);padding:3.4vmin;text-align:center;display:flex;flex-direction:column;gap:1.6vmin}
+.ending .em{font-size:20vmin;line-height:1}
+.ending h1{margin:0;font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:9vmin;color:var(--gold)}
+.ending p{margin:0;font-size:5vmin;font-weight:700;line-height:1.4}
+.path{display:flex;flex-direction:column;gap:1vmin}
+.path div{display:flex;gap:1.6vmin;align-items:center;font-size:3.8vmin;background:var(--paper);padding:1vmin 2vmin}
+.path i{font-style:normal;color:var(--mute);flex:none;width:22vmin}
+.path b{flex:none;color:#fff;padding:.2vmin 1.4vmin}
+.path b.a{background:var(--a)}.path b.b{background:var(--b)}.path b.h{background:var(--h)}.path b.x{background:#c9b18a}
 </style>
 </head>
 <body>
@@ -57,65 +78,84 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;gap:2.5vmin}
     <ellipse cx="30" cy="47" rx="20" ry="21" fill="#a0703f"/>
     <ellipse cx="12" cy="48" rx="6" ry="12" fill="#7d5229"/><ellipse cx="48" cy="48" rx="6" ry="12" fill="#7d5229"/>
     <ellipse cx="30" cy="53" rx="12" ry="13" fill="#f3e2c3"/>
-    <path d="M24 50 q2 2 4 0 M32 50 q2 2 4 0 M28 57 q2 2 4 0" stroke="#c9a77a" stroke-width="1.4" fill="none"/>
     <path d="M13 22 L11 7 L23 16 Z M47 22 L49 7 L37 16 Z" fill="#7d5229"/>
     <circle cx="30" cy="27" r="17" fill="#a0703f"/>
     <circle cx="23" cy="27" r="8" fill="#fff6e4"/><circle cx="37" cy="27" r="8" fill="#fff6e4"/>
     <circle cx="23" cy="27" r="4.3" fill="#2e2015"/><circle cx="37" cy="27" r="4.3" fill="#2e2015"/>
     <circle cx="24.4" cy="25.6" r="1.4" fill="#fff"/><circle cx="38.4" cy="25.6" r="1.4" fill="#fff"/>
     <path d="M27.5 32 L32.5 32 L30 37 Z" fill="#e0a030"/>
-    <ellipse cx="24" cy="68" rx="4" ry="2" fill="#e0a030"/><ellipse cx="36" cy="68" rx="4" ry="2" fill="#e0a030"/>
   </symbol>
 </svg>
-<div id="top"><svg viewBox="0 0 60 72"><use href="#juror"/></svg><b>아기 부엉이 배심원</b><span id="conn">연결하는 중…</span></div>
+<div id="top"><svg viewBox="0 0 60 72"><use href="#juror" xlink:href="#juror"/></svg><b>나는 오늘 지우</b><span id="conn">연결하는 중…</span></div>
 <main id="main"></main>
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const J = '<svg viewBox="0 0 60 72"><use href="#juror"/></svg>';
+const beep = s => esc(s).replace(/\[삐\]/g, '<span style="background:#111;color:#ff4d4d;padding:0 1vmin">삐-</span>');
+const J = '<svg viewBox="0 0 60 72"><use href="#juror" xlink:href="#juror"/></svg>';
 const room = new URLSearchParams(location.search).get('room');
-const store = NET.mode === 'local' ? sessionStorage : localStorage;   // 한 컴퓨터 탭끼리 시험할 때는 탭마다 다른 배심원
+const store = NET.mode === 'local' ? sessionStorage : localStorage;   // 한 컴퓨터 탭끼리 시험할 때는 탭마다 다른 아이
 // 이름은 없어요. 기기마다 아무 번호만 있어서 한 기기에 한 표만 들어가요.
-const my = { sid: store.getItem('solomon-me') || Math.random().toString(36).slice(2), at: Date.now(), v: null };
+const my = { sid: store.getItem('solomon-me') || Math.random().toString(36).slice(2), at: Date.now(), v: null, end: null };
 store.setItem('solomon-me', my.sid);
-let st = null, dirty = true, screenKey = '', redo = false;
+let st = null, dirty = true, screenKey = '', redo = false, picks = [], pickRun = '';
+// 내 선택은 이 태블릿에만 저장돼요 (TV는 숫자만 봐요)
+const loadPicks = run => { if (run === pickRun) return; pickRun = run; picks = JSON.parse(store.getItem('solomon-picks-' + run) || '[]'); };
+const savePicks = () => store.setItem('solomon-picks-' + pickRun, JSON.stringify(picks));
 
 const wait = (h, p, cls = '') => `<div class="wait ${cls}">${J}<h1>${h}</h1><p>${p}</p></div>`;
-function show(key, html) { if (key === screenKey) return; screenKey = key; $('#main').innerHTML = html; }
+function show(key, html) { if (key === screenKey) return; screenKey = key; $('#main').innerHTML = html; $('#main').scrollTop = 0; }
+const pf = who => PEOPLE[who] ? `<img class="pf" src="${PEOPLE[who]}" alt="">` : `<span class="pf">${who === '담임 선생님' ? '🧑‍🏫' : '🙋'}</span>`;
+function sceneTop(s) {
+  const chat = sceneChat(s, picks);
+  const say = chat
+    ? `<div class="chat"><div class="room">${esc(chat.room)}${chat.n ? ' · 👤 ' + chat.n : ''}</div>${chat.msgs.map(m => m.sys ? `<div class="sys">${esc(m.sys)}</div>` : `<div class="msg"><span class="n">${esc(m.who)}</span><span class="bb">${beep(m.line)}</span></div>`).join('')}</div>`
+    : `<div class="speak">${pf(s.who)}<div><div class="who">${esc(s.who)}</div><div class="ln">"${beep(s.line)}"</div></div></div>`;
+  const extra = s.extra ? s.extra(picks) : '';
+  return `<div class="pic"><img src="${PLACES[s.place]}" alt=""><span class="${s.twist ? 'tw' : ''}">${s.twist ? '반전! ' : ''}${esc(s.time)}</span></div>${say}<p class="sit">${esc(s.sit)}</p>${extra ? `<p class="extra">${esc(extra)}</p>` : ''}`;
+}
+const btn = (s, k) => {
+  const o = optionOf(s, k), lab = k === 'h' ? (s.last ? '아무것도 안 함' : HOLD.k) : k.toUpperCase();
+  return `<button class="pk ${k}" data-p="${k}"><span class="k">${lab}</span><span class="t">${esc(o.t)}</span></button>`;
+};
+function myResult(s, k, withAfter) {
+  const o = optionOf(s, k), name = k === 'h' ? (s.last ? s.h.t : '보류') : o.t;
+  return `<div class="res"><div class="me"><b class="${k}">${k === 'h' ? '보류' : k.toUpperCase()}</b>${esc(name)}</div>${o.r ? `<div class="r">${esc(o.r)}</div>` : ''}${withAfter && s.after ? `<div class="after">${esc(s.after)}</div>` : ''}</div>`;
+}
 
 function render() {
   if (!st) return show('conn', wait('TV와 연결하는 중…', 'TV 화면이 켜져 있는지 확인해요'));
-  $('#conn').textContent = `배심원 ${st.n}명`;
-  const P = st.phase;
-  if (P === 'lobby' || P === 'list') return show('wait', wait('입장 완료!', '🔒 비밀 투표예요.<br>내가 뭘 골랐는지 아무도 몰라요.<br>TV를 보고 기다려요.'));
-  if (P === 'twist') return show('twist', wait('반전!', 'TV를 봐요!<br>숨겨진 사실이 나와요', 'tw'));
-  if (P === 'result') return show('result', wait('판결!', 'TV에서 부엉이 판사의 판결을 봐요'));
-  if (P === 'count') {
-    const r = st.res || { a: 0, h: 0, b: 0 };
-    return show('count' + st.key, `<div class="wait">${J}<h1>개표!</h1><p>우리 반 결과</p>
-      <div class="res"><span class="a">A ${r.a}</span><span class="h">보류 ${r.h}</span><span class="b">B ${r.b}</span></div><p>TV를 봐요</p></div>`);
+  loadPicks(st.run);
+  $('#conn').textContent = `친구 ${st.n}명`;
+  const P = st.phase, s = SCENES[st.si];
+  if (P === 'lobby') return show('lobby' + st.run, wait('입장 완료!', '오늘 하루 나는 "지우"예요.<br>🔒 내가 고른 건 아무도 몰라요.<br>TV를 보고 기다려요.'));
+  if (P === 'twist') return show('twist' + st.key, wait('반전!', 'TV를 봐요!<br>숨겨진 사실이 나와요', 'tw'));
+  if (P === 'end') {
+    const e = endingOf(picks);
+    if (!my.end || my.end.run !== st.run || my.end.id !== e.id) { my.end = { run: st.run, id: e.id }; dirty = true; }
+    return show('end' + st.run + e.id, `<div class="ending"><div class="em">${e.em}</div><h1>${esc(e.name)}</h1><p>${esc(e.text)}</p></div>
+      <div class="path">${SCENES.map((x, i) => { const k = picks[i]; return `<div><i>${i + 1}. ${esc(x.time)}</i><b class="${k || 'x'}">${k ? (k === 'h' ? '보류' : k.toUpperCase()) : '-'}</b>${k ? esc(optionOf(x, k).t) : '못 골랐어요'}</div>`; }).join('')}</div>`);
   }
-  if (P === 'vote') {
-    const voted = my.v && my.v.k === st.key;
-    if (voted && !redo) return show('lock' + st.key, `<div class="lock"><div class="ic">🔒</div><h1>투표 완료</h1>
-      <p>내 표는 비밀이에요.<br>모두 투표하면 개표해요.</p><button class="redo" id="redo">다시 고르기</button></div>`);
-    const tw = st.si === 2;
-    return show('vote' + st.key + redo, `<div class="head"><span class="step ${tw ? 'tw' : ''}">${tw ? '반전!' : `${st.si + 1}단계 · ${esc(st.step)}`}</span><span class="nm">${esc(st.name)}</span></div>
-      <p class="sit">${esc(st.sit)}</p>
-      <div class="picks">
-        <button class="pk a" data-p="a"><span class="k">A</span><span class="t">${esc(st.a)}</span></button>
-        <button class="pk h" data-p="h"><span class="k">${st.si === 3 ? '아무것도 안 함' : '판단 보류'}</span><span class="t">${esc(st.mid)}</span></button>
-        <button class="pk b" data-p="b"><span class="k">B</span><span class="t">${esc(st.b)}</span></button>
-      </div>`);
+  if (P === 'reveal') {
+    const k = picks[st.si];
+    return show('rv' + st.key, `${sceneTop(s)}${k ? myResult(s, k, true) : `<div class="res"><div class="r">이번 장면은 못 골랐어요.</div>${s.after ? `<div class="after">${esc(s.after)}</div>` : ''}</div>`}<div class="lock"><b>TV를 봐요</b>우리 반은 뭘 많이 골랐을까요?</div>`);
+  }
+  if (P === 'scene') {
+    const k = picks[st.si];
+    if (k && (k !== 'h' || s.last) && !redo)   // 골랐어요: 내 결과 + 잠금
+      return show('lock' + st.key + k, `${sceneTop(s)}${myResult(s, k, false)}<div class="lock"><b>🔒 골랐어요</b>친구들이 다 고르면 TV에 숫자가 나와요</div><button class="redo" id="redo">다시 고르기</button>`);
+    if (k === 'h' && !redo)   // 더 알아야 해: 숨은 정보 + 다시 고를 수 있어요
+      return show('hint' + st.key, `${sceneTop(s)}<div class="hint">🔍 ${esc(s.hint || '')}<small>알고 나니 어때요? A나 B를 골라도 되고, 그대로 두면 "보류"로 남아요.</small></div><div class="picks">${btn(s, 'a')}${btn(s, 'b')}</div>`);
+    return show('vote' + st.key + redo, `${sceneTop(s)}<div class="picks">${btn(s, 'a')}${btn(s, 'h')}${btn(s, 'b')}</div>`);
   }
 }
 
-$('#main').addEventListener('pointerdown', e => {
+$('#main').addEventListener('click', e => {
   if (e.target.closest('#redo')) { redo = true; screenKey = ''; render(); return; }
   const b = e.target.closest('.pk');
-  if (!b || !st || st.phase !== 'vote') return;
-  e.preventDefault();
-  my.v = { k: st.key, pick: b.dataset.p }; dirty = true; redo = false;
+  if (!b || !st || st.phase !== 'scene') return;
+  picks[st.si] = b.dataset.p; savePicks(); redo = false;
+  my.v = { k: st.key, pick: b.dataset.p }; dirty = true;
   if (navigator.vibrate) navigator.vibrate(30);
   screenKey = ''; render();
 });
@@ -129,11 +169,20 @@ if (!room) {
 } else {
   render();
   NET.onError = () => { $('#conn').textContent = '⚠️ 연결이 안 돼요'; };
-  NET.on(`rooms/${room}/s`, v => { if (st && v && v.key !== st.key) redo = false; st = v; render(); });
+  NET.on(`rooms/${room}/s`, v => {
+    if (!v) return;
+    if (st && v.key !== st.key) redo = false;
+    st = v;
+    // 태블릿을 새로 고쳤거나 늦게 들어와도, 이번 장면에 이미 고른 게 있으면 다시 보내요
+    loadPicks(v.run);
+    const k = picks[v.si];
+    if (v.phase === 'scene' && k && (!my.v || my.v.k !== v.key)) { my.v = { k: v.key, pick: k }; dirty = true; }
+    render();
+  });
   NET.join(room, false);
   setInterval(() => {
     if (Date.now() - my.at > 3000) { my.at = Date.now(); dirty = true; }   // 3초마다 "저 여기 있어요"
-    if (dirty) { dirty = false; NET.set(`rooms/${room}/k/${my.sid}`, { at: my.at, v: my.v }); }
+    if (dirty) { dirty = false; NET.set(`rooms/${room}/k/${my.sid}`, { at: my.at, v: my.v, end: my.end }); }
   }, 200);
 }
 </script>
