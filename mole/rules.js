@@ -5,6 +5,7 @@
   var FREEZE = 1;     // 빈 구멍 벌칙
   var LIFE = [1.8, 1.4, 1.0];
   var MAX_UP = 3;
+  var IDLE = 10;      // 이만큼 아무도 못 잡으면 판 끝 (폰을 두고 자리를 뜬 아이 때문에 안 끝나는 것 막기)
 
   function eliminateCount(alive) {
     if (alive <= 1) return 0;
@@ -16,7 +17,7 @@
     return {
       need: Math.max(1, n - eliminateCount(n)),
       life: LIFE[speed] != null ? LIFE[speed] : LIFE[1],
-      caught: {}, moles: [], frozen: {}, gone: [], nextId: 1, start: now
+      caught: {}, moles: [], frozen: {}, gone: [], nextId: 1, start: now, lastCatch: now
     };
   }
 
@@ -30,7 +31,7 @@
       m = r.moles[i];
       if (m.hole === hole && m.up <= now && now <= m.down + GRACE) {
         r.moles.splice(i, 1);
-        r.caught[sid] = hole;
+        r.caught[sid] = hole; r.lastCatch = now;
         r.gone.push({ hole: hole, down: now, by: sid });
         return 'caught';
       }
@@ -41,7 +42,7 @@
       if (g.by && now - g.down <= MISS) return 'missed';
       if (!g.by && now - g.down <= GRACE) {
         r.gone.splice(i, 1);
-        r.caught[sid] = hole;
+        r.caught[sid] = hole; r.lastCatch = now;
         r.gone.push({ hole: hole, down: now, by: sid });
         return 'caught';
       }
@@ -74,8 +75,9 @@
     }
   }
 
-  function isOver(r, connected) {
+  function isOver(r, connected, now) {
     if (caughtCount(r) >= r.need) return true;
+    if (now != null && now - r.lastCatch > IDLE) return true;
     return connected.every(function (s) { return r.caught[s] != null; });
   }
 

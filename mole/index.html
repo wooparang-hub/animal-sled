@@ -372,7 +372,7 @@ function nextRound() {
     if (G.ph !== 'count') return;
     G.cd--;
     if (G.cd > 0) { sfx.count(false); setTimeout(tick, 1000); }
-    else { sfx.count(true); G.ph = 'play'; R.start = now; musNext = 0; musStep = 0; updHud(); }
+    else { sfx.count(true); G.ph = 'play'; R.start = now; R.lastCatch = now; musNext = 0; musStep = 0; updHud(); }
     publish(true);
   };
   setTimeout(tick, 1000);
@@ -408,7 +408,7 @@ function update(dt) {
     if (m.id > seenMole) { seenMole = m.id; moleLook[m.hole] = { fur: Math.floor(Math.random() * FURS.length) }; sfx.pop(); botsSee(m); }
   });
   const connected = adm.filter(s => P[s].st === 'play' || P[s].st === 'caught').filter(s => alive(kids[s]));
-  if (RULES.isOver(R, connected)) endRound();
+  if (RULES.isOver(R, connected, now)) endRound();
 }
 function endRound() {
   const live = adm.filter(s => P[s].st === 'play' || P[s].st === 'caught');

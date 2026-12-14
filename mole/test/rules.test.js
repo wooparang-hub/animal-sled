@@ -74,4 +74,13 @@ assert.strictEqual(RULES.isOver(r, ['a','b']), true, '연결된 아이 모두 �
 assert.strictEqual(RULES.isOver(r, ['a','b','c']), false);
 assert.deepStrictEqual(RULES.losers(r, ['a','b','c','d','e']), ['c','d','e']);
 
+// 폰을 두고 자리를 뜬 아이가 있어도 판이 끝나야 함: 10초 동안 아무도 못 잡으면 끝
+r = RULES.newRound(['a','b','c','d','e'], 1, 0);
+r.lastCatch = 0;
+r.moles.push({ id: 1, hole: 4, up: 4, down: 5.4 });
+assert.strictEqual(RULES.tap(r, 'a', 4, 5), 'caught');
+assert.strictEqual(RULES.isOver(r, ['a','b','c','d','e'], 14), false, '잡은 지 9초');
+assert.strictEqual(RULES.isOver(r, ['a','b','c','d','e'], 15.5), true, '잡은 지 10초 넘음');
+assert.strictEqual(RULES.isOver(r, ['a','b','c','d','e']), false, 'now 없이 부르면 시간 검사 안 함');
+
 console.log('모두 통과');
