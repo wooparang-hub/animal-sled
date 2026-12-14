@@ -69,6 +69,9 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--blue);outline-o
 #banner.b{color:var(--blue);font-size:clamp(46px,7vw,96px);-webkit-text-stroke:4px #fff}
 #banner.pop{animation:pop .45s cubic-bezier(.2,1.6,.4,1)}
 #sub{position:absolute;left:0;right:0;top:calc(80px + clamp(48px,7vw,100px));text-align:center;pointer-events:none;font-size:clamp(18px,2.4vw,32px);color:#fff;-webkit-text-stroke:1.5px var(--ink);paint-order:stroke fill;padding:0 16px}
+#host.bossOn #banner{top:auto;bottom:150px}
+#host.bossOn #sub{top:auto;bottom:104px}
+#sub.card{left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:92%;background:rgba(255,253,248,.96);color:var(--ink);-webkit-text-stroke:0;border-radius:22px;padding:12px 28px;white-space:pre-line;line-height:1.5;box-shadow:0 8px 0 rgba(0,0,0,.12);font-size:clamp(20px,2.6vw,34px)}
 #score{position:absolute;left:50%;top:10px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;pointer-events:none;font-size:clamp(24px,3.4vw,44px);line-height:1}
 #score span{padding:6px 18px;border-radius:16px;color:#fff;box-shadow:0 5px 0 rgba(0,0,0,.15)}
 #score .r{background:var(--red)}#score .b{background:var(--blue)}
@@ -79,7 +82,12 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--blue);outline-o
 #join{overflow:auto;padding:18px 16px max(18px,env(safe-area-inset-bottom))}
 .phone{width:min(460px,100%);margin:0 auto}
 .phone h2{margin:0 0 4px;font-size:30px;line-height:1.1;text-align:center}
-#pv{width:170px;height:190px;display:block;margin:0 auto}
+#pv{width:150px;height:190px;display:block;margin:0 auto}
+.sw{aspect-ratio:1;border-radius:50%;border:4px solid #fff;box-shadow:0 0 0 2px #b9cbdb;min-height:40px}
+.sw.on{box-shadow:0 0 0 4px var(--ink)}
+.g5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+#rndBtn{width:100%;margin-top:14px}
 .lbl{margin:12px 0 6px;font-size:18px}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .opt{background:var(--paper);border-radius:14px;padding:3px;border:3px solid transparent;min-height:52px;font-size:15px;line-height:1.1}
@@ -92,6 +100,8 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--blue);outline-o
 body.tr #play{background:#ffd9d4}
 body.tb #play{background:#d4e4ff}
 body.sm #play{background:#f4fbff}
+body.boss #play{animation:bossfl .35s steps(2) infinite}
+@keyframes bossfl{0%{background:#d0bfff}100%{background:#fff}}
 .top{display:flex;align-items:center;gap:10px}
 .top canvas{width:60px;height:66px;flex:none}
 #status{flex:1;background:var(--paper);border-radius:18px;padding:10px 12px;font-size:clamp(20px,6vw,28px);line-height:1.15}
@@ -111,7 +121,7 @@ body.tb #knob{background:var(--blue);box-shadow:0 6px 0 #23529c}
 #tiltRow{display:flex;gap:8px;justify-content:center}
 body.hit #play{animation:fl .12s steps(2) 3}
 @keyframes fl{0%{background:#fff}100%{background:var(--ice)}}
-@media(prefers-reduced-motion:reduce){body.hit #play{animation:none}#banner.pop{animation:none}}
+@media(prefers-reduced-motion:reduce){body.hit #play,body.boss #play{animation:none}#banner.pop{animation:none}}
 @media(max-width:760px){#lobby{width:min(290px,52vw);padding:12px}#bigCode{font-size:34px}#bar{gap:8px;padding:0 10px}}
 @media(orientation:landscape) and (max-height:520px){#play{display:grid;grid-template-columns:1fr minmax(0,1fr);grid-template-rows:auto auto 1fr}.top,#info,#tiltRow{grid-column:1}#padWrap{grid-column:2;grid-row:1/4}#stick{width:min(26vw,58vh)}#throwBtn{width:min(18vw,40vh)}}
 </style>
@@ -122,7 +132,7 @@ body.hit #play{animation:fl .12s steps(2) 3}
   <div class="homecard">
     <canvas id="homeArt"></canvas>
     <h1>동물 눈싸움 대작전</h1>
-    <p>빨강팀 vs 파랑팀! 눈 벽 뒤에 숨었다가 눈덩이를 휙~ 세 번 맞으면 꽁꽁 눈사람!</p>
+    <p>빨강팀 vs 파랑팀! 눈덩이를 휙~ 세 번 맞으면 꽁꽁 눈사람! 눈사람 대왕이 나타나면 벽 뒤로 숨어요!</p>
     <button class="btn red" id="hostBtn">선생님 화면 열기</button>
     <div class="codein"><input id="codeBox" inputmode="numeric" maxlength="4" placeholder="방 번호" aria-label="방 번호"><button class="btn teal" id="codeGo">입장</button></div>
     <p class="small" style="margin-top:14px">학생은 선생님 화면의 QR을 찍거나 방 번호 4자리를 입력해요.</p>
@@ -134,7 +144,7 @@ body.hit #play{animation:fl .12s steps(2) 3}
   <div id="score" hidden><span class="r" id="rs">빨강 0</span><span class="b" id="bs">0 파랑</span></div>
   <div id="banner"></div>
   <div id="sub"></div>
-  <div id="clock" hidden>2:00</div>
+  <div id="clock" hidden>3:00</div>
   <div id="lobby">
     <h2>QR을 찍고 들어와요!</h2>
     <div id="qr"></div>
@@ -148,7 +158,7 @@ body.hit #play{animation:fl .12s steps(2) 3}
   </div>
   <div id="bar">
     <div id="roomTag">방 <b id="codeTag">----</b></div>
-    <div class="set"><button class="btn" id="timeBtn">시간 2분</button></div>
+    <div class="set"><button class="btn" id="timeBtn">시간 3분</button></div>
     <label class="tog"><input type="checkbox" id="musicTog" checked>노래</label>
     <div class="sp"></div>
     <div id="ctrl" style="display:flex;gap:10px;align-items:center"></div>
@@ -157,18 +167,24 @@ body.hit #play{animation:fl .12s steps(2) 3}
 
 <section id="join" class="view" hidden>
   <div class="phone">
-    <h2>내 동물 고르기</h2>
-    <canvas id="pv" width="340" height="380"></canvas>
+    <h2>내 캐릭터 꾸미기</h2>
+    <canvas id="pv" width="300" height="380"></canvas>
     <div class="lbl">이름</div>
     <input id="nameIn" maxlength="8" placeholder="이름을 써요" autocomplete="off">
-    <div class="lbl">동물</div><div class="grid" id="g_animal"></div>
+    <div class="lbl">모자</div><div class="grid g3" id="g_hat"></div>
+    <div class="lbl">얼굴</div><div class="grid g3" id="g_face"></div>
+    <div class="lbl">머리 모양</div><div class="grid g3" id="g_hair"></div>
+    <div class="lbl">머리 색</div><div class="grid g5" id="g_hairc"></div>
+    <div class="lbl">패딩 색</div><div class="grid g5" id="g_coat"></div>
+    <div class="lbl">피부색</div><div class="grid g5" id="g_skin"></div>
+    <button class="btn" id="rndBtn">🎲 아무거나 골라 줘</button>
     <button class="btn red" id="joinBtn">들어가기!</button>
     <div id="joinMsg"></div>
   </div>
 </section>
 
 <section id="play" class="view" hidden>
-  <div class="top"><canvas id="meCv" width="120" height="132"></canvas><div id="status">연결하는 중…</div></div>
+  <div class="top"><canvas id="meCv" width="120" height="150"></canvas><div id="status">연결하는 중…</div></div>
   <div id="info"><span>남은 하트 <b id="hp">♡♡♡</b></span><span>눈덩이 <b id="ammo">⚪⚪⚪</b></span></div>
   <div id="padWrap">
     <div id="stick" aria-label="조이스틱: 누른 채로 밀어요"><div id="knob"></div></div>
@@ -192,21 +208,34 @@ body.hit #play{animation:fl .12s steps(2) 3}
 <script>
 {
 const $ = s => document.querySelector(s);
-const ANIMALS = [['rabbit','토끼'],['bear','곰'],['cat','고양이'],['squirrel','다람쥐'],['hamster','햄스터'],['penguin','펭귄'],['lion','사자'],['dog','강아지']];
-const AV = ANIMALS.map(a => a[0]);
+// 꾸미기: 모자, 얼굴, 머리 모양, 머리 색, 패딩 색, 피부색
+const HATS = [['none','없음'],['beanie','털모자'],['santa','산타 모자'],['muffs','귀마개'],['antler','루돌프 뿔'],['tophat','눈사람 모자']];
+const FACES = [['none','없음'],['beard','산타 수염'],['glasses','안경'],['shades','선글라스'],['snot','콧물'],['band','반창고']];
+const HAIRS = [['short','짧은 머리'],['bob','단발'],['pig','양갈래'],['bun','똥머리'],['curly','뽀글'],['spiky','삐죽']];
+const HAIRC = ['#2b2222','#6b4226','#e8b84a','#d9622b','#ff8fb8'];
+const COATS = ['#ff6b6b','#ff9f43','#ffd43b','#51cf66','#22b8cf','#4c6ef5','#9775fa','#f783ac','#ffffff','#495057'];
+const SKINS = ['#ffe3cc','#f6cba3','#dca277','#a8704a','#7a4b2e'];
+const KEYS = {hat:HATS, face:FACES, hair:HAIRS, hairc:HAIRC, coat:COATS, skin:SKINS};
+const VALS = k => KEYS[k].map(v => Array.isArray(v) ? v[0] : v);
+function cleanLook(o) { const r = {}; for (const k in KEYS) { const vs = VALS(k); r[k] = vs.includes(o && o[k]) ? o[k] : vs[0]; } return r; }
+function rndLook() { const r = {}; for (const k in KEYS) r[k] = pickR(VALS(k)); return r; }
 const Q = new URLSearchParams(location.search);
 const ROOM = (Q.get('room') || '').replace(/\D/g, '');
 const LOCAL = Q.has('local');
 const PREFIX = 'snow-fight-v1-';
 const MAXP = 40;
 // 눈밭 크기(칸), 빠르기, 규칙
-const FW = 16, FH = 9, RUN = 3.2, PR = .32, HIT_R = .42, BALL_V = 9, RANGE = 11, MAXHP = 3, MAXAMMO = 3, SNOWMAN = 3, SAFE = 1.6, CD = .4, REGEN = 5, PILE_R = 1, PILE_T = .35;
+const FW = 20, FH = 11, RUN = 3.4, PR = .32, HIT_R = .42, BALL_V = 10, RANGE = 13, MAXHP = 3, MAXAMMO = 3, SNOWMAN = 3, SAFE = 1.6, CD = .4, REGEN = 5, PILE_R = .9, PILE_T = .35;
+// 눈사람 대왕: 오는 중(숨을 시간) → 후~ 입김 → 하하하 → 올라가기
+const BOSS_COME = 4, BOSS_BLOW = 1.6, BOSS_LAUGH = 1.6, BOSS_UP = 1, BOSS_FREEZE = 4;
 const TEAM = {r:{name:'빨강팀', col:'#ff5a4e', dark:'#b8362d'}, b:{name:'파랑팀', col:'#3d7be0', dark:'#23529c'}};
-// 숨을 곳 (빨강 쪽만 적고 파랑 쪽은 거울처럼)
-const COVER_R = [{x:3.6, y:1.3, w:1.8, h:.75, k:'block'}, {x:5.6, y:3.9, w:1.3, h:.85, k:'crate'}, {x:2.6, y:5.6, w:1.5, h:.9, k:'rock'}, {x:5.2, y:7.2, w:1.7, h:.7, k:'block'}];
-const COVERS = [...COVER_R, ...COVER_R.map(o => ({x:FW - o.x - o.w, y:FH - o.y - o.h + (o.k === 'crate' ? 0 : 0), w:o.w, h:o.h, k:o.k}))];
-const PILES = {r:{x:1.1, y:FH / 2}, b:{x:FW - 1.1, y:FH / 2}};
+// 숨을 곳 (빨강 쪽만 적고 파랑 쪽은 좌우 거울). 대왕은 위에서 불어서, 물건 바로 아래쪽이 안전해요
+const COVER_R = [{x:2.6, y:1.5, w:2.2, h:.7, k:'block'}, {x:6.8, y:1.2, w:1.6, h:.8, k:'crate'}, {x:4.4, y:4.1, w:2.4, h:.75, k:'block'},
+  {x:8, y:5.2, w:1.4, h:.9, k:'rock'}, {x:2.2, y:6.8, w:1.9, h:.9, k:'rock'}, {x:5.8, y:8.3, w:2.4, h:.7, k:'block'}];
+const COVERS = [...COVER_R, ...COVER_R.map(o => ({x:FW - o.x - o.w, y:o.y, w:o.w, h:o.h, k:o.k}))];
+const PILES = {r:[{x:1, y:3.4}, {x:1, y:9.4}], b:[{x:FW - 1, y:3.4}, {x:FW - 1, y:9.4}]};
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, k) => a + (b - a) * clamp(k, 0, 1);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pickR = a => a[Math.floor(Math.random() * a.length)];
 const now = () => performance.now();
@@ -214,6 +243,8 @@ let store = null; try { store = LOCAL ? sessionStorage : localStorage; store.get
 const sget = (k, d) => { try { const v = store && store.getItem(k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } };
 const sset = (k, v) => { try { store && store.setItem(k, JSON.stringify(v)); } catch (_) {} };
 function show(id) { for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== id; }
+const safeZone = o => ({x:o.x - .1, y:o.y + o.h, w:o.w + .2, h:1.15});
+function isSafe(x, y) { for (const o of COVERS) { const z = safeZone(o); if (x > z.x && x < z.x + z.w && y >= z.y - .05 && y <= z.y + z.h) return true; } return false; }
 
 /* ---------- 연결: 인터넷(PeerJS) 또는 같은 컴퓨터 탭끼리(?local) ---------- */
 function hostNet(code, h) {
@@ -274,110 +305,170 @@ function padNet(code, h) {
   return {send(m) { if (conn && conn.open) try { conn.send(m); } catch (_) {} }, close() { done = true; clearTimeout(timer); try { if (peer) peer.destroy(); } catch (_) {} }};
 }
 
-/* ---------- 캐릭터 그리기: 동글동글 찹쌀떡 동물 ---------- */
+
+/* ---------- 캐릭터 그리기: 동글동글 겨울 꼬마 ---------- */
 const INK = '#3a3340';
-const LOOK = {rabbit:{fur:'#fff4e2', in:'#ffc2cf'}, bear:{fur:'#c98d5a', in:'#f0c9a0'}, cat:{fur:'#f2f2f5', in:'#ffc2cf', spot:'#9aa0ad'}, squirrel:{fur:'#e0975a', in:'#ffe2c4'},
-  hamster:{fur:'#f8c88e', in:'#ffc2cf', belly:'#fffaf2'}, penguin:{fur:'#46506a', in:'#fff'}, lion:{fur:'#fbe0a0', in:'#f4a04a'}, dog:{fur:'#fbf0dc', in:'#b9835a'}};
+function shade(hex, amt) { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = n >> 8 & 255, b = n & 255; const t = amt < 0 ? 0 : 255, p = Math.abs(amt);
+  r = Math.round(r + (t - r) * p); g = Math.round(g + (t - g) * p); b = Math.round(b + (t - b) * p); return `rgb(${r},${g},${b})`; }
 function el(c, x, y, rx, ry, fill, stroke, rot) { c.beginPath(); c.ellipse(x, y, Math.abs(rx), Math.abs(ry), rot || 0, 0, Math.PI * 2); if (fill) { c.fillStyle = fill; c.fill(); } if (stroke) c.stroke(); }
 function poly(c, pts, fill, stroke) { c.beginPath(); c.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]); c.closePath(); c.fillStyle = fill; c.fill(); if (stroke) c.stroke(); }
-// 머리 위 귀 (몸통 뒤에 그려요). cy = 몸통 가운데, R = 몸통 반지름
-function drawEars(c, a, R, cy) {
-  const L = LOOK[a] || LOOK.rabbit, top = cy - R * .9;
-  if (a === 'rabbit') for (const d of [-1, 1]) { el(c, d * R * .34, top - R * .5, R * .2, R * .55, L.fur, 1, d * .12); el(c, d * R * .34, top - R * .45, R * .09, R * .36, L.in, 0, d * .12); }
-  if (a === 'bear' || a === 'hamster') for (const d of [-1, 1]) { const r = a === 'bear' ? R * .26 : R * .2; el(c, d * R * .6, top + R * .12, r, r, L.fur, 1); el(c, d * R * .6, top + R * .12, r * .5, r * .5, L.in); }
-  if (a === 'cat' || a === 'squirrel') for (const d of [-1, 1]) { poly(c, [d * R * .82, top + R * .42, d * R * .7, top - R * .32, d * R * .22, top + R * .1], L.fur, 1); poly(c, [d * R * .72, top + R * .3, d * R * .66, top - R * .14, d * R * .38, top + R * .12], L.in); }
-  if (a === 'dog') for (const d of [-1, 1]) el(c, d * R * .92, cy - R * .35, R * .24, R * .46, L.in, 1, d * -.35);
-  if (a === 'lion') { for (let i = 0; i < 12; i++) { const an = i / 12 * Math.PI * 2; el(c, Math.cos(an) * R * .95, cy - R * .2 + Math.sin(an) * R * .82, R * .3, R * .3, i % 2 ? '#f08a2e' : '#f6a440', 1); }
-    for (const d of [-1, 1]) { el(c, d * R * .55, top + R * .15, R * .18, R * .18, L.fur, 1); } }
+function limb(c, x, y, a, len, w, color, ol) {
+  const ex = x + Math.sin(a) * len, ey = y + Math.cos(a) * len;
+  c.lineCap = 'round'; c.beginPath(); c.moveTo(x, y); c.lineTo(ex, ey);
+  c.strokeStyle = INK; c.lineWidth = w + ol * 2; c.stroke(); c.strokeStyle = color; c.lineWidth = w; c.stroke();
+  c.lineWidth = ol; return [ex, ey];
 }
-// 얼굴. fy = 눈 높이
-function drawFace(c, a, R, fy, face, blink) {
-  const L = LOOK[a] || LOOK.rabbit, ex = R * .3, dark = a === 'penguin';
-  if (dark) el(c, 0, fy + R * .12, R * .66, R * .5, '#fff');
-  c.strokeStyle = INK; c.lineCap = 'round'; c.lineWidth = Math.max(1.4, R * .07);
+// 머리카락 뒤쪽 (얼굴보다 먼저)
+function hairBack(c, h, r, hy, hc) {
+  if (h === 'bob') el(c, 0, hy + r * .12, r * 1.1, r * 1.02, hc, 1);
+  if (h === 'pig') for (const d of [-1, 1]) { el(c, d * r * 1.08, hy + r * .3, r * .3, r * .36, hc, 1); el(c, d * r * .94, hy + r * .05, r * .1, r * .1, '#ff6b9a', 1); }
+  if (h === 'bun') el(c, 0, hy - r * 1.02, r * .36, r * .34, hc, 1);
+  if (h === 'curly') for (let i = 0; i <= 8; i++) { const an = Math.PI + i / 8 * Math.PI; el(c, Math.cos(an) * r * .95, hy + Math.sin(an) * r * .9, r * .3, r * .3, hc, 1); }
+  if (h === 'spiky') for (let i = 0; i < 5; i++) { const an = Math.PI * 1.15 + i / 4 * Math.PI * .7, cx = Math.cos(an), sy = Math.sin(an);
+    poly(c, [cx * r * .7 - sy * r * .25, hy + sy * r * .7 + cx * r * .25, cx * r * 1.35, hy + sy * r * 1.35, cx * r * .7 + sy * r * .25, hy + sy * r * .7 - cx * r * .25], hc, 1); }
+}
+// 앞머리 (얼굴 위)
+function hairFront(c, h, r, hy, hc) {
+  c.beginPath(); c.arc(0, hy, r * 1.02, Math.PI, Math.PI * 2); c.lineTo(r * 1.0, hy - r * .05);
+  if (h === 'spiky' || h === 'curly') { for (let i = 0; i <= 5; i++) { const x = r - i * r * .4; c.lineTo(x - r * .2, hy - r * (i % 2 ? .45 : .28)); } }
+  else { c.quadraticCurveTo(r * .6, hy - r * .15, r * .35, hy - r * .42); c.quadraticCurveTo(0, hy - r * .22, -r * .2, hy - r * .47); c.quadraticCurveTo(-r * .6, hy - r * .2, -r * 1.0, hy - r * .05); }
+  c.closePath(); c.fillStyle = hc; c.fill(); c.stroke();
+  el(c, -r * .35, hy - r * .72, r * .2, r * .08, 'rgba(255,255,255,.35)', 0, -.4);
+}
+function drawHat(c, h, r, hy, t) {
+  c.strokeStyle = INK;
+  if (h === 'beanie') { c.beginPath(); c.arc(0, hy - r * .05, r * 1.05, Math.PI, 0); c.closePath(); c.fillStyle = '#4dabf7'; c.fill(); c.stroke();
+    c.save(); c.clip(); c.fillStyle = 'rgba(255,255,255,.5)'; for (let i = -3; i <= 3; i++) c.fillRect(i * r * .32 - r * .06, hy - r * 1.2, r * .12, r * 1.2); c.restore();
+    c.beginPath(); c.roundRect(-r * 1.1, hy - r * .3, r * 2.2, r * .34, r * .14); c.fillStyle = '#1c7ed6'; c.fill(); c.stroke(); el(c, 0, hy - r * 1.14, r * .26, r * .26, '#fff', 1); }
+  if (h === 'santa') { const sw = Math.sin((t || 0) * 3) * r * .08; poly(c, [-r * 1.0, hy - r * .32, r * 1.0, hy - r * .32, r * 1.38 + sw, hy - r * 1.3], '#e03131', 1);
+    c.beginPath(); c.roundRect(-r * 1.1, hy - r * .5, r * 2.2, r * .36, r * .18); c.fillStyle = '#fff'; c.fill(); c.stroke(); el(c, r * 1.38 + sw, hy - r * 1.3, r * .24, r * .24, '#fff', 1); }
+  if (h === 'muffs') { c.lineWidth = r * .14; c.strokeStyle = '#e64980'; c.beginPath(); c.arc(0, hy, r * 1.04, Math.PI * 1.05, Math.PI * 1.95); c.stroke(); c.lineWidth = Math.max(1.2, r * .08); c.strokeStyle = INK;
+    for (const d of [-1, 1]) { el(c, d * r * .98, hy + r * .08, r * .3, r * .34, '#ffc9de', 1); el(c, d * r * .98, hy + r * .08, r * .14, r * .16, '#fff'); } }
+  if (h === 'antler') { c.lineCap = 'round'; for (const d of [-1, 1]) { c.lineWidth = r * .2; c.strokeStyle = INK; const path = () => { c.beginPath(); c.moveTo(d * r * .45, hy - r * .8); c.lineTo(d * r * .7, hy - r * 1.55); c.moveTo(d * r * .58, hy - r * 1.15); c.lineTo(d * r * 1.0, hy - r * 1.3); c.moveTo(d * r * .66, hy - r * 1.4); c.lineTo(d * r * .45, hy - r * 1.7); };
+    path(); c.stroke(); c.lineWidth = r * .12; c.strokeStyle = '#a0693f'; path(); c.stroke(); } c.lineWidth = Math.max(1.2, r * .08); c.strokeStyle = INK; }
+  if (h === 'tophat') { c.beginPath(); c.roundRect(-r * .58, hy - r * 1.75, r * 1.16, r * 1.0, r * .1); c.fillStyle = '#2b2b30'; c.fill(); c.stroke(); c.fillStyle = '#e03131'; c.fillRect(-r * .58, hy - r * 1.02, r * 1.16, r * .2);
+    el(c, 0, hy - r * .78, r * .95, r * .18, '#2b2b30', 1); }
+}
+function drawFaceKid(c, r, hy, mood, blink, f, hat) {
+  c.strokeStyle = INK; c.lineCap = 'round'; c.lineWidth = Math.max(1.4, r * .08);
+  const ey = hy + r * .12, ex = r * .36;
   for (const d of [-1, 1]) { const x = d * ex;
-    if (face === 'oops') { c.beginPath(); c.moveTo(x - d * R * .1, fy - R * .08); c.lineTo(x + d * R * .04, fy); c.lineTo(x - d * R * .1, fy + R * .08); c.stroke(); }
-    else if (face === 'happy') { c.beginPath(); c.arc(x, fy + R * .04, R * .09, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); }
-    else if (blink) { c.beginPath(); c.moveTo(x - R * .07, fy); c.lineTo(x + R * .07, fy); c.stroke(); }
-    else { el(c, x, fy, R * .075, R * .1, INK); el(c, x + R * .025, fy - R * .04, R * .03, R * .03, '#fff'); }
-  }
-  // 볼 터치 + 빗금
-  for (const d of [-1, 1]) { el(c, d * R * .56, fy + R * .17, R * .15, R * .09, 'rgba(255,120,140,.5)');
-    c.lineWidth = Math.max(1, R * .03); c.strokeStyle = 'rgba(220,70,100,.6)'; c.beginPath(); for (let i = -1; i <= 1; i++) { c.moveTo(d * R * .56 + i * R * .06 - R * .02, fy + R * .21); c.lineTo(d * R * .56 + i * R * .06 + R * .02, fy + R * .13); } c.stroke(); }
-  c.strokeStyle = INK; c.lineWidth = Math.max(1.2, R * .055);
-  const my = fy + R * .16;
-  if (a === 'penguin') poly(c, [-R * .1, fy + R * .1, R * .1, fy + R * .1, 0, fy + R * .24], '#ffa53a', 1);
-  else if (a === 'bear' || a === 'dog' || a === 'lion') { el(c, 0, my + R * .02, R * .2, R * .13, a === 'bear' ? L.in : '#fff8ea'); el(c, 0, my - R * .04, R * .06, R * .04, INK); }
-  else el(c, 0, my - R * .06, R * .035, R * .025, a === 'squirrel' ? INK : '#ff8fa3');
-  if (face === 'oops') el(c, 0, my + R * .08, R * .06, R * .08, '#7a1f3d');
-  else if (face === 'happy') { c.beginPath(); c.moveTo(-R * .1, my + R * .02); c.quadraticCurveTo(0, my + R * .2, R * .1, my + R * .02); c.closePath(); c.fillStyle = '#c2264f'; c.fill(); c.stroke(); }
-  else { c.beginPath(); c.arc(-R * .05, my, R * .05, 0, Math.PI); c.arc(R * .05, my, R * .05, 0, Math.PI); c.stroke(); }
-  if (a === 'cat') { c.lineWidth = Math.max(1, R * .03); c.beginPath(); for (const d of [-1, 1]) for (const k of [-1, 1]) { c.moveTo(d * R * .72, my - R * .04 + k * R * .05); c.lineTo(d * R * .95, my - R * .06 + k * R * .1); } c.stroke(); }
+    if (mood === 'oops') { c.beginPath(); c.moveTo(x - d * r * .12, ey - r * .09); c.lineTo(x + d * r * .04, ey); c.lineTo(x - d * r * .12, ey + r * .09); c.stroke(); }
+    else if (mood === 'happy') { c.beginPath(); c.arc(x, ey + r * .05, r * .1, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); }
+    else if (mood === 'scared') { el(c, x, ey, r * .13, r * .16, '#fff', 1); el(c, x, ey + r * .02, r * .06, r * .07, INK); }
+    else if (blink) { c.beginPath(); c.moveTo(x - r * .08, ey); c.lineTo(x + r * .08, ey); c.stroke(); }
+    else { el(c, x, ey, r * .085, r * .11, INK); el(c, x + r * .03, ey - r * .04, r * .035, r * .035, '#fff'); } }
+  for (const d of [-1, 1]) el(c, d * r * .62, hy + r * .38, r * .17, r * .1, 'rgba(255,110,130,.5)');
+  if (hat === 'antler') el(c, 0, hy + r * .32, r * .13, r * .12, '#ff3b3b', 1); else el(c, 0, hy + r * .3, r * .06, r * .045, 'rgba(160,80,60,.45)');
+  const my = hy + r * .52; c.lineWidth = Math.max(1.2, r * .07);
+  if (f !== 'beard') {
+    if (mood === 'oops' || mood === 'scared') el(c, 0, my + r * .04, r * .08, r * .1, '#7a1f3d', 1);
+    else if (mood === 'happy') { c.beginPath(); c.moveTo(-r * .14, my - r * .03); c.quadraticCurveTo(0, my + r * .26, r * .14, my - r * .03); c.closePath(); c.fillStyle = '#c2264f'; c.fill(); c.stroke(); }
+    else { c.beginPath(); c.arc(0, my - r * .06, r * .12, Math.PI * .2, Math.PI * .8); c.stroke(); } }
+  c.lineWidth = Math.max(1.2, r * .07);
+  if (f === 'beard') { for (let i = 0; i <= 8; i++) { const an = Math.PI * .08 + i / 8 * Math.PI * .84; el(c, Math.cos(an) * r * .72, hy + r * .3 + Math.sin(an) * r * .62, r * .24, r * .24, '#fff', 1); }
+    el(c, 0, hy + r * .82, r * .42, r * .3, '#fff'); for (const d of [-1, 1]) el(c, d * r * .17, hy + r * .46, r * .22, r * .1, '#fff', 1, d * -.25);
+    if (mood === 'oops' || mood === 'scared' || mood === 'happy') el(c, 0, hy + r * .62, r * .08, r * .07, '#7a1f3d'); }
+  if (f === 'glasses') { c.lineWidth = Math.max(1.5, r * .09); c.beginPath(); c.arc(-ex, ey, r * .24, 0, Math.PI * 2); c.moveTo(ex + r * .24, ey); c.arc(ex, ey, r * .24, 0, Math.PI * 2); c.moveTo(-ex + r * .24, ey); c.lineTo(ex - r * .24, ey); c.stroke(); }
+  if (f === 'shades') { for (const d of [-1, 1]) { c.beginPath(); c.roundRect(d * ex - r * .25, ey - r * .16, r * .5, r * .32, r * .12); c.fillStyle = '#1b1f2a'; c.fill(); c.stroke(); el(c, d * ex - r * .1, ey - r * .06, r * .06, r * .04, 'rgba(255,255,255,.7)'); }
+    c.beginPath(); c.moveTo(-ex + r * .25, ey); c.lineTo(ex - r * .25, ey); c.stroke(); }
+  if (f === 'snot') { c.lineWidth = Math.max(1, r * .04); el(c, r * .07, hy + r * .43, r * .06, r * .12, '#bff0ff', 1); }
+  if (f === 'band') { c.save(); c.translate(r * .55, hy + r * .32); c.rotate(-.5); c.beginPath(); c.roundRect(-r * .24, -r * .08, r * .48, r * .16, r * .07); c.fillStyle = '#f3c99a'; c.fill(); c.stroke(); c.restore(); }
 }
-// (x,y) = 발바닥, s = 몸통 반지름. o: {t, team, mode:'idle'|'walk'|'throw'|'hit'|'cheer', face, seed}
-function drawPal(c, x, y, s, a, o = {}) {
-  const L = LOOK[a] || LOOK.rabbit, t = o.t || 0, ol = Math.max(1.2, s * .07), tc = o.team ? TEAM[o.team] : null;
+// (x,y) = 발바닥, s = 크기. o: {t, team, mode:'idle'|'walk'|'cheer'|'hit', thr:던진 뒤 지난 시간, dir:던지는 쪽, face, seed, splat}
+function drawKid(c, x, y, s, p, o = {}) {
+  const t = o.t || 0, ol = Math.max(1.2, s * .07), tc = o.team ? TEAM[o.team] : null, coat = p.coat || COATS[0], skin = p.skin || SKINS[0], hc = p.hairc || HAIRC[0], dir = o.dir || 1;
   c.save(); c.translate(x, y);
-  // 발밑 팀 동그라미
-  el(c, 0, 0, s * 1.05, s * .3, 'rgba(60,90,120,.18)');
-  if (tc) { c.lineWidth = Math.max(2, s * .12); c.strokeStyle = tc.col; c.beginPath(); c.ellipse(0, 0, s * 1.1, s * .34, 0, 0, Math.PI * 2); c.stroke(); }
-  let hop = 0, sq = 1, lean = 0;
-  if (o.mode === 'walk') { hop = Math.abs(Math.sin(t * 11)) * s * .18; sq = 1 + Math.sin(t * 22) * .03; }
-  if (o.mode === 'cheer') { hop = Math.abs(Math.sin(t * 7)) * s * .5; }
-  if (o.mode === 'hit') lean = Math.sin(t * 40) * .08;
-  if (o.mode === 'idle') sq = 1 + Math.sin(t * 3) * .025;
-  const R = s, cy = -R * .92 * sq - hop;
+  el(c, 0, 0, s * .95, s * .28, 'rgba(60,90,120,.18)');
+  if (tc) { c.lineWidth = Math.max(2, s * .12); c.strokeStyle = tc.col; c.beginPath(); c.ellipse(0, 0, s * 1.05, s * .32, 0, 0, Math.PI * 2); c.stroke(); }
+  let hop = 0, lL = 0, lR = 0, lean = 0;
+  if (o.mode === 'walk') { const ph = t * 11; hop = Math.abs(Math.sin(ph)) * s * .12; lL = Math.max(0, Math.sin(ph)) * s * .18; lR = Math.max(0, -Math.sin(ph)) * s * .18; }
+  if (o.mode === 'cheer') hop = Math.abs(Math.sin(t * 7)) * s * .45;
+  if (o.mode === 'hit') lean = Math.sin(t * 40) * .07;
   c.lineJoin = 'round'; c.strokeStyle = INK; c.lineWidth = ol;
-  // 발
-  for (const d of [-1, 1]) el(c, d * R * .36, -R * .06, R * .22, R * .13, a === 'penguin' ? '#ffa53a' : L.fur, 1);
-  c.save(); c.translate(0, -hop); c.rotate(lean); c.translate(0, hop);
-  // 다람쥐 꼬리
-  if (a === 'squirrel') { c.beginPath(); c.moveTo(R * .5, cy + R * .6); c.bezierCurveTo(R * 1.7, cy + R * .4, R * 1.6, cy - R * 1.3, R * .8, cy - R * 1.1); c.bezierCurveTo(R * 1.2, cy - R * .5, R * 1.1, cy + R * .2, R * .4, cy + R * .3); c.closePath(); c.fillStyle = '#c97a3e'; c.fill(); c.stroke();
-    c.beginPath(); c.moveTo(R * .9, cy + R * .2); c.bezierCurveTo(R * 1.3, cy - R * .1, R * 1.3, cy - R * .7, R * 1.0, cy - R * .9); c.strokeStyle = '#f3c08e'; c.lineWidth = R * .1; c.stroke(); c.strokeStyle = INK; c.lineWidth = ol; }
-  drawEars(c, a, R, cy);
+  for (const [d, l] of [[-1, lL], [1, lR]]) el(c, d * s * .28, -s * .12 - l, s * .25, s * .16, '#6b4430', 1);
+  c.translate(0, -hop); c.rotate(lean);
+  const by = -s * .78, hr = s * .86, hy = -s * 1.95;
+  // 패딩
+  c.beginPath(); c.roundRect(-s * .64, by - s * .58, s * 1.28, s * 1.2, s * .52); c.fillStyle = coat; c.fill(); c.stroke();
+  c.strokeStyle = shade(coat === '#ffffff' ? '#c0ccd8' : coat, -.25); c.lineWidth = ol * .8;
+  c.beginPath(); c.moveTo(0, by - s * .3); c.lineTo(0, by + s * .58); c.moveTo(-s * .58, by + s * .1); c.quadraticCurveTo(-s * .3, by + s * .18, -s * .08, by + s * .1); c.moveTo(s * .58, by + s * .1); c.quadraticCurveTo(s * .3, by + s * .18, s * .08, by + s * .1); c.stroke();
   c.strokeStyle = INK; c.lineWidth = ol;
-  el(c, 0, cy, R, R * .92 * sq, L.fur, 1);
-  if (a === 'hamster') el(c, 0, cy + R * .4, R * .55, R * .4, L.belly);
-  if (a === 'cat') el(c, -R * .45, cy - R * .5, R * .25, R * .2, L.spot, 0, -.4);
-  // 목도리 (팀 색)
-  if (tc) { c.save(); c.beginPath(); c.ellipse(0, cy, R, R * .92 * sq, 0, 0, Math.PI * 2); c.clip();
-    c.fillStyle = tc.col; c.fillRect(-R, cy + R * .3, R * 2, R * .2); c.fillStyle = 'rgba(255,255,255,.35)'; for (let i = -4; i <= 4; i++) c.fillRect(i * R * .24, cy + R * .3, R * .08, R * .2); c.restore();
-    c.beginPath(); c.roundRect(R * .25, cy + R * .4, R * .2, R * .42, R * .06); c.fillStyle = tc.col; c.fill(); c.stroke();
-    c.beginPath(); c.ellipse(0, cy, R, R * .92 * sq, 0, 0, Math.PI * 2); c.stroke(); }
-  // 팔
-  const thr = o.mode === 'throw', armY = cy + R * .25;
+  // 팔 (던질 때: 뒤로 젖혔다가 앞으로 휙)
+  const thr = o.thr == null ? 9 : o.thr, mit = tc ? tc.col : '#ff6b6b';
   for (const d of [-1, 1]) {
-    const up = thr && d === (o.dir || 1) ? 1 : o.mode === 'cheer' ? 1 : 0;
-    const ax = d * R * (up ? .8 : .95), ay = up ? cy - R * .55 : armY + Math.sin(t * 6 + d) * R * .03;
-    el(c, ax, ay, R * .18, R * .22, L.fur, 1, d * (up ? -.6 : .3));
-    if (up && thr) el(c, ax + d * R * .05, ay - R * .25, R * .17, R * .17, '#fff', 1);
+    let a = d * .42 + Math.sin(t * 5 + d) * .04, ball = false;
+    if (o.mode === 'cheer') a = d * (2.6 + Math.sin(t * 9 + d) * .3);
+    if (d === dir && thr < .5) {
+      if (thr < .16) { a = lerp(d * .42, -d * 2.5, thr / .16); ball = true; }
+      else if (thr < .3) a = lerp(-d * 2.5, d * 1.75, (thr - .16) / .14);
+      else a = lerp(d * 1.75, d * .42, (thr - .3) / .2);
+    }
+    const [hx, hy2] = limb(c, d * s * .52, by - s * .32, a, s * .62, s * .32, coat, ol);
+    el(c, hx, hy2, s * .19, s * .19, mit, 1);
+    if (ball) el(c, hx, hy2 - s * .18, s * .2, s * .2, '#fff', 1);
   }
-  drawFace(c, a, R, cy - R * .12, o.face || 'smile', (!o.face || o.face === 'smile') && ((t + (o.seed || 0)) % 3.4) < .13);
-  // 맞으면 얼굴에 눈 철퍽
-  if (o.splat) { c.globalAlpha *= clamp(o.splat, 0, 1); for (const [dx, dy, r] of [[-.25, -.2, .32], [.1, -.35, .26], [.25, -.05, .22], [-.05, .05, .2]]) el(c, dx * R, cy + dy * R, r * R, r * R * .85, '#fff'); c.globalAlpha = 1; }
-  c.restore();
+  // 팀 목도리
+  if (tc) { c.beginPath(); c.roundRect(-s * .6, by - s * .68, s * 1.2, s * .3, s * .14); c.fillStyle = tc.col; c.fill(); c.stroke();
+    c.beginPath(); c.roundRect(s * .12, by - s * .46, s * .24, s * .52, s * .08); c.fill(); c.stroke(); }
+  // 머리
+  hairBack(c, p.hair, hr, hy, hc);
+  c.strokeStyle = INK; c.lineWidth = ol;
+  for (const d of [-1, 1]) el(c, d * hr * .96, hy + hr * .1, hr * .16, hr * .2, skin, 1);
+  el(c, 0, hy, hr, hr * .96, skin, 1);
+  hairFront(c, p.hair, hr, hy, hc);
+  drawFaceKid(c, hr, hy, o.face || 'smile', (!o.face || o.face === 'smile') && ((t + (o.seed || 0)) % 3.4) < .13, p.face, p.hat);
+  drawHat(c, p.hat, hr, hy, t);
+  if (o.splat) { c.globalAlpha *= clamp(o.splat, 0, 1); for (const [dx, dy, r] of [[-.25, -.05, .34], [.15, -.25, .28], [.3, .1, .24], [-.05, .2, .22]]) el(c, dx * hr, hy + dy * hr, r * hr, r * hr * .85, '#fff'); c.globalAlpha = 1; }
   c.restore();
 }
-// 눈사람이 된 모습 (귀는 그대로!)
-function drawSnowman(c, x, y, s, a, o = {}) {
+// 꽁꽁 언 눈사람 (모자는 그대로!)
+function drawSnowman(c, x, y, s, p, o = {}) {
   const t = o.t || 0, ol = Math.max(1.2, s * .07), tc = o.team ? TEAM[o.team] : null;
   c.save(); c.translate(x + Math.sin(t * 30) * (o.shake || 0), y);
   el(c, 0, 0, s * 1.05, s * .3, 'rgba(60,90,120,.18)');
   c.strokeStyle = '#9cb8cf'; c.lineWidth = ol;
-  el(c, 0, -s * .7, s * .95, s * .78, '#fff', 1);
-  const hy = -s * 1.85;
-  c.save(); c.translate(0, hy); drawEars(c, a, s * .75, 0); c.restore();
-  c.strokeStyle = '#9cb8cf'; c.lineWidth = ol;
-  el(c, 0, hy, s * .72, s * .66, '#fff', 1);
-  for (const d of [-1, 1]) el(c, d * s * .24, hy - s * .1, s * .07, s * .08, INK);
-  poly(c, [0, hy + s * .02, 0, hy + s * .16, s * .4, hy + s * .1], '#ff8a2a');
-  for (let i = -2; i <= 2; i++) el(c, i * s * .1, hy + s * .32 - Math.abs(i) * s * .04, s * .035, s * .035, INK);
-  for (const yy of [-.9, -.55, -.2]) el(c, 0, yy * s, s * .07, s * .07, INK);
-  if (tc) { c.beginPath(); c.roundRect(-s * .6, hy + s * .48, s * 1.2, s * .22, s * .1); c.fillStyle = tc.col; c.fill(); }
+  el(c, 0, -s * .72, s * .95, s * .78, '#fff', 1);
+  const hy = -s * 1.9, hr = s * .7;
+  el(c, 0, hy, hr, hr * .95, '#fff', 1);
+  for (const d of [-1, 1]) el(c, d * hr * .34, hy - hr * .05, hr * .1, hr * .12, INK);
+  poly(c, [0, hy + hr * .05, 0, hy + hr * .25, hr * .6, hy + hr * .15], '#ff8a2a');
+  for (let i = -2; i <= 2; i++) el(c, i * hr * .15, hy + hr * .48 - Math.abs(i) * hr * .06, hr * .05, hr * .05, INK);
+  for (const yy of [-.95, -.6, -.25]) el(c, 0, yy * s, s * .07, s * .07, INK);
+  if (tc) { c.beginPath(); c.roundRect(-s * .62, hy + hr * .75, s * 1.24, s * .22, s * .1); c.fillStyle = tc.col; c.fill(); }
   c.strokeStyle = '#8b5a2b'; c.lineWidth = s * .08; c.lineCap = 'round';
   for (const d of [-1, 1]) { c.beginPath(); c.moveTo(d * s * .85, -s * .95); c.lineTo(d * s * 1.45, -s * 1.45); c.moveTo(d * s * 1.25, -s * 1.27); c.lineTo(d * s * 1.42, -s * 1.12); c.stroke(); }
-  if (o.frac != null) { const ry = hy - s * 1.15; c.lineWidth = Math.max(3, s * .16); c.strokeStyle = 'rgba(255,255,255,.8)'; c.beginPath(); c.arc(0, ry, s * .3, 0, Math.PI * 2); c.stroke();
+  c.lineWidth = ol; drawHat(c, p.hat, hr, hy, t);
+  if (o.frac != null) { const ry = hy - hr * 2.1; c.lineWidth = Math.max(3, s * .16); c.strokeStyle = 'rgba(255,255,255,.85)'; c.beginPath(); c.arc(0, ry, s * .3, 0, Math.PI * 2); c.stroke();
     c.strokeStyle = tc ? tc.col : '#1c7ed6'; c.beginPath(); c.arc(0, ry, s * .3, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * o.frac); c.stroke(); }
+  c.restore();
+}
+// 눈사람 대왕. (x,y)=몸 바닥 가운데, S=몸 반지름. mood: 'come' | 'blow' | 'laugh'
+function drawBoss(c, x, y, S, mood, t) {
+  c.save(); c.translate(x, y); c.lineJoin = 'round'; c.lineCap = 'round';
+  const ol = Math.max(3, S * .05), bob = Math.sin(t * 3) * S * .04;
+  c.strokeStyle = '#7f9db8'; c.lineWidth = ol;
+  // 나뭇가지 팔
+  c.strokeStyle = '#6b4226'; c.lineWidth = S * .09;
+  const wave = mood === 'laugh' ? Math.sin(t * 12) * .3 : mood === 'blow' ? .5 : Math.sin(t * 4) * .15;
+  for (const d of [-1, 1]) { c.save(); c.translate(d * S * .85, -S * 1.1); c.rotate(d * (-.6 - wave)); c.beginPath(); c.moveTo(0, 0); c.lineTo(d * S * 1.1, 0); c.moveTo(d * S * .7, 0); c.lineTo(d * S * .95, -S * .3); c.moveTo(d * S * .55, 0); c.lineTo(d * S * .75, S * .25); c.stroke(); c.restore(); }
+  c.strokeStyle = '#7f9db8'; c.lineWidth = ol;
+  el(c, 0, -S, S, S * .95, '#fff', 1);
+  for (const yy of [-1.4, -1, -.6]) el(c, 0, yy * S, S * .09, S * .09, INK);
+  const hy = -S * 2.35 + bob, hr = S * .75;
+  el(c, 0, hy, hr, hr * .95, '#fff', 1);
+  // 왕관
+  c.strokeStyle = '#b8860b'; c.lineWidth = ol * .8; poly(c, [-hr * .6, hy - hr * .75, -hr * .6, hy - hr * 1.35, -hr * .3, hy - hr * 1.05, 0, hy - hr * 1.5, hr * .3, hy - hr * 1.05, hr * .6, hy - hr * 1.35, hr * .6, hy - hr * .75], '#ffd43b', 1);
+  for (const xx of [-.3, 0, .3]) el(c, xx * hr, hy - hr * .9, hr * .07, hr * .07, '#ff6b6b');
+  // 얼굴
+  c.strokeStyle = INK; c.lineWidth = S * .06;
+  for (const d of [-1, 1]) { el(c, d * hr * .35, hy - hr * .12, hr * .12, hr * .15, INK);
+    if (mood !== 'laugh') { c.beginPath(); c.moveTo(d * hr * .55, hy - hr * .42); c.lineTo(d * hr * .15, hy - hr * .3); c.stroke(); } }
+  poly(c, [0, hy, 0, hy + hr * .2, hr * .7, hy + hr * .1], '#ff8a2a');
+  for (const d of [-1, 1]) el(c, d * hr * .62, hy + hr * .22, hr * .16, hr * .1, mood === 'blow' ? 'rgba(120,170,255,.6)' : 'rgba(255,130,150,.45)');
+  if (mood === 'blow') { for (const d of [-1, 1]) el(c, d * hr * .55, hy + hr * .3, hr * .22, hr * .2, '#f2f7ff'); el(c, 0, hy + hr * .5, hr * .16, hr * .18, '#3a3340'); }
+  else if (mood === 'laugh') { c.beginPath(); c.moveTo(-hr * .4, hy + hr * .38); c.quadraticCurveTo(0, hy + hr * .95, hr * .4, hy + hr * .38); c.closePath(); c.fillStyle = '#7a1f3d'; c.fill(); }
+  else for (let i = -3; i <= 3; i++) el(c, i * hr * .13, hy + hr * .55 - Math.abs(i) * hr * .02 + Math.abs(i) * Math.abs(i) * hr * -.01, hr * .045, hr * .045, INK);
   c.restore();
 }
 // 숨을 곳: 눈 벽돌, 바위, 나무 상자. (x,y)=왼쪽 아래 바닥, w=폭(px), d=깊이(px), h=높이(px)
@@ -460,18 +551,25 @@ function sfxGo() { if (!AX) return; const t = AX.currentTime; osc('square', 880,
 function sfxBeep() { if (!AX) return; osc('square', 660, AX.currentTime, .15, .1, fxGain); }
 function sfxEnd() { if (!AX) return; const t = AX.currentTime; [0, 4, 7, 12, 7, 12, 16].forEach((n, i) => osc('triangle', C5 * 2 ** (n / 12), t + i * .12, .3, .3, fxGain)); }
 
+function sfxRumble() { if (!AX) return; const t = AX.currentTime; for (let i = 0; i < 4; i++) { osc('sine', 55, t + i * .5, .4, .5, fxGain, {to:35, toT:.35}); noise(t + i * .5, .3, .25, fxGain, 'lowpass', 200); } }
+function sfxBlow() { if (!AX) return; const t = AX.currentTime; noise(t, 1.5, .55, fxGain, 'bandpass', 700, .5); noise(t, 1.5, .25, fxGain, 'highpass', 4000); }
+function sfxLaugh() { if (!AX) return; const t = AX.currentTime; [0, 1, 2].forEach(i => osc('square', 220 - i * 25, t + i * .22, .18, .12, fxGain, {to:150 - i * 20, toT:.16})); }
+
 /* =================== 첫 화면 =================== */
 function homeArt() {
   const cv = $('#homeArt'), d = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight; cv.width = w * d; cv.height = h * d;
   const c = cv.getContext('2d');
+  const a = {hat:'santa', face:'beard', hair:'short', hairc:'#2b2222', coat:'#4c6ef5', skin:'#ffe3cc'}, b = {hat:'antler', face:'none', hair:'pig', hairc:'#e8b84a', coat:'#f783ac', skin:'#f6cba3'};
+  const e = {hat:'beanie', face:'glasses', hair:'curly', hairc:'#6b4226', coat:'#51cf66', skin:'#dca277'};
   const loop = () => { if ($('#home').hidden) return; const t = now() / 1000; c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h);
-    const s = Math.min(30, w / 16), cx = w / 2, gy = h * .92;
-    drawCover(c, 'block', cx - s * 1.4, gy - s * .3, s * 2.8, s * .8, s * 1.1);
-    drawPal(c, cx - s * 5.5, gy, s, 'rabbit', {t, team:'r', mode:(t % 1.6) < .3 ? 'throw' : 'idle', dir:1});
-    drawPal(c, cx - s * 3, gy - s * .1, s * .9, 'bear', {t:t + 1, team:'r', mode:'walk'});
-    drawPal(c, cx + s * 3.2, gy - s * .1, s * .9, 'cat', {t:t + 2, team:'b', mode:'idle', face:(t % 1.6) > 1.1 ? 'oops' : 'smile', splat:(t % 1.6) > 1.1 ? 1 : 0});
-    drawSnowman(c, cx + s * 5.6, gy, s * .9, 'lion', {t, team:'b'});
-    const k = (t % 1.6) / 1.1; if (k < 1) { const bx = cx - s * 5 + (s * 8.2) * k, by = gy - s * 2 - Math.sin(k * Math.PI) * s * 1.6; el(c, bx, by, s * .22, s * .22, '#fff'); c.strokeStyle = '#9cb8cf'; c.lineWidth = 2; c.stroke(); }
+    const s = Math.min(28, w / 17), cx = w / 2, gy = h * .95, k = t % 2;
+    drawBoss(c, cx, s * 3.4 + Math.sin(t * 2) * 4, s * 1.1, k > 1.4 ? 'blow' : 'come', t);
+    drawCover(c, 'block', cx - s * 1.5, gy - s * .3, s * 3, s * .8, s * 1.1);
+    drawKid(c, cx - s * 5.8, gy, s, a, {t, team:'r', mode:'idle', thr:k, dir:1});
+    drawKid(c, cx - s * 3.2, gy - s * .1, s * .9, e, {t:t + 1, team:'r', mode:'walk'});
+    drawKid(c, cx + s * 3.4, gy - s * .1, s * .9, b, {t:t + 2, team:'b', mode:'idle', face:k > 1.1 ? 'oops' : 'smile', splat:k > 1.1 ? 1 : 0});
+    drawSnowman(c, cx + s * 6, gy, s * .9, {hat:'tophat'}, {t, team:'b'});
+    const q = (k - .3) / .8; if (q > 0 && q < 1) { const bx = cx - s * 5.2 + s * 8.4 * q, by = gy - s * 2.6 - Math.sin(q * Math.PI) * s * 1.4; el(c, bx, by, s * .22, s * .22, '#fff'); c.strokeStyle = '#9cb8cf'; c.lineWidth = 2; c.stroke(); }
     requestAnimationFrame(loop); };
   loop();
 }
@@ -485,7 +583,7 @@ const TIMES = [60, 120, 180, 300];
 function startHost() {
   show('host'); initAudio();
   const code = String(Math.floor(1000 + Math.random() * 9000));
-  H = {players:new Map(), byConn:new Map(), order:0, phase:'lobby', timers:[], t:0, fx:[], balls:[], botN:0, code, time:120, left:0, score:{r:0, b:0}};
+  H = {players:new Map(), byConn:new Map(), order:0, phase:'lobby', timers:[], t:0, fx:[], balls:[], botN:0, code, time:180, left:0, score:{r:0, b:0}, boss:null, bossAt:[], bossN:0};
   $('#bigCode').textContent = code; $('#codeTag').textContent = code;
   const url = location.href.split('#')[0].split('?')[0] + '?room=' + code + (LOCAL ? '&local' : '');
   $('#urlTxt').textContent = url;
@@ -506,7 +604,7 @@ function startHost() {
   setInterval(() => { for (const p of H.players.values()) sync(p); }, 1000);
 }
 $('#timeBtn').onclick = () => { H.time = TIMES[(TIMES.indexOf(H.time) + 1) % TIMES.length]; renderSet(); };
-$('#musicTog').onchange = () => { if (!H) return; if (!musicWanted()) musicOff(); else if (H.phase === 'play') musicOn(); };
+$('#musicTog').onchange = () => { if (!H) return; if (!musicWanted()) musicOff(); else if (H.phase === 'play' && !H.boss) musicOn(); };
 function renderSet() { $('#timeBtn').textContent = '시간 ' + (H.time >= 60 ? H.time / 60 + '분' : H.time + '초'); }
 function resize() {
   if (!H) return; const d = devicePixelRatio || 1; H.W = H.cv.clientWidth; H.Hh = H.cv.clientHeight;
@@ -518,18 +616,18 @@ const list = () => [...H.players.values()].sort((a, b) => a.order - b.order);
 const teamOf = tm => list().filter(p => p.team === tm);
 const xMin = tm => tm === 'r' ? .45 : FW / 2 + .45, xMax = tm => tm === 'r' ? FW / 2 - .45 : FW - .45;
 function inCover(x, y, pad) { for (const o of COVERS) if (x > o.x - pad && x < o.x + o.w + pad && y > o.y - pad && y < o.y + o.h + pad) return o; return null; }
-function backSpot(tm) { for (let k = 0; k < 30; k++) { const x = tm === 'r' ? rnd(.7, 2.4) : rnd(FW - 2.4, FW - .7), y = rnd(1, FH - .6);
-  if (!inCover(x, y, PR) && [...H.players.values()].every(q => Math.hypot(q.x - x, q.y - y) > .8)) return [x, y]; } return [tm === 'r' ? 1.4 : FW - 1.4, rnd(1, FH - .6)]; }
+function backSpot(tm) { for (let k = 0; k < 40; k++) { const x = tm === 'r' ? rnd(.6, 3) : rnd(FW - 3, FW - .6), y = rnd(.9, FH - .5);
+  if (!inCover(x, y, PR) && [...H.players.values()].every(q => Math.hypot(q.x - x, q.y - y) > .75)) return [x, y]; } return [tm === 'r' ? 1.6 : FW - 1.6, rnd(1, FH - .6)]; }
 function addPlayer(o) {
   let p = H.players.get(o.pid);
   if (!p) { const tm = teamOf('r').length <= teamOf('b').length ? 'r' : 'b';
     p = {pid:o.pid, order:H.order++, team:tm, bot:!!o.bot, ix:0, iy:0, lastIn:0, seed:Math.random() * 9, moving:false};
     resetP(p); H.players.set(p.pid, p); }
-  p.animal = AV.includes(o.animal) ? o.animal : AV[0];
+  Object.assign(p, cleanLook(o));
   p.name = uniqueName(cleanName(o.name), o.pid); p.conn = o.conn || null; p.online = true;
   renderLobby(); renderCtrl(); sync(p); return p;
 }
-function resetP(p) { const [x, y] = backSpot(p.team); Object.assign(p, {x, y, hp:MAXHP, ammo:MAXAMMO, snow:0, safe:0, cd:0, regen:0, pileT:0, throwT:-9, hitT:-9, hits:0, got:0}); }
+function resetP(p) { const [x, y] = backSpot(p.team); Object.assign(p, {x, y, hp:MAXHP, ammo:MAXAMMO, snow:0, safe:0, cd:0, regen:0, pileT:0, throwT:-9, hitT:-9, pend:0, hits:0, got:0, bossHit:0, goal:null}); }
 function onMsg(cid, m) {
   if (!m || typeof m !== 'object') return;
   if (m.t === 'join') {
@@ -549,7 +647,7 @@ function onLeave(cid) {
 function kick(pid) { const p = H.players.get(pid); if (!p) return; if (p.conn) { H.net.send(p.conn, {t:'kick'}); H.net.close(p.conn); } H.players.delete(pid); renderLobby(); renderCtrl(); }
 function swapTeam(pid) { const p = H.players.get(pid); if (!p || H.phase !== 'lobby') return; p.team = p.team === 'r' ? 'b' : 'r'; const [x, y] = backSpot(p.team); p.x = x; p.y = y; renderLobby(); sync(p); }
 function shuffleTeams() { const ps = list().sort(() => Math.random() - .5); ps.forEach((p, i) => { p.team = i % 2 ? 'b' : 'r'; const [x, y] = backSpot(p.team); p.x = x; p.y = y; sync(p); }); renderLobby(); }
-// 가장 가까운 상대에게 자동으로 조준. 눈 벽에 가려지지 않은 친구 먼저
+// 가장 가까운 상대에게 자동으로 조준. 가려지지 않은 친구 먼저
 function blocked(x0, y0, x1, y1) { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / .15); for (let i = 1; i < n; i++) { const k = i / n; if (inCover(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, 0)) return true; } return false; }
 function aim(p) {
   let best = null, bd = 1e9;
@@ -558,74 +656,102 @@ function aim(p) {
   const dx = best.x - p.x, dy = best.y - p.y, m = Math.hypot(dx, dy) || 1, sp = rnd(-.07, .07), c = Math.cos(sp), s = Math.sin(sp);
   return [(dx * c - dy * s) / m, (dx * s + dy * c) / m];
 }
+function canThrow(p) { const ph = H.phase; return (ph === 'play' || ph === 'lobby') && !H.boss && !p.snow && p.ammo > 0 && H.t >= p.cd && !p.pend; }
 function throwBall(p) {
-  const ph = H.phase; if (ph !== 'play' && ph !== 'lobby') return;
-  if (p.snow || p.ammo <= 0 || H.t < p.cd) return;
-  p.ammo--; p.cd = H.t + CD; p.throwT = H.t; p.regen = H.t + REGEN;
-  const [dx, dy] = aim(p); p.dir = dx >= 0 ? 1 : -1;
-  H.balls.push({x:p.x + dx * .3, y:p.y + dy * .3, dx, dy, d:0, from:p, team:p.team});
-  sfxThrow(); sync(p);
+  if (!canThrow(p)) return;
+  p.ammo--; p.cd = H.t + CD; p.throwT = H.t; p.pend = H.t + .16; p.regen = H.t + REGEN;
+  const [dx] = aim(p); p.dir = dx >= 0 ? 1 : -1;
+  sync(p);
 }
+function release(p) {   // 팔을 휘두르는 순간 눈덩이가 손에서 나가요
+  p.pend = 0; if (p.snow || H.boss) return;
+  const [dx, dy] = aim(p); p.dir = dx >= 0 ? 1 : -1;
+  H.balls.push({x:p.x + dx * .35, y:p.y + dy * .35, dx, dy, d:0, from:p, team:p.team}); sfxThrow();
+}
+function freeze(q, secs) { q.snow = H.t + secs; q.ix = q.iy = 0; q.pend = 0; sfxSnowman(); floatText(q, '꽁꽁!', '#7fd3ff'); sync(q); }
 function hitPlayer(q, by) {
   q.hitT = H.t; sfxHit(); poof(q.x, q.y, 10);
   if (H.phase !== 'play') { floatText(q, '퍽!', '#fff'); return; }
   q.hp--; q.got++; by.hits++; H.score[by.team]++; floatText(q, '퍽!', TEAM[by.team].col); renderScore();
-  if (q.hp <= 0) { q.snow = H.t + SNOWMAN; q.ix = q.iy = 0; sfxSnowman(); floatText(q, '꽁꽁!', '#7fd3ff'); }
+  if (q.hp <= 0) freeze(q, SNOWMAN);
   sync(q); sync(by);
 }
 function send(p, m) { if (p.conn) H.net.send(p.conn, m); }
+function bossSign() { const b = H.boss; if (!b) return ''; const k = H.t - b.t0; return k < BOSS_COME ? Math.max(1, Math.ceil(BOSS_COME - k)) : k < BOSS_COME + BOSS_BLOW ? 'blow' : ''; }
 function sync(p) {
   if (p.bot || !p.conn) return;
   send(p, {t:'s', ph:H.phase, tm:p.team, hp:p.hp, am:p.ammo, sn:p.snow ? Math.max(0, Math.ceil(p.snow - H.t)) : 0, left:Math.ceil(H.left), n:H.players.size,
-    sc:H.score, hits:p.hits, got:p.got, name:p.name, win:H.win || '', king:H.king || '', wall:H.wall || ''});
+    sc:H.score, hits:p.hits, got:p.got, name:p.name, win:H.win || '', king:H.king || '', bs:bossSign(), safe:isSafe(p.x, p.y)});
 }
 function syncAll() { for (const p of H.players.values()) sync(p); }
-function setBanner(text, cls, sub) { const b = $('#banner'); b.className = cls || ''; b.textContent = text; void b.offsetWidth; if (text) b.classList.add('pop'); $('#sub').textContent = sub || ''; }
-function setPhase(ph, banner, cls, sub) { H.phase = ph; H.timers.forEach(clearTimeout); H.timers = []; if (banner != null) setBanner(banner, cls, sub); renderCtrl(); syncAll(); }
+function setBanner(text, cls, sub, card) { const b = $('#banner'); b.className = cls || ''; b.textContent = text; void b.offsetWidth; if (text) b.classList.add('pop'); $('#sub').textContent = sub || ''; $('#sub').className = card ? 'card' : ''; }
+function setPhase(ph, banner, cls, sub, card) { H.phase = ph; H.timers.forEach(clearTimeout); H.timers = []; if (banner != null) setBanner(banner, cls, sub, card); renderCtrl(); syncAll(); }
 function later(ms, fn) { H.timers.push(setTimeout(fn, ms)); }
 function renderScore() { $('#rs').textContent = '빨강 ' + H.score.r; $('#bs').textContent = H.score.b + ' 파랑'; }
 
 function startGame() {
   if (!teamOf('r').length || !teamOf('b').length) return; initAudio(); musicOff();
-  H.balls = []; H.score = {r:0, b:0}; H.win = H.king = H.wall = ''; renderScore();
+  H.balls = []; H.score = {r:0, b:0}; H.win = H.king = ''; H.boss = null; H.bossN = 0; renderScore();
   for (const p of H.players.values()) { resetP(p); p.ix = p.iy = 0; }
   H.left = H.time;
-  setPhase('ready', '빨강팀 vs 파랑팀!', 'big', '눈덩이를 세 번 맞으면 꽁꽁 눈사람! 눈 더미에서 눈덩이를 채워요');
+  // 대왕은 2분 이상이면 두 번, 짧으면 한 번. 언제 올지 모르게
+  const T = H.time; H.bossAt = T >= 120 ? [rnd(.25, .4) * T, rnd(.6, .75) * T] : [rnd(.4, .6) * T];
+  setPhase('ready', '빨강팀 vs 파랑팀!', 'big', '세 번 맞으면 꽁꽁! 눈사람 대왕이 오면 벽 아래 파란 그림자에 숨어요');
   let n = 3;
   const tick = () => { if (H.phase !== 'ready') return; if (n > 0) { $('#sub').textContent = n + '…'; sfxBeep(); n--; later(1000, tick); } else go(); };
-  later(1600, tick);
+  later(2200, tick);
 }
-function go() { setPhase('play', '눈싸움 시작!', 'big'); sfxGo(); musicOn(); later(1600, () => { if (H.phase === 'play') setBanner(''); }); }
+function go() { setPhase('play', '눈싸움 시작!', 'big'); sfxGo(); musicOn(); later(1600, () => { if (H.phase === 'play' && !H.boss) setBanner(''); }); }
+function startBoss() {
+  H.boss = {t0:H.t, st:'come', last:0}; H.bossN++; H.balls = [];
+  for (const p of H.players.values()) p.pend = 0;
+  musicOff(); sfxRumble(); $('#host').classList.add('bossOn');
+  setBanner('☃️ 눈사람 대왕이 나타났다!', 'big', '숨어!! 벽 아래 파란 그림자 안으로!');
+  syncAll();
+}
+function bossStep() {
+  const b = H.boss, k = H.t - b.t0;
+  if (b.st === 'come') {
+    const n = Math.ceil(BOSS_COME - k); if (n !== b.last && n > 0) { b.last = n; if (n <= 3) { sfxBeep(); $('#sub').textContent = `숨어!! ${n}…`; } syncAll(); }
+    if (k >= BOSS_COME) { b.st = 'blow'; sfxBlow(); setBanner('후~~~~~!', 'big', '');
+      for (const p of H.players.values()) { if (p.snow) continue; if (!isSafe(p.x, p.y)) { p.bossHit++; freeze(p, BOSS_FREEZE); } }
+      syncAll(); }
+  } else if (b.st === 'blow') { if (Math.random() < .9) H.fx.push({wind:1, life:.6, max:.6, sx:Math.random(), sy:Math.random() * .2});
+    if (k >= BOSS_COME + BOSS_BLOW) { b.st = 'laugh'; sfxLaugh(); const caught = list().filter(p => p.snow && p.bossHit).length; setBanner('하하하! 또 올 테다!', 'big', caught ? `${caught}명이 꽁꽁!` : '모두 잘 숨었네! 대단해요!'); syncAll(); } }
+  else if (b.st === 'laugh') { if (k >= BOSS_COME + BOSS_BLOW + BOSS_LAUGH) b.st = 'up'; }
+  else if (k >= BOSS_COME + BOSS_BLOW + BOSS_LAUGH + BOSS_UP) { H.boss = null; $('#host').classList.remove('bossOn'); setBanner('다시 눈싸움!', 'big'); musicOn(); syncAll(); later(1200, () => { if (H.phase === 'play' && !H.boss) setBanner(''); }); }
+}
 function endGame() {
   if (H.phase !== 'play' && H.phase !== 'ready') return;
-  musicOff(); sfxEnd(); H.balls = [];
-  for (const p of H.players.values()) { p.snow = 0; p.ix = p.iy = 0; }
+  musicOff(); sfxEnd(); H.balls = []; H.boss = null; $('#host').classList.remove('bossOn');
+  for (const p of H.players.values()) { p.snow = 0; p.ix = p.iy = 0; p.pend = 0; }
   const ps = list(), s = H.score;
   const win = s.r === s.b ? '' : s.r > s.b ? 'r' : 'b';
   const king = ps.filter(p => p.hits > 0).sort((a, b) => b.hits - a.hits || a.got - b.got)[0];
-  const wall = ps.slice().sort((a, b) => a.got - b.got || b.hits - a.hits)[0];
+  const walls = ps.slice().sort((a, b) => a.got - b.got || b.hits - a.hits), wall = walls.find(p => p !== king) || walls[0];
+  const hiders = H.bossN ? ps.filter(p => !p.bossHit) : [];
   H.win = win ? TEAM[win].name + ' 승리!' : '비겼어요!';
   H.king = king ? `${king.name} (${king.hits}번 맞힘)` : '';
-  H.wall = wall ? `${wall.name} (${wall.got}번 맞음)` : '';
   H.winTeam = win;
+  const hide = hiders.length ? hiders.slice(0, 3).map(p => p.name).join(', ') + (hiders.length > 3 ? ` 외 ${hiders.length - 3}명` : '') : '';
   setPhase('end', win ? TEAM[win].name + ' 승리!' : '무승부! 둘 다 최고!', win || 'big',
-    [H.king && '⛄ 눈덩이 왕: ' + H.king, H.wall && '🛡️ 철벽 수비왕: ' + H.wall].filter(Boolean).join('   ·   '));
+    [H.king && '⛄ 눈덩이 왕: ' + H.king, wall && `🛡️ 철벽 수비왕: ${wall.name} (${wall.got}번 맞음)`, hide && '🏃 숨기 왕: ' + hide].filter(Boolean).join('\n'), true);
   for (let i = 0; i < 80; i++) later(i * 25, confetti);
 }
 function backToLobby() {
-  musicOff(); H.balls = [];
+  musicOff(); H.balls = []; H.boss = null; $('#host').classList.remove('bossOn');
   for (const p of H.players.values()) resetP(p);
   setPhase('lobby', ''); renderLobby();
 }
 function addBots(k) {
   const names = ['토토', '콩이', '별이', '두부', '라온', '보리', '해피', '몽이', '초코', '구름', '솜이', '단비'];
-  for (let i = 0; i < k; i++) { const n = H.botN++; addPlayer({pid:'bot' + n, bot:true, animal:pickR(AV), name:'연습' + names[n % names.length]}); }
+  for (let i = 0; i < k; i++) { const n = H.botN++; addPlayer(Object.assign(rndLook(), {pid:'bot' + n, bot:true, name:'연습' + names[n % names.length]})); }
 }
 function btn(label, cls, fn) { const b = document.createElement('button'); b.className = 'btn ' + (cls || ''); b.textContent = label; b.onclick = fn; return b; }
 function renderCtrl() {
   const c = $('#ctrl'), ph = H.phase; c.textContent = '';
   if (ph === 'lobby') c.append(btn('연습 친구 +4', '', () => addBots(4)), btn('팀 섞기', 'blue', shuffleTeams), Object.assign(btn('게임 시작!', 'red', startGame), {disabled:!teamOf('r').length || !teamOf('b').length}));
-  else if (ph === 'ready' || ph === 'play') c.append(btn('처음으로', '', backToLobby), btn('■ 그만!', 'red', endGame));
+  else if (ph === 'ready' || ph === 'play') c.append(btn('처음으로', '', backToLobby), btn('☃️ 대왕 지금!', 'blue', () => { if (H.phase === 'play' && !H.boss) startBoss(); }), btn('■ 그만!', 'red', endGame));
   else c.append(btn('처음으로', '', backToLobby), btn('한 판 더!', 'red', startGame));
   $('#lobby').hidden = ph !== 'lobby';
   $('#clock').hidden = $('#score').hidden = ph === 'lobby';
@@ -645,12 +771,12 @@ function renderLobby() {
 }
 function lay() {
   const lobbyW = H.phase === 'lobby' ? Math.min(336, H.W * .38 + 16) : 0;
-  const aw = H.W - lobbyW - 24, ah = H.Hh - 80;
-  const k = Math.max(10, Math.min(aw / FW, ah / (FH + .6)));
-  return {k, ox:lobbyW + 12 + (aw - FW * k) / 2, oy:70 + (ah - FH * k) / 2 + k * .3, s:k * .5};
+  const aw = H.W - lobbyW - 24, ah = H.Hh - 78;
+  const k = Math.max(10, Math.min(aw / FW, ah / (FH + .7)));
+  return {k, ox:lobbyW + 12 + (aw - FW * k) / 2, oy:68 + (ah - FH * k) / 2 + k * .4, s:k * .42};
 }
 const px = (L, x, y) => [L.ox + x * L.k, L.oy + y * L.k];
-function floatText(p, txt, color) { H.fx.push({txt, color, gx:p.x, gy:p.y, x:0, y:0, vy:-60, life:1.2, max:1.2, size:40}); }
+function floatText(p, txt, color) { H.fx.push({txt, color, gx:p.x, gy:p.y, x:0, y:0, vy:-60, life:1.2, max:1.2, size:36}); }
 function poof(x, y, n) { for (let i = 0; i < n; i++) H.fx.push({puff:1, gx:x, gy:y, x:rnd(-14, 14), y:rnd(-50, -20), vx:rnd(-70, 70), vy:rnd(-90, -20), life:.5, max:.5, size:rnd(4, 8)}); }
 function confetti() { if (!H) return; const cols = H.winTeam ? [TEAM[H.winTeam].col, '#ffd84d', '#fff'] : ['#ff5a4e', '#3d7be0', '#ffd84d', '#fff'];
   H.fx.push({col:pickR(cols), sx:rnd(0, H.W), sy:-10, vx:rnd(-40, 40), vy:rnd(70, 170), life:4.5, max:4.5, r:rnd(0, 6), vr:rnd(-6, 6), size:rnd(7, 13)}); }
@@ -661,12 +787,15 @@ function update(dt) {
     if (after !== before && after <= 5 && after > 0) sfxBeep();
     if (after !== before && (after % 5 === 0 || after <= 10)) syncAll();
     if (H.left <= 0) { endGame(); return; }
+    if (!H.boss && H.bossAt.length && H.time - H.left >= H.bossAt[0] && H.left > 12) { H.bossAt.shift(); startBoss(); }
+    if (H.boss) bossStep();
   }
   const clk = $('#clock'); const L0 = Math.ceil(H.left); clk.textContent = `${Math.floor(L0 / 60)}:${String(L0 % 60).padStart(2, '0')}`; clk.classList.toggle('hurry', ph === 'play' && L0 <= 10);
   const ps = list(), canMove = ph === 'lobby' || ph === 'play';
   for (const p of ps) {
     // 눈사람이 녹으면 우리 진영 뒤에서 다시 시작
     if (p.snow && H.t >= p.snow) { p.snow = 0; p.hp = MAXHP; p.ammo = MAXAMMO; p.safe = H.t + SAFE; const [x, y] = backSpot(p.team); poof(p.x, p.y, 14); p.x = x; p.y = y; sfxBack(); floatText(p, '뿅!', '#fff'); sync(p); }
+    if (p.pend && H.t >= p.pend) release(p);
     if (p.bot && canMove && !p.snow) botThink(p, dt);
     else if (!p.bot && tn - p.lastIn > 2500) p.ix = p.iy = 0;
     const still = !canMove || p.snow;
@@ -674,15 +803,15 @@ function update(dt) {
     let nx = clamp(p.x + ix * RUN * dt, xMin(p.team), xMax(p.team)), ny = clamp(p.y + iy * RUN * dt, .55, FH - .3);
     if (inCover(nx, ny, PR * .7)) { if (!inCover(nx, p.y, PR * .7)) ny = p.y; else if (!inCover(p.x, ny, PR * .7)) nx = p.x; else { nx = p.x; ny = p.y; } }
     p.x = nx; p.y = ny; p.moving = Math.hypot(ix, iy) > .15;
+    if (H.boss && H.boss.st === 'come') { const sf = isSafe(p.x, p.y); if (sf !== p.wasSafe) { p.wasSafe = sf; sync(p); } }
     // 눈덩이 채우기: 눈 더미 옆에 있으면 빨리, 아니면 아주 천천히
     if (!p.snow && p.ammo < MAXAMMO) {
-      const pl = PILES[p.team];
-      if (Math.hypot(pl.x - p.x, pl.y - p.y) < PILE_R + .3) { if (H.t >= p.pileT) { p.ammo++; p.pileT = H.t + PILE_T; sync(p); } }
+      if (PILES[p.team].some(pl => Math.hypot(pl.x - p.x, pl.y - p.y) < PILE_R + .3)) { if (H.t >= p.pileT) { p.ammo++; p.pileT = H.t + PILE_T; sync(p); } }
       else if (H.t >= p.regen) { p.ammo++; p.regen = H.t + REGEN; sync(p); }
     }
   }
   for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) { const a = ps[i], b = ps[j], dx = a.x - b.x, dy = a.y - b.y, d = Math.hypot(dx, dy);
-    if (d < PR * 2 && d > 0) { const o = (PR * 2 - d) / 2; a.x += dx / d * o; a.y += dy / d * o; b.x -= dx / d * o; b.y -= dy / d * o; } }
+    if (d < PR * 2 && d > 0) { const o = (PR * 2 - d) / 2, wa = a.snow ? 0 : b.snow ? 1 : .5, wb = 1 - wa; a.x += dx / d * o * 2 * wa; a.y += dy / d * o * 2 * wa; b.x -= dx / d * o * 2 * wb; b.y -= dy / d * o * 2 * wb; } }
   // 눈덩이 날아가기
   H.balls = H.balls.filter(b => {
     const step = BALL_V * dt; b.x += b.dx * step; b.y += b.dy * step; b.d += step;
@@ -694,9 +823,17 @@ function update(dt) {
   });
   H.fx = H.fx.filter(f => { f.life -= dt; if (f.vx) f.x += f.vx * dt; f.y += (f.vy || 0) * dt; if (f.col) { f.sx += f.vx * dt; f.sy += f.vy * dt; f.r += f.vr * dt; } return f.life > 0; });
 }
+function nearestSafe(p) {
+  let best = null, bd = 1e9;
+  for (const o of COVERS) { if ((o.x + o.w / 2 < FW / 2) !== (p.team === 'r')) continue; const z = safeZone(o), tx = clamp(p.x, z.x + .3, z.x + z.w - .3), ty = z.y + .35 + (p.seed % 1) * .55, d = Math.hypot(tx - p.x, ty - p.y); if (d < bd) { bd = d; best = [tx, ty]; } }
+  return best;
+}
 function botThink(p, dt) {
+  if (H.boss) { if (H.boss.st === 'come') { if (p.hideTry == null || p.hideBoss !== H.bossN) { p.hideBoss = H.bossN; p.hideTry = Math.random() < .8; p.goal = p.hideTry ? nearestSafe(p) : null; } }
+    if (p.goal) { const dx = p.goal[0] - p.x, dy = p.goal[1] - p.y, m = Math.hypot(dx, dy) || 1; p.ix = m > .12 ? dx / m : 0; p.iy = m > .12 ? dy / m : 0; } else { p.ix = p.iy = 0; } return; }
   const enemies = list().filter(q => q.team !== p.team && !q.snow);
-  if (p.ammo === 0) { const pl = PILES[p.team]; const dx = pl.x - p.x, dy = pl.y - p.y, m = Math.hypot(dx, dy) || 1; p.ix = m > .6 ? dx / m * .9 : 0; p.iy = m > .6 ? dy / m * .9 : 0; return; }
+  if (p.ammo === 0) { const pl = PILES[p.team].slice().sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+    const dx = pl.x - p.x, dy = pl.y - p.y, m = Math.hypot(dx, dy) || 1; p.ix = m > .6 ? dx / m * .9 : 0; p.iy = m > .6 ? dy / m * .9 : 0; return; }
   if (!p.goal || Math.hypot(p.goal[0] - p.x, p.goal[1] - p.y) < .3 || Math.random() < dt * .25) {
     const mine = COVERS.filter(o => (o.x + o.w / 2 < FW / 2) === (p.team === 'r'));
     if (Math.random() < .5) { const o = pickR(mine); p.goal = [p.team === 'r' ? o.x - .45 : o.x + o.w + .45, o.y + o.h / 2 + rnd(-.3, .3)]; }
@@ -704,99 +841,110 @@ function botThink(p, dt) {
   }
   const dx = p.goal[0] - p.x, dy = p.goal[1] - p.y, m = Math.hypot(dx, dy) || 1; p.ix = m > .2 ? dx / m * .7 : 0; p.iy = m > .2 ? dy / m * .7 : 0;
   if (!p.botT) p.botT = H.t + rnd(.5, 2);
-  if (H.t >= p.botT && enemies.length) { p.botT = H.t + (H.phase === 'play' ? rnd(1, 2.4) : rnd(3, 6)); throwBall(p); }
+  if (H.t >= p.botT && enemies.length) { p.botT = H.t + (H.phase === 'play' ? rnd(1.2, 2.8) : rnd(3, 6)); throwBall(p); }
 }
 function draw() {
-  const c = H.c, L = lay(), W = H.W, Hh = H.Hh, s = L.s, ph = H.phase, k = L.k;
-  c.fillStyle = '#d9e6f0'; c.fillRect(0, 0, W, Hh);
+  const c = H.c, L = lay(), W = H.W, Hh = H.Hh, s = L.s, ph = H.phase, k = L.k, b = H.boss, bk = b ? H.t - b.t0 : 0;
+  c.save();
+  if (b && b.st === 'come') c.translate(Math.sin(H.t * 40) * 3 * (bk < 2 ? 1 : .4), 0);
+  c.fillStyle = '#d9e6f0'; c.fillRect(-10, 0, W + 20, Hh);
   const [x0, y0] = px(L, 0, 0), fw = FW * k, fh = FH * k;
   c.fillStyle = '#eef5fb'; c.beginPath(); c.roundRect(x0 - 10, y0 - 10, fw + 20, fh + 20, 28); c.fill();
-  // 팀 쪽 은은한 색
   c.fillStyle = 'rgba(255,90,78,.07)'; c.fillRect(x0, y0, fw / 2, fh); c.fillStyle = 'rgba(61,123,224,.07)'; c.fillRect(x0 + fw / 2, y0, fw / 2, fh);
-  // 눈 언덕과 발자국
-  c.fillStyle = '#fff'; for (const [gx, gy, r] of [[2.2, .5, 1.2], [13.4, 8.6, 1.3], [8, .3, 1], [7.6, 8.8, 1.1]]) { c.beginPath(); c.ellipse(x0 + gx * k, y0 + gy * k, r * k, r * k * .35, 0, Math.PI, 0); c.fill(); }
-  c.fillStyle = 'rgba(150,175,200,.35)'; for (let i = 0; i < 26; i++) { const gx = ((i * 37) % 100) / 100 * FW, gy = ((i * 53) % 100) / 100 * FH; el(c, x0 + gx * k, y0 + gy * k, 2.4, 1.6); el(c, x0 + gx * k + 7, y0 + gy * k + 4, 2.4, 1.6); }
-  // 가운데 선
+  c.fillStyle = '#fff'; for (const [gx, gy, r] of [[2.2, .4, 1.2], [17.4, 10.6, 1.3], [10, .2, 1], [9.6, 10.8, 1.1]]) { c.beginPath(); c.ellipse(x0 + gx * k, y0 + gy * k, r * k, r * k * .35, 0, Math.PI, 0); c.fill(); }
+  c.fillStyle = 'rgba(150,175,200,.35)'; for (let i = 0; i < 30; i++) { const gx = ((i * 37) % 100) / 100 * FW, gy = ((i * 53) % 100) / 100 * FH; el(c, x0 + gx * k, y0 + gy * k, 2.4, 1.6); el(c, x0 + gx * k + 7, y0 + gy * k + 4, 2.4, 1.6); }
   c.setLineDash([14, 10]); c.strokeStyle = 'rgba(110,140,170,.6)'; c.lineWidth = 4; c.beginPath(); c.moveTo(x0 + fw / 2, y0); c.lineTo(x0 + fw / 2, y0 + fh); c.stroke(); c.setLineDash([]);
+  // 대왕이 올 때: 숨는 곳(파란 그림자) 보여 주기
+  if (b && (b.st === 'come' || b.st === 'blow')) { const pulse = .25 + .15 * Math.sin(H.t * 8);
+    for (const o of COVERS) { const z = safeZone(o), [zx, zy] = px(L, z.x, z.y); c.fillStyle = `rgba(70,120,230,${pulse})`; c.beginPath(); c.roundRect(zx, zy, z.w * k, z.h * k, 12); c.fill();
+      c.strokeStyle = 'rgba(40,80,200,.7)'; c.lineWidth = 3; c.setLineDash([8, 6]); c.stroke(); c.setLineDash([]); } }
   // 눈 더미
-  for (const tm of ['r', 'b']) { const pl = PILES[tm], [cx, cy] = px(L, pl.x, pl.y);
+  for (const tm of ['r', 'b']) for (const pl of PILES[tm]) { const [cx, cy] = px(L, pl.x, pl.y);
     c.strokeStyle = TEAM[tm].col; c.lineWidth = 3; c.setLineDash([8, 6]); c.beginPath(); c.ellipse(cx, cy, PILE_R * k, PILE_R * k * .5, 0, 0, Math.PI * 2); c.stroke(); c.setLineDash([]);
-    for (const [dx, dy, r] of [[-.35, .05, .3], [.3, .08, .28], [0, -.12, .34], [-.12, .2, .22], [.15, .22, .2]]) { el(c, cx + dx * k, cy + dy * k, r * k, r * k * .9, '#fff'); c.strokeStyle = '#b8cfe2'; c.lineWidth = 2; c.stroke(); }
-    c.font = `${clamp(k * .32, 12, 22)}px Jua`; c.textAlign = 'center'; c.fillStyle = TEAM[tm].dark; c.fillText('눈덩이 채우기', cx, cy + PILE_R * k * .5 + k * .35); }
-  // 그리기 순서: 아래쪽에 있는 것이 앞에
+    for (const [dx, dy, r] of [[-.32, .05, .28], [.28, .08, .26], [0, -.12, .32], [-.1, .2, .2], [.14, .22, .18]]) { el(c, cx + dx * k, cy + dy * k, r * k, r * k * .9, '#fff'); c.strokeStyle = '#b8cfe2'; c.lineWidth = 2; c.stroke(); }
+    c.font = `${clamp(k * .3, 11, 20)}px Jua`; c.textAlign = 'center'; c.fillStyle = TEAM[tm].dark; c.fillText('눈덩이 채우기', cx, cy + PILE_R * k * .5 + k * .32); }
+  // 아래쪽에 있는 것이 앞에
   const items = [];
   for (const o of COVERS) { const [cx, cy] = px(L, o.x, o.y + o.h); items.push({y:cy, f:() => drawCover(c, o.k, cx, cy, o.w * k, o.h * k, k * (o.k === 'rock' ? 1.05 : .85))}); }
+  const scared = b && b.st === 'come';
   for (const p of list()) {
     const [x, y] = px(L, p.x, p.y);
     items.push({y, f:() => {
       c.globalAlpha = p.online || p.bot ? 1 : .45;
       if (H.t < p.safe && Math.floor(H.t * 10) % 2) c.globalAlpha *= .45;
       const hitAge = H.t - p.hitT;
-      if (p.snow) drawSnowman(c, x, y, s, p.animal, {t:H.t, team:p.team, frac:clamp((p.snow - H.t) / SNOWMAN, 0, 1), shake:hitAge < .4 ? 3 : 0});
+      if (p.snow) drawSnowman(c, x, y, s, p, {t:H.t, team:p.team, frac:clamp((p.snow - H.t) / (p.bossHit && b ? BOSS_FREEZE : SNOWMAN), 0, 1), shake:hitAge < .4 ? 3 : 0});
       else {
-        let mode = p.moving ? 'walk' : 'idle', face = 'smile';
-        if (H.t - p.throwT < .25) mode = 'throw';
+        let mode = p.moving ? 'walk' : 'idle', face = scared ? 'scared' : 'smile';
         if (hitAge < .5) { mode = 'hit'; face = 'oops'; }
         if (ph === 'end') { mode = !H.winTeam || p.team === H.winTeam ? 'cheer' : 'idle'; face = mode === 'cheer' ? 'happy' : 'smile'; }
-        drawPal(c, x, y, s, p.animal, {t:H.t + p.seed, team:p.team, mode, face, seed:p.seed, dir:p.dir || (p.team === 'r' ? 1 : -1), splat:hitAge < 1 ? 1 - hitAge : 0});
-        // 맞은 횟수 하트
-        if (ph === 'play' || ph === 'ready') for (let i = 0; i < MAXHP; i++) { const hx = x + (i - 1) * s * .5, hy = y - s * 2.3; c.font = `${clamp(s * .5, 10, 20)}px Jua`; c.textAlign = 'center'; c.fillStyle = i < p.hp ? TEAM[p.team].col : 'rgba(120,140,160,.45)'; c.fillText('♥', hx, hy); }
+        drawKid(c, x, y, s, p, {t:H.t + p.seed, team:p.team, mode, face, seed:p.seed, thr:H.t - p.throwT, dir:p.dir || (p.team === 'r' ? 1 : -1), splat:hitAge < 1 ? 1 - hitAge : 0});
+        if (ph === 'play' || ph === 'ready') for (let i = 0; i < MAXHP; i++) { c.font = `${clamp(s * .55, 10, 20)}px Jua`; c.textAlign = 'center'; c.fillStyle = i < p.hp ? TEAM[p.team].col : 'rgba(120,140,160,.45)'; c.fillText('♥', x + (i - 1) * s * .55, y - s * 3.25); }
       }
       c.globalAlpha = 1;
-      const fs = clamp(s * .62, 12, 24); c.font = `${fs}px Jua`; const tw = c.measureText(p.name).width + 14, ty = y + 6;
-      c.fillStyle = TEAM[p.team].col; c.beginPath(); c.roundRect(x - tw / 2, ty, tw, fs + 8, 9); c.fill();
-      c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'top'; c.fillText(p.name, x, ty + 4); c.textBaseline = 'alphabetic';
+      const fs = clamp(s * .62, 11, 22); c.font = `${fs}px Jua`; const tw = c.measureText(p.name).width + 12, ty = y + 5;
+      c.fillStyle = TEAM[p.team].col; c.beginPath(); c.roundRect(x - tw / 2, ty, tw, fs + 7, 9); c.fill();
+      c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'top'; c.fillText(p.name, x, ty + 3.5); c.textBaseline = 'alphabetic';
     }});
   }
-  for (const b of H.balls) { const [x, y] = px(L, b.x, b.y), z = (Math.sin(Math.min(1, b.d / RANGE) * Math.PI) * .5 + .9) * k;
-    items.push({y, f:() => { el(c, x, y, s * .2, s * .08, 'rgba(60,90,120,.22)'); el(c, x, y - z, s * .22, s * .22, '#fff'); c.strokeStyle = '#9cb8cf'; c.lineWidth = 2; c.stroke(); }}); }
-  items.sort((a, b) => a.y - b.y).forEach(i => i.f());
+  for (const bl of H.balls) { const [x, y] = px(L, bl.x, bl.y), z = (Math.sin(Math.min(1, bl.d / RANGE) * Math.PI) * .6 + 1.2) * k;
+    items.push({y, f:() => { el(c, x, y, s * .22, s * .09, 'rgba(60,90,120,.22)'); el(c, x, y - z, s * .26, s * .26, '#fff'); c.strokeStyle = '#9cb8cf'; c.lineWidth = 2; c.stroke(); }}); }
+  items.sort((a, b2) => a.y - b2.y).forEach(i => i.f());
   if (ph === 'lobby' && !H.players.size) { c.font = '28px Jua'; c.textAlign = 'center'; c.fillStyle = INK; c.fillText('친구들을 기다리는 중…', x0 + fw / 2, y0 + fh / 2); }
+  // 눈사람 대왕
+  if (b) { const S = k * 1.25, enter = clamp(bk / 1.2, 0, 1), leave = b.st === 'up' ? clamp((bk - BOSS_COME - BOSS_BLOW - BOSS_LAUGH) / BOSS_UP, 0, 1) : 0;
+    const by = y0 + S * 2.6 - (1 - enter) * S * 6 - leave * S * 6;
+    if (b.st === 'blow') { c.fillStyle = 'rgba(230,240,255,.35)'; c.fillRect(-10, 0, W + 20, Hh); }
+    drawBoss(c, x0 + fw / 2, by, S, b.st === 'blow' ? 'blow' : b.st === 'laugh' || b.st === 'up' ? 'laugh' : 'come', H.t); }
   for (const f of H.fx) { c.globalAlpha = clamp(f.life / f.max * 2, 0, 1);
     if (f.col) { c.save(); c.translate(f.sx, f.sy); c.rotate(f.r); c.fillStyle = f.col; c.fillRect(-f.size / 2, -f.size / 4, f.size, f.size / 2); c.restore(); continue; }
+    if (f.wind) { const q = 1 - f.life / f.max, wx = x0 + f.sx * fw, wy = y0 + (f.sy + q * 1.1) * fh; c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 4; c.beginPath(); c.moveTo(wx, wy - 50); c.lineTo(wx + 6, wy); c.stroke(); el(c, wx + 6, wy + 6, 4, 4, '#fff'); continue; }
     const [gx, gy] = px(L, f.gx, f.gy);
     if (f.puff) { el(c, gx + f.x, gy + f.y, f.size, f.size, '#fff'); continue; }
-    c.textAlign = 'center'; c.font = `${f.size}px Jua`; c.lineWidth = 6; c.strokeStyle = INK; const ty = gy - s * 3 + f.y; c.strokeText(f.txt, gx, ty); c.fillStyle = f.color || '#fff'; c.fillText(f.txt, gx, ty); }
+    c.textAlign = 'center'; c.font = `${f.size}px Jua`; c.lineWidth = 6; c.strokeStyle = INK; const ty = gy - s * 3.6 + f.y; c.strokeText(f.txt, gx, ty); c.fillStyle = f.color || '#fff'; c.fillText(f.txt, gx, ty); }
   c.globalAlpha = 1;
+  c.restore();
 }
 
 /* =================== 학생 폰 =================== */
 let P = null;
 function startPad() {
   show('join');
-  const saved = sget('snowMe', {}) || {};
-  P = {me:{name:saved.name || '', animal:AV.includes(saved.animal) ? saved.animal : pickR(AV)}, pid:sget('snowPid', null), net:null, st:null, sentX:9, sentY:9, lastSend:0, hop:0};
+  const saved = sget('snowKid', null);
+  P = {me:Object.assign({name:(saved && saved.name) || ''}, saved ? cleanLook(saved) : rndLook()), pid:sget('snowPid', null), net:null, st:null, sentX:9, sentY:9, lastSend:0, hop:0};
   if (!P.pid) { P.pid = 'p' + Math.random().toString(36).slice(2, 10); sset('snowPid', P.pid); }
   $('#nameIn').value = P.me.name;
-  const g = $('#g_animal'); g.textContent = '';
-  for (const [v, label] of ANIMALS) { const b = document.createElement('button'); b.type = 'button'; b.className = 'opt'; b._v = v;
-    const cv = document.createElement('canvas'); cv.width = 120; cv.height = 120; b.append(cv); const sp = document.createElement('div'); sp.textContent = label; b.append(sp); b.setAttribute('aria-label', label);
-    b.onclick = () => { P.me.animal = v; P.hop = 1; refresh(); }; g.append(b); }
-  const refresh = () => { for (const b of g.children) { const c = b.firstChild.getContext('2d'); c.clearRect(0, 0, 120, 120); drawPal(c, 60, 108, 32, b._v, {t:0}); b.classList.toggle('on', b._v === P.me.animal); } };
+  const grids = {};
+  for (const key in KEYS) { const g = $('#g_' + key); g.textContent = ''; grids[key] = g;
+    KEYS[key].forEach(v => { const b = document.createElement('button'); b.type = 'button'; const val = Array.isArray(v) ? v[0] : v; b._v = val;
+      if (Array.isArray(v)) { b.className = 'opt'; b.textContent = v[1]; } else { b.className = 'sw'; b.style.background = v; b.setAttribute('aria-label', '색깔'); }
+      b.onclick = () => { P.me[key] = val; P.hop = .8; refresh(); }; g.append(b); }); }
+  const refresh = () => { for (const key in grids) for (const b of grids[key].children) b.classList.toggle('on', b._v === P.me[key]); };
   refresh();
+  $('#rndBtn').onclick = () => { Object.assign(P.me, rndLook()); P.hop = .8; refresh(); };
   let last = now();
-  const loop = () => { if ($('#join').hidden) return; const tn = now(), dt = (tn - last) / 1000; last = tn; P.hop = Math.max(0, P.hop - dt);
-    const c = $('#pv').getContext('2d'); c.clearRect(0, 0, 340, 380); drawPal(c, 170, 350, 100, P.me.animal, {t:tn / 1000, mode:P.hop > 0 ? 'cheer' : 'idle', face:P.hop > 0 ? 'happy' : 'smile'}); requestAnimationFrame(loop); };
+  const loop = () => { if ($('#join').hidden) return; const tn = now(), dt = (tn - last) / 1000, t = tn / 1000; last = tn; P.hop = Math.max(0, P.hop - dt);
+    const c = $('#pv').getContext('2d'); c.clearRect(0, 0, 300, 380); drawKid(c, 150, 360, 82, P.me, {t, mode:P.hop > 0 ? 'cheer' : 'idle', face:P.hop > 0 ? 'happy' : 'smile', thr:t % 2.5, dir:1}); requestAnimationFrame(loop); };
   loop();
   $('#joinBtn').onclick = () => {
     const n = $('#nameIn').value.trim();
     if (!n) { $('#joinMsg').textContent = '이름을 먼저 써 주세요!'; $('#nameIn').focus(); return; }
-    P.me.name = n.slice(0, 8); sset('snowMe', P.me);
+    P.me.name = n.slice(0, 8); sset('snowKid', P.me);
     connect();
   };
 }
-function drawMe(team, snow) { const mc = $('#meCv').getContext('2d'); mc.clearRect(0, 0, 120, 132); if (snow) drawSnowman(mc, 60, 126, 30, P.me.animal, {team}); else drawPal(mc, 60, 126, 38, P.me.animal, {team}); }
+function drawMe(team, snow) { const mc = $('#meCv').getContext('2d'); mc.clearRect(0, 0, 120, 150); if (snow) drawSnowman(mc, 60, 144, 30, P.me, {team}); else drawKid(mc, 60, 144, 36, P.me, {team}); }
 function connect() {
   show('play'); setStatus('연결하는 중…', ''); $('#retryBtn').hidden = true; drawMe(null, false);
   if (P.net) P.net.close();
   P.net = padNet(ROOM, {
-    open() { P.net.send({t:'join', pid:P.pid, name:P.me.name, animal:P.me.animal}); },
+    open() { P.net.send(Object.assign({t:'join', pid:P.pid}, P.me)); },
     msg: onState,
     close() { lost('연결이 끊겼어요.'); },
     error(type) { lost(type === 'peer-unavailable' ? `방 번호 ${ROOM}을(를) 찾을 수 없어요. 선생님 화면이 켜져 있는지 확인해요.` : type === 'timeout' ? '연결이 너무 오래 걸려요. 와이파이를 확인하고 다시 해 봐요.' : '연결에 문제가 생겼어요.'); }
   });
 }
-function lost(msg) { setStatus(msg, ''); $('#retryBtn').hidden = false; document.body.classList.remove('tr', 'tb', 'sm', 'hit'); }
+function lost(msg) { setStatus(msg, ''); $('#retryBtn').hidden = false; document.body.classList.remove('tr', 'tb', 'sm', 'hit', 'boss'); }
 $('#retryBtn').onclick = () => connect();
 function setStatus(a, b) { const s = $('#status'); s.textContent = a; if (b) { const sm = document.createElement('small'); sm.textContent = b; s.append(sm); } }
 const send2 = m => { if (P && P.net) P.net.send(m); };
@@ -806,24 +954,28 @@ function onState(m) {
   if (m.t === 'kick') { lost('선생님이 내보냈어요. 다시 들어올 수 있어요.'); P.net.close(); P.net = null; return; }
   if (m.t === 'full') { lost('방이 꽉 찼어요.'); return; }
   if (m.t !== 's') return;
-  P.st = m; const ph = m.ph, tm = TEAM[m.tm], snow = m.sn > 0;
+  P.st = m; const ph = m.ph, tm = TEAM[m.tm], snow = m.sn > 0, boss = typeof m.bs === 'number';
   $('#retryBtn').hidden = true;
-  if (m.hp < prev.hp && m.got > (prev.got || 0)) { document.body.classList.remove('hit'); void document.body.offsetWidth; document.body.classList.add('hit'); try { navigator.vibrate && navigator.vibrate(snow ? [200, 80, 200] : 120); } catch (_) {} }
+  if ((m.hp < prev.hp && m.got > (prev.got || 0)) || (snow && !prev.snow)) { document.body.classList.remove('hit'); void document.body.offsetWidth; document.body.classList.add('hit'); try { navigator.vibrate && navigator.vibrate(snow ? [200, 80, 200] : 120); } catch (_) {} }
+  if (boss && !prev.boss) try { navigator.vibrate && navigator.vibrate([300, 100, 300, 100, 300]); } catch (_) {}
   if (prev.tm !== m.tm || prev.snow !== snow) drawMe(m.tm, snow);
-  prev = {hp:m.hp, got:m.got, tm:m.tm, snow};
+  prev = {hp:m.hp, got:m.got, tm:m.tm, snow, boss};
+  document.body.classList.toggle('boss', boss && !m.safe && !snow);
   document.body.classList.toggle('tr', m.tm === 'r' && !snow); document.body.classList.toggle('tb', m.tm === 'b' && !snow); document.body.classList.toggle('sm', snow);
   $('#hp').textContent = '♥'.repeat(Math.max(0, m.hp)) + '♡'.repeat(Math.max(0, MAXHP - m.hp));
   $('#hp').style.color = tm.col;
   $('#ammo').textContent = '⚪'.repeat(m.am) + '·'.repeat(MAXAMMO - m.am);
   const tb = $('#throwBtn');
-  tb.disabled = snow || m.am <= 0 || (ph !== 'play' && ph !== 'lobby');
-  tb.innerHTML = snow ? `꽁꽁<br>${m.sn}` : m.am <= 0 ? '눈덩이<br>없어요' : '눈덩이<br>휙!';
+  tb.disabled = snow || m.am <= 0 || !!m.bs || (ph !== 'play' && ph !== 'lobby');
+  tb.innerHTML = snow ? `꽁꽁<br>${m.sn}` : m.bs ? '숨어!' : m.am <= 0 ? '눈덩이<br>없어요' : '눈덩이<br>휙!';
   const tm2 = `남은 시간 ${Math.floor(m.left / 60)}:${String(m.left % 60).padStart(2, '0')}`;
   const sc = `빨강 ${m.sc.r} : ${m.sc.b} 파랑`;
   if (ph === 'lobby') setStatus(`나는 ${tm.name}!`, `${m.n}명 들어왔어요 · 연습으로 던져 봐요`);
-  else if (ph === 'ready') setStatus(`곧 시작! 나는 ${tm.name}`, '숨을 곳을 찾아 두어요');
+  else if (ph === 'ready') setStatus(`곧 시작! 나는 ${tm.name}`, '대왕이 오면 벽 아래 파란 그림자에 숨어요');
   else if (ph === 'play') {
     if (snow) setStatus(`꽁꽁 눈사람! ${m.sn}초…`, '곧 우리 진영에서 다시 나와요');
+    else if (boss) setStatus(m.safe ? `잘 숨었어요! ${m.bs}` : `☃️ 숨어!! ${m.bs}`, m.safe ? '그대로 가만히!' : '벽 아래쪽 파란 그림자 안으로 달려요!');
+    else if (m.bs === 'blow') setStatus('후~~~!', '대왕의 입김!');
     else if (m.am <= 0) setStatus('눈덩이가 없어요!', `우리 팀 뒤쪽 눈 더미로 가요 · ${sc}`);
     else setStatus(`${tm.name} 화이팅!`, `${tm2} · ${sc} · 내가 맞힌 수 ${m.hits}`);
   }
