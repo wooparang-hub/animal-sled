@@ -234,7 +234,7 @@ function drawCtl() {
   let h = '';
   if (P === 'lobby') h = b('bStart', '🔔 시작!', 'main') + `<small>모두 들어오면 시작을 눌러요</small>`;
   if (P === 'q') h = b('bClose', '⏹ 마감', 'main') + b('bMore', '⏱ +10초');
-  if (P === 'check') h = b('bOut', '🔔 정답 공개 · 탈락!', 'main') + b('bAllOk', '✅ 모두 맞음') + `<small>✅ ${alive().filter(p => G.marks[p.sid] === true).length} · ❌ ${alive().filter(p => G.marks[p.sid] === false).length}</small>`;
+  if (P === 'check') h = b('bOut', '🔔 정답 공개!', 'main') + b('bAllOk', '✅ 모두 맞음') + `<small>✅ ${alive().filter(p => G.marks[p.sid] === true).length} · ❌ ${alive().filter(p => G.marks[p.sid] === false).length}</small>`;
   if (P === 'result') h = b('bNext', G.idx + 1 >= QUESTIONS.length ? '🏆 시상식' : '▶ 다음 문제', 'main');
   if (P === 'revive') h = b('bRevive', '✨ 모두 부활!', 'main gold') + b('bNext', '▶ 다음 문제');
   if (P === 'end') h = b('bBell', '🔔 한 번 더 울리기', 'gold');
