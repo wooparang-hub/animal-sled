@@ -352,6 +352,23 @@ function drawKid(c, x, y, s, k, o = {}) {
   c.restore();
 }
 
+/* 엄폐물(코드 그림): 바위, 장독대, 큰 항아리, 리어카. 바닥 가운데가 (x,y) */
+function drawCover(c, x, y, s, k) {
+  c.save(); c.translate(x, y); c.scale(1.3, 1.3); c.lineWidth = Math.max(2, s * .1); c.strokeStyle = INK; c.lineJoin = 'round';
+  const jar = (jx, w, h, col) => { c.beginPath(); c.moveTo(jx - w * .3, 0); c.bezierCurveTo(jx - w * .75, -h * .3, jx - w * .6, -h * .85, jx - w * .28, -h * .92); c.lineTo(jx + w * .28, -h * .92); c.bezierCurveTo(jx + w * .6, -h * .85, jx + w * .75, -h * .3, jx + w * .3, 0); c.closePath(); c.fillStyle = col; c.fill(); c.stroke();
+    rr(c, jx - w * .32, -h * 1.02, w * .64, h * .14, h * .05, shade(col, -.25)); c.save(); c.globalAlpha = .35; c.fillStyle = '#fff'; c.beginPath(); c.ellipse(jx - w * .22, -h * .55, w * .07, h * .22, 0, 0, 7); c.fill(); c.restore(); };
+  if (k === 'rock') { c.beginPath(); c.moveTo(-s * 2.1, 0); c.lineTo(-s * 2.3, -s * 1.6); c.lineTo(-s * 1.3, -s * 3.2); c.lineTo(s * .3, -s * 3.6); c.lineTo(s * 1.7, -s * 2.7); c.lineTo(s * 2.3, -s * 1.1); c.lineTo(s * 2, 0); c.closePath(); c.fillStyle = '#8d8a82'; c.fill(); c.stroke();
+    c.beginPath(); c.moveTo(-s * 1.2, -s * 2.9); c.lineTo(s * .2, -s * 3.2); c.lineTo(-s * .2, -s * 2); c.closePath(); c.fillStyle = '#b3afa5'; c.fill();
+    c.beginPath(); c.moveTo(s * .6, -s * 1.8); c.lineTo(s * 1.4, -s * .8); c.moveTo(-s * 1.4, -s * 1); c.lineTo(-s * .6, -s * .4); c.stroke(); }
+  else if (k === 'jang') { rr(c, -s * 2.6, -s * .6, s * 5.2, s * .7, s * .2, '#9a9284'); jar(-s * 1.55, s * 1.8, s * 2.4, '#6b3d22'); jar(s * 1.5, s * 1.7, s * 2.2, '#5e3520'); jar(0, s * 2.4, s * 3.6, '#7a4527'); }
+  else if (k === 'hang') jar(0, s * 3.2, s * 4, '#6e3f24');
+  else { // 리어카
+    c.beginPath(); c.moveTo(s * 1.6, -s * 1.8); c.lineTo(s * 3.4, -s * .4); c.moveTo(s * 1.6, -s * 2.6); c.lineTo(s * 3.4, -s * 1.2); c.lineWidth = s * .28; c.strokeStyle = '#7a5530'; c.stroke(); c.lineWidth = Math.max(2, s * .12); c.strokeStyle = INK;
+    rr(c, -s * 2.4, -s * 3.2, s * 4.2, s * 1.9, s * .15, '#a87a48'); for (let i = 1; i < 4; i++) { c.beginPath(); c.moveTo(-s * 2.4 + i * s * 1.05, -s * 3.2); c.lineTo(-s * 2.4 + i * s * 1.05, -s * 1.3); c.stroke(); }
+    c.beginPath(); c.arc(-s * .3, -s * 1.1, s * 1.1, 0, 7); c.fillStyle = '#3a3a3a'; c.fill(); c.stroke(); c.beginPath(); c.arc(-s * .3, -s * 1.1, s * .35, 0, 7); c.fillStyle = '#c9ccd1'; c.fill(); c.stroke(); }
+  c.restore();
+}
+
 /* 티라노: 발 아래 가운데가 (x,y). dir 1=오른쪽(나무) 보기, -1=아이들 쪽. mode: count/look/fake. beat: 꼬리 탁 (0~1) */
 function drawRex(c, x, y, s, dir, mode, t, beat, fun) {
   const G = '#6f9a4a', GD = '#4f7432', BELLY = '#e6d79c';
@@ -522,7 +539,7 @@ function startGame() {
 function nextRound() {
   H.round++; const prev = H.stage; H.stage = H.stageSel || Math.min(4, H.round);
   // 엄폐물: 줄마다 0~1개, 자리를 흩어서
-  H.covers = []; if (H.stage >= 2) for (let i = 0; i < MAXP; i++) H.covers.push(Math.random() < .55 ? [{x:rnd(.25, .9), e:pick(['🪨', '🌿'])}] : []);
+  H.covers = []; if (H.stage >= 2) for (let i = 0; i < MAXP; i++) H.covers.push(Math.random() < .5 ? [{x:rnd(.25, .88), k:pick(['rock', 'jang', 'hang', 'cart'])}] : []);
   H.rexDir = -1; H.fun = null; setMode('ready');
   H.big = H.round === 1 || prev !== H.stage ? STAGE_TXT[H.stage] : '준비~';
   later(1600, () => { H.big = ''; count(); });
@@ -628,7 +645,7 @@ const fx2sx = (L, x) => L.x0 + x * (L.x1 - L.x0);
 function chainSlot(L, i) { const cols = 8, r = Math.floor(i / cols), k = i % cols, c = r % 2 ? cols - 1 - k : k;
   return [L.x1 + 22 + c * (H.W - 36 - L.x1 - 22) / (cols - 1), L.top + 40 + r * (L.bot - L.top - 40) / 4.6]; }
 function inZone(z, x) { return x >= z[0] && x <= z[1]; }
-function hiddenAt(p) { if (!p.cr || H.stage < 2) return false; const cv = H.covers[p.slot % MAXP] || []; return cv.some(c => p.x >= c.x - .05 && p.x <= c.x + .005); }
+function hiddenAt(p) { if (!p.cr || H.stage < 2) return false; const cv = H.covers[p.slot % MAXP] || []; return cv.some(c => p.x >= c.x - .075 && p.x <= c.x + .012); }
 // 레이저: 티라노 눈에서 나오는 부채꼴. 위아래로 훑음
 function lasAngles(L) {
   const mx = (L.x0 + L.x1) / 2, a0 = Math.atan2(L.top - 40 - L.ey, mx - L.ex), a1 = Math.atan2(L.bot - L.ey, mx - L.ex);
@@ -729,7 +746,11 @@ function draw(t) {
   }
   // 엄폐물: 아이 바로 앞에 그려요
   if (H.phase !== 'lobby' && H.stage >= 2) for (let i = 0; i < n; i++) { const y = laneY(L, i, n), s = sBase * (.85 + .3 * (y - L.top) / Math.max(1, L.bot - L.top));
-    for (const cv of H.covers[i] || []) items.push({y:y + .5, f:() => { c.font = `${s * 2.3}px sans-serif`; c.textAlign = 'center'; c.fillText(cv.e, fx2sx(L, cv.x), y + s * .3); }}); }
+    for (const cv of H.covers[i] || []) items.push({y:y + .5, f:() => { const cx = fx2sx(L, cv.x);
+      // 레이저가 닿으면 엄폐물 뒤(왼쪽)에 그림자: 숨으면 산다는 표시
+      if (H.phase === 'play' && H.mode === 'look' && H.las) { const a = Math.atan2(y - s * 2 - L.ey, cx - L.ex);
+        if (lasAngles(L).some(t => Math.abs(a - t) < HALF + .04)) { const g = c.createLinearGradient(cx - s * 9, 0, cx, 0); g.addColorStop(0, 'rgba(30,20,10,0)'); g.addColorStop(1, 'rgba(30,20,10,.55)'); c.fillStyle = g; c.fillRect(cx - s * 9, y - s * 5.2, s * 9, s * 5.4); } }
+      drawCover(c, cx, y + s * .2, s, cv.k); }}); }
   items.push({y:L.ry, f:() => drawRex(c, L.rx, L.ry, L.rs, H.rexDir, H.mode, t, H.beat, H.fun)});
   items.sort((a, b) => a.y - b.y).forEach(i => i.f());
   // 레이저 부채꼴
