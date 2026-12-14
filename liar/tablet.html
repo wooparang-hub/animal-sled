@@ -108,7 +108,7 @@ function render(){
  if(!st||st.phase!=='play'||!st.games||!st.games[g]){
   const end=st&&st.phase==='end';
   $('view').innerHTML=`<div class="wait"><div class="e">${end?'🏆':'🕵️'}</div><h2>${end?'게임이 끝났어요!':'들어왔어요!'}</h2><p>${end?'선생님 화면에서 시상식을 봐요':'선생님이 시작하면 카드가 나와요'}</p></div>`;return}
- const G=st.games[g],n=st.n,ph=phase(),rev=ph==='reveal'||ph==='done';
+ const G=st.games[g],n=G.n||st.n,ph=phase(),rev=ph==='reveal'||ph==='done';
  let msg='';const k=L.seen.filter(Boolean).length;
  if(L.open>=0)msg=`<em>${L.open+1}번</em> 친구, 낱말을 외웠으면 카드를 눌러 덮어요`;
  else if(ph==='peek')msg=`<em>${k+1}번</em> 친구 차례! 자기 번호 카드만 눌러 보세요 🤫`;
@@ -150,7 +150,7 @@ if(!room||!g){$('view').innerHTML='<div class="wait"><div class="e">📱</div><h
 else{
  NET.onError=()=>{$('conn').textContent='⚠️ 연결이 안 돼요. 와이파이를 확인해 주세요'};
  NET.on(`rooms/${room}/s`,v=>{st=v;
-  if(st&&st.phase==='play'&&st.games&&st.games[g]){if(!L||L.round!==st.round){L=loadL(st.round)||{round:st.round,seen:Array(st.n).fill(false),open:-1,rev:false,result:0,first:Math.floor(Math.random()*st.n)};saveL();report()}}
+  if(st&&st.phase==='play'&&st.games&&st.games[g]){if(!L||L.round!==st.round){L=loadL(st.round)||{round:st.round,seen:Array(st.games[g].n||st.n).fill(false),open:-1,rev:false,result:0,first:Math.floor(Math.random()*(st.games[g].n||st.n))};saveL();report()}}
   else L=null;
   render()});
  NET.join(room,false);
