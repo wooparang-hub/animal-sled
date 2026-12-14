@@ -231,14 +231,12 @@ const FW = 24, FH = 12, RUN = 3.4, PR = .32, HIT_R = .42, BALL_V = 10, RANGE = 1
 const SIDE = 2.3, OUT_T = 1.6;
 const TEAM = {r:{name:'오팀', col:'#ff5a4e', dark:'#b8362d'}, b:{name:'학팀', col:'#3d7be0', dark:'#23529c'}};
 // 숨을 곳 (오팀 쪽만 적고 학팀 쪽은 좌우 거울)
-const COVER_R = [{x:2.8, y:1.4, w:1.3, h:.6, k:'block'}, {x:6, y:1, w:1.1, h:.7, k:'crate'}, {x:9.2, y:2, w:1.2, h:.7, k:'rock'}, {x:4, y:4.6, w:1.4, h:.6, k:'block'},
-  {x:7.4, y:5.8, w:1.1, h:.7, k:'crate'}, {x:2.6, y:7.8, w:1.2, h:.7, k:'rock'}, {x:5.4, y:9.6, w:1.4, h:.6, k:'block'}, {x:9, y:9, w:1.2, h:.7, k:'rock'}];
+const COVER_R = [{x:3, y:1.8, w:1.4, h:.7, k:'snow'}, {x:7.6, y:2.4, w:1.4, h:.7, k:'snow'}, {x:5, y:5.6, w:1.4, h:.7, k:'snow'},
+  {x:8.4, y:8.4, w:1.4, h:.7, k:'snow'}, {x:3.4, y:9.2, w:1.4, h:.7, k:'snow'}];
 const COVERS = [...COVER_R, ...COVER_R.map(o => ({x:FW - o.x - o.w, y:o.y, w:o.w, h:o.h, k:o.k}))];
 const PILES = {r:[{x:1, y:3.6}, {x:1, y:9.6}], b:[{x:FW - 1, y:3.6}, {x:FW - 1, y:9.6}]};
-// 방해물: 가운데 쪽에 많이. hole 얼음 구멍(풍덩! 2초), ice 빙판(미끄럽고 꽈당! 1초), deep 깊은 눈(느릿느릿)
-const HAZ_R = [{k:'hole', x:10.8, y:4.6, rx:.6, ry:.42}, {k:'hole', x:8, y:3.6, rx:.55, ry:.38},
-  {k:'ice', x:10.6, y:7.4, rx:1.1, ry:.85}, {k:'ice', x:6.4, y:7.6, rx:1, ry:.7},
-  {k:'deep', x:11.1, y:1.2, rx:.9, ry:.7}, {k:'deep', x:8, y:11, rx:1.2, ry:.6}];
+// 방해물: 가운데 빙판만 하나씩 (미끄럽고 가끔 꽈당! 1초). hole·deep 그리기와 움직임은 남겨 둠
+const HAZ_R = [{k:'ice', x:10.4, y:6, rx:1.1, ry:.85}];
 const HAZ = [...HAZ_R, ...HAZ_R.map(h => ({...h, x:FW - h.x}))];
 const HOLE_T = 2, FALL_T = 1, DEEP_K = .45;
 const inHaz = (x, y, k, sc = 1) => HAZ.find(h => h.k === k && ((x - h.x) / (h.rx * sc)) ** 2 + ((y - h.y) / (h.ry * sc)) ** 2 < 1);
@@ -453,6 +451,12 @@ function drawSnowman(c, x, y, s, p, o = {}) {
 function drawCover(c, k, x, y, w, d, h) {
   c.save(); c.lineJoin = 'round';
   el(c, x + w / 2, y + d * .1, w * .58, d * .7, 'rgba(60,90,120,.16)');
+  if (k === 'snow') {   // 커다란 눈덩이 무더기
+    const r = w * .3;
+    for (const [cx, cy, rr] of [[.28, .9, 1], [.72, .9, 1], [.5, 2, .95]]) { el(c, x + w * cx, y - r * cy, r * rr, r * rr * .95, '#fff'); c.strokeStyle = '#a9c4da'; c.lineWidth = 3; c.stroke(); }
+    c.strokeStyle = 'rgba(169,196,218,.8)'; c.lineWidth = 2; c.beginPath(); c.arc(x + w * .44, y - r * 2.1, r * .45, Math.PI * 1.1, Math.PI * 1.6); c.stroke();
+    c.restore(); return;
+  }
   const top = y - d - h, front = y - h;
   if (k === 'rock') {
     c.beginPath(); c.moveTo(x + w * .05, y); c.lineTo(x, front + h * .2); c.lineTo(x + w * .15, top + d * .3); c.lineTo(x + w * .55, top); c.lineTo(x + w * .95, top + d * .4); c.lineTo(x + w, y - h * .3); c.lineTo(x + w * .9, y); c.closePath();
@@ -849,7 +853,7 @@ function draw() {
   // 아래쪽에 있는 것이 앞에. 숨을 곳 뒤에 친구가 있으면 숨을 곳을 반투명하게
   const items = [], ps = list(), on = ps.filter(p => !p.out);
   for (const o of COVERS) { const [cx, cy] = px(L, o.x, o.y + o.h), behind = on.some(p => p.x > o.x - .4 && p.x < o.x + o.w + .4 && p.y < o.y + .1 && p.y > o.y - 1.6);
-    items.push({y:cy, f:() => { if (behind) c.globalAlpha = .5; drawCover(c, o.k, cx, cy, o.w * k, o.h * k, k * (o.k === 'rock' ? .75 : .6)); c.globalAlpha = 1; }}); }
+    items.push({y:cy, f:() => { if (behind) c.globalAlpha = .5; drawCover(c, o.k, cx, cy, o.w * k, o.h * k, k * (o.k === 'rock' ? .75 : o.k === 'snow' ? .8 : .6)); c.globalAlpha = 1; }}); }
   for (const p of ps) {
     if (p.out) {
       const [bx, by] = benchPos(p), [x, y] = px(L, bx, by), ca = H.t - p.cheerT;
