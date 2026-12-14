@@ -611,10 +611,11 @@ function update(dt) {
     H.barF += dt * (100 + k * 64) / 240; spd = .75 + k * .6;
     const tw = speedOn() ? tempoWord(H.barF) : 'mid';
     if (tw !== H.tw) { H.tw = tw; setBanner({slow:'느릿느릿~ 천천히 걸어요', up:'어? 점점 빨라져요!', fast:'빨리빨리!!', down:'휴~ 점점 느려져요', mid:'노래에 맞춰 춤추며 돌아다녀요~'}[tw], tw === 'fast' ? 'gold' : ''); }
-    // 노래 중에는 의자가 이리저리 크게 돌아다녀요
-    for (const c of H.chairs) { c.x += c.vx * dt * spd; c.y += c.vy * dt * spd;
+    // 노래 중에는 의자가 이리저리 크게 돌아다녀요. 의자가 적을수록 더 빠르고 더 자주 꺾여요(의자 1개면 2.5배)
+    const boost = 1 + 1.5 / H.chairs.length, turn = .7 + 2 / H.chairs.length;
+    for (const c of H.chairs) { c.x += c.vx * dt * spd * boost; c.y += c.vy * dt * spd * boost;
       if (c.x < 1 || c.x > FW - 1) { c.vx *= -1; c.x = clamp(c.x, 1, FW - 1); } if (c.y < 1.2 || c.y > FH - .8) { c.vy *= -1; c.y = clamp(c.y, 1.2, FH - .8); }
-      if (Math.random() < dt * .7) { const a = Math.random() * Math.PI * 2; c.vx = Math.cos(a) * CSPD; c.vy = Math.sin(a) * CSPD; } }
+      if (Math.random() < dt * turn) { const a = Math.random() * Math.PI * 2; c.vx = Math.cos(a) * CSPD; c.vy = Math.sin(a) * CSPD; } }
     for (let i = 0; i < H.chairs.length; i++) for (let j = i + 1; j < H.chairs.length; j++) { const a = H.chairs[i], b = H.chairs[j], dx = a.x - b.x, dy = a.y - b.y, d = Math.hypot(dx, dy);
       if (d < 1.4 && d > 0) { const f = (1.4 - d) / 2 / d; a.x += dx * f; a.y += dy * f; b.x -= dx * f; b.y -= dy * f; } }
   }
