@@ -9,9 +9,9 @@
 <style>
 /*
 VOICE: 겨울 놀이 시간. 큼직하고 신나게, 1학년도 바로 아는 말
-IDEA: 하늘색 눈밭에서 빨강팀 vs 파랑팀, 눈 벽 뒤에 숨었다가 눈덩이 휙!
+IDEA: 하늘색 눈밭에서 오팀 vs 학팀, 눈 벽 뒤에 숨었다가 눈덩이 휙!
 PICTURE: 선생님 TV는 눈밭 전체, 아이 폰은 조이스틱과 큰 눈덩이 버튼
-COLOUR and TYPE: 눈 하늘색, 빨강팀·파랑팀. Jua 한 가지 글꼴
+COLOUR and TYPE: 눈 하늘색, 오팀·학팀. Jua 한 가지 글꼴
 LAYOUT: TV는 화면 가득 눈밭 + 위 점수판 + 아래 조작 막대, 폰은 위 상태, 아래 조이스틱·던지기
 */
 :root{--snow:#eaf2f8;--ink:#2a3442;--paper:#fffdf8;--red:#ff5a4e;--blue:#3d7be0;--teal:#24a99a;--ice:#bfe3ff}
@@ -131,7 +131,7 @@ body.hit #play{animation:fl .12s steps(2) 3}
   <div class="homecard">
     <canvas id="homeArt"></canvas>
     <h1>동물 눈싸움 대작전</h1>
-    <p>빨강팀 vs 파랑팀! 눈덩이를 휙~ 세 번 맞으면 꽁꽁 눈사람이 되어 응원석으로! 우리 팀이 상대를 꽁꽁 만들면 다시 들어와요.</p>
+    <p>오팀 vs 학팀! 눈덩이를 휙~ 세 번 맞으면 꽁꽁 눈사람이 되어 응원석으로! 우리 팀이 상대를 꽁꽁 만들면 다시 들어와요.</p>
     <button class="btn red" id="hostBtn">선생님 화면 열기</button>
     <div class="codein"><input id="codeBox" inputmode="numeric" maxlength="4" placeholder="방 번호" aria-label="방 번호"><button class="btn teal" id="codeGo">입장</button></div>
     <p class="small" style="margin-top:14px">학생은 선생님 화면의 QR을 찍거나 방 번호 4자리를 입력해요.</p>
@@ -140,7 +140,7 @@ body.hit #play{animation:fl .12s steps(2) 3}
 
 <section id="host" class="view" hidden>
   <canvas id="cv"></canvas>
-  <div id="score" hidden><span class="r" id="rs">빨강 12명</span><span class="b" id="bs">12명 파랑</span></div>
+  <div id="score" hidden><span class="r" id="rs">오팀 12명</span><span class="b" id="bs">12명 학팀</span></div>
   <div id="banner"></div>
   <div id="sub"></div>
   <div id="clock" hidden>3:00</div>
@@ -152,8 +152,8 @@ body.hit #play{animation:fl .12s steps(2) 3}
     <div id="urlTxt"></div>
     <div id="warn" hidden></div>
     <div style="margin-top:8px">들어온 친구 <b id="pcount">0</b>명 <span class="small">· 이름을 누르면 팀이 바뀌어요</span></div>
-    <div class="teamBox r"><h3>빨강팀 <span id="rc">0</span>명</h3><div class="plist" id="plR"></div></div>
-    <div class="teamBox b"><h3>파랑팀 <span id="bc">0</span>명</h3><div class="plist" id="plB"></div></div>
+    <div class="teamBox r"><h3>오팀 <span id="rc">0</span>명</h3><div class="plist" id="plR"></div></div>
+    <div class="teamBox b"><h3>학팀 <span id="bc">0</span>명</h3><div class="plist" id="plB"></div></div>
   </div>
   <div id="bar">
     <div id="roomTag">방 <b id="codeTag">----</b></div>
@@ -229,8 +229,8 @@ const MAXP = 40;
 const FW = 20, FH = 11, RUN = 3.4, PR = .32, HIT_R = .42, BALL_V = 10, RANGE = 13, MAXHP = 3, MAXAMMO = 3, SNOWMAN = 3, SAFE = 1.6, CD = .4, REGEN = 5, PILE_R = .9, PILE_T = .35;
 // 응원석: 눈밭 아래쪽. 꽁꽁 된 친구가 앉아서 응원해요
 const BENCH_Y = FH + 1.25, OUT_T = 1.6;
-const TEAM = {r:{name:'빨강팀', col:'#ff5a4e', dark:'#b8362d'}, b:{name:'파랑팀', col:'#3d7be0', dark:'#23529c'}};
-// 숨을 곳 (빨강 쪽만 적고 파랑 쪽은 좌우 거울)
+const TEAM = {r:{name:'오팀', col:'#ff5a4e', dark:'#b8362d'}, b:{name:'학팀', col:'#3d7be0', dark:'#23529c'}};
+// 숨을 곳 (오팀 쪽만 적고 학팀 쪽은 좌우 거울)
 const COVER_R = [{x:2.6, y:1.5, w:2.2, h:.7, k:'block'}, {x:6.8, y:1.2, w:1.6, h:.8, k:'crate'}, {x:4.4, y:4.1, w:2.4, h:.75, k:'block'},
   {x:8, y:5.2, w:1.4, h:.9, k:'rock'}, {x:2.2, y:6.8, w:1.9, h:.9, k:'rock'}, {x:5.8, y:8.3, w:2.4, h:.7, k:'block'}];
 const COVERS = [...COVER_R, ...COVER_R.map(o => ({x:FW - o.x - o.w, y:o.y, w:o.w, h:o.h, k:o.k}))];
@@ -653,7 +653,7 @@ function syncAll() { for (const p of H.players.values()) sync(p); }
 function setBanner(text, cls, sub, card) { const b = $('#banner'); b.className = cls || ''; b.textContent = text; void b.offsetWidth; if (text) b.classList.add('pop'); $('#sub').textContent = sub || ''; $('#sub').className = card ? 'card' : ''; }
 function setPhase(ph, banner, cls, sub, card) { H.phase = ph; H.timers.forEach(clearTimeout); H.timers = []; if (banner != null) setBanner(banner, cls, sub, card); renderCtrl(); syncAll(); }
 function later(ms, fn) { H.timers.push(setTimeout(fn, ms)); }
-function renderScore() { $('#rs').textContent = `빨강 ${alive('r')}명`; $('#bs').textContent = `${alive('b')}명 파랑`; }
+function renderScore() { $('#rs').textContent = `오팀 ${alive('r')}명`; $('#bs').textContent = `${alive('b')}명 학팀`; }
 function checkEnd() { if (H.phase === 'play' && (!alive('r') || !alive('b'))) endGame(); }
 
 function startGame() {
@@ -661,7 +661,7 @@ function startGame() {
   H.balls = []; H.score = {r:0, b:0}; H.win = H.king = '';
   for (const p of H.players.values()) { resetP(p); p.ix = p.iy = 0; }
   renderScore(); H.left = H.time;
-  setPhase('ready', '빨강팀 vs 파랑팀!', 'big', '세 번 맞으면 꽁꽁 → 응원석! 우리 팀이 상대를 꽁꽁 만들면 다시 들어와요');
+  setPhase('ready', '오팀 vs 학팀!', 'big', '세 번 맞으면 꽁꽁 → 응원석! 우리 팀이 상대를 꽁꽁 만들면 다시 들어와요');
   let n = 3;
   const tick = () => { if (H.phase !== 'ready') return; if (n > 0) { $('#sub').textContent = n + '…'; sfxBeep(); n--; later(1000, tick); } else go(); };
   later(2200, tick);
@@ -680,7 +680,7 @@ function endGame() {
   H.king = king ? `${king.name} (${king.hits}번 맞힘)` : '';
   H.winTeam = win;
   setPhase('end', win ? TEAM[win].name + ' 승리!' : '무승부! 둘 다 최고!', win || 'big',
-    [`남은 친구  빨강 ${ar}명 : ${ab}명 파랑`, H.king && '⛄ 눈덩이 왕: ' + H.king, wall && `🛡️ 철벽 수비왕: ${wall.name} (${wall.got}번 맞음)`, fan && `📣 응원 왕: ${fan.name} (${fan.cheers}번)`].filter(Boolean).join('\n'), true);
+    [`남은 친구  오팀 ${ar}명 : ${ab}명 학팀`, H.king && '⛄ 눈덩이 왕: ' + H.king, wall && `🛡️ 철벽 수비왕: ${wall.name} (${wall.got}번 맞음)`, fan && `📣 응원 왕: ${fan.name} (${fan.cheers}번)`].filter(Boolean).join('\n'), true);
   for (let i = 0; i < 80; i++) later(i * 25, confetti);
 }
 function backToLobby() {
@@ -731,6 +731,9 @@ function confetti() { if (!H) return; const cols = H.winTeam ? [TEAM[H.winTeam].
 // 숨을 곳에 막히면 옆으로 미끄러져 돌아가요 (가만히 끼지 않게)
 function moveP(p, ix, iy, dt) {
   const pad = PR * .7, clx = x => clamp(x, xMin(p.team), xMax(p.team)), cly = y => clamp(y, .55, FH - .3);
+  const cur = inCover(p.x, p.y, pad);   // 친구들에게 밀려 숨을 곳에 박혔으면 가장 가까운 바깥으로
+  if (cur) { const L = p.x - (cur.x - pad), R = cur.x + cur.w + pad - p.x, T = p.y - (cur.y - pad), B = cur.y + cur.h + pad - p.y, m = Math.min(L, R, T, B);
+    if (m === L) p.x -= L + .01; else if (m === R) p.x += R + .01; else if (m === T) p.y -= T + .01; else p.y += B + .01; p.x = clx(p.x); p.y = cly(p.y); }
   let nx = clx(p.x + ix * RUN * dt), ny = cly(p.y + iy * RUN * dt);
   const o = inCover(nx, ny, pad); if (!o) { p.x = nx; p.y = ny; return; }
   if (!inCover(nx, p.y, pad) && Math.abs(nx - p.x) > 1e-4) { p.x = nx; return; }
@@ -919,7 +922,7 @@ function onState(m) {
   tb.innerHTML = out ? '📣<br>응원!' : snow ? '꽁꽁!' : m.am <= 0 ? '눈덩이<br>없어요' : '눈덩이<br>휙!';
   $('#stick').hidden = out; tb.style.transform = out ? 'scale(1.35)' : '';
   const tm2 = `남은 시간 ${Math.floor(m.left / 60)}:${String(m.left % 60).padStart(2, '0')}`;
-  const al = `남은 친구 빨강 ${m.al.r} : ${m.al.b} 파랑`;
+  const al = `남은 친구 오팀 ${m.al.r} : ${m.al.b} 학팀`;
   if (ph === 'lobby') setStatus(`나는 ${tm.name}!`, `${m.n}명 들어왔어요 · 연습으로 던져 봐요`);
   else if (ph === 'ready') setStatus(`곧 시작! 나는 ${tm.name}`, '숨을 곳을 찾아 두어요');
   else if (ph === 'play') {
