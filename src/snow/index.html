@@ -216,15 +216,22 @@ const LOCAL = Q.has('local');
 const PREFIX = 'snow-fight-v1-';
 const MAXP = 40;
 // 눈밭 크기(칸), 빠르기, 규칙
-const FW = 20, FH = 11, RUN = 3.4, PR = .32, HIT_R = .42, BALL_V = 10, RANGE = 13, MAXHP = 3, MAXAMMO = 3, SNOWMAN = 3, SAFE = 1.6, CD = .4, REGEN = 5, PILE_R = .9, PILE_T = .35;
-// 응원석: 눈밭 아래쪽. 꽁꽁 된 친구가 앉아서 응원해요
-const BENCH_Y = FH + 1.25, OUT_T = 1.6;
+const FW = 24, FH = 12, RUN = 3.4, PR = .32, HIT_R = .42, BALL_V = 10, RANGE = 13, MAXHP = 3, MAXAMMO = 3, SNOWMAN = 3, SAFE = 1.6, CD = .4, REGEN = 5, PILE_R = .9, PILE_T = .35;
+// 응원석: 눈밭 양쪽 끝(오팀 왼쪽, 학팀 오른쪽). 꽁꽁 된 친구가 앉아서 응원해요
+const SIDE = 2.3, OUT_T = 1.6;
 const TEAM = {r:{name:'오팀', col:'#ff5a4e', dark:'#b8362d'}, b:{name:'학팀', col:'#3d7be0', dark:'#23529c'}};
 // 숨을 곳 (오팀 쪽만 적고 학팀 쪽은 좌우 거울)
-const COVER_R = [{x:2.6, y:1.5, w:2.2, h:.7, k:'block'}, {x:6.8, y:1.2, w:1.6, h:.8, k:'crate'}, {x:4.4, y:4.1, w:2.4, h:.75, k:'block'},
-  {x:8, y:5.2, w:1.4, h:.9, k:'rock'}, {x:2.2, y:6.8, w:1.9, h:.9, k:'rock'}, {x:5.8, y:8.3, w:2.4, h:.7, k:'block'}];
+const COVER_R = [{x:2.8, y:1.4, w:1.3, h:.6, k:'block'}, {x:6, y:1, w:1.1, h:.7, k:'crate'}, {x:9.2, y:2, w:1.2, h:.7, k:'rock'}, {x:4, y:4.6, w:1.4, h:.6, k:'block'},
+  {x:7.4, y:5.8, w:1.1, h:.7, k:'crate'}, {x:2.6, y:7.8, w:1.2, h:.7, k:'rock'}, {x:5.4, y:9.6, w:1.4, h:.6, k:'block'}, {x:9, y:9, w:1.2, h:.7, k:'rock'}];
 const COVERS = [...COVER_R, ...COVER_R.map(o => ({x:FW - o.x - o.w, y:o.y, w:o.w, h:o.h, k:o.k}))];
-const PILES = {r:[{x:1, y:3.4}, {x:1, y:9.4}], b:[{x:FW - 1, y:3.4}, {x:FW - 1, y:9.4}]};
+const PILES = {r:[{x:1, y:3.6}, {x:1, y:9.6}], b:[{x:FW - 1, y:3.6}, {x:FW - 1, y:9.6}]};
+// 방해물: 가운데 쪽에 많이. hole 얼음 구멍(풍덩! 2초), ice 빙판(미끄럽고 꽈당! 1초), deep 깊은 눈(느릿느릿)
+const HAZ_R = [{k:'hole', x:10.8, y:4.6, rx:.6, ry:.42}, {k:'hole', x:8, y:3.6, rx:.55, ry:.38},
+  {k:'ice', x:10.6, y:7.4, rx:1.1, ry:.85}, {k:'ice', x:6.4, y:7.6, rx:1, ry:.7},
+  {k:'deep', x:11.1, y:1.2, rx:.9, ry:.7}, {k:'deep', x:8, y:11, rx:1.2, ry:.6}];
+const HAZ = [...HAZ_R, ...HAZ_R.map(h => ({...h, x:FW - h.x}))];
+const HOLE_T = 2, FALL_T = 1, DEEP_K = .45;
+const inHaz = (x, y, k, sc = 1) => HAZ.find(h => h.k === k && ((x - h.x) / (h.rx * sc)) ** 2 + ((y - h.y) / (h.ry * sc)) ** 2 < 1);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, k) => a + (b - a) * clamp(k, 0, 1);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -576,7 +583,7 @@ function addPlayer(o) {
   p.name = uniqueName(cleanName(o.name), o.pid); p.conn = o.conn || null; p.online = true;
   renderLobby(); renderCtrl(); sync(p); return p;
 }
-function resetP(p) { const [x, y] = backSpot(p.team); Object.assign(p, {x, y, hp:MAXHP, ammo:MAXAMMO, snow:0, out:false, outAt:0, safe:0, cd:0, regen:0, pileT:0, throwT:-9, hitT:-9, cheerT:-9, pend:0, hits:0, got:0, outs:0, cheers:0, goal:null}); }
+function resetP(p) { const [x, y] = backSpot(p.team); Object.assign(p, {x, y, hp:MAXHP, ammo:MAXAMMO, snow:0, out:false, outAt:0, safe:0, cd:0, regen:0, pileT:0, stun:0, stunK:'', vx:0, vy:0, fallT:0, throwT:-9, hitT:-9, cheerT:-9, pend:0, hits:0, got:0, outs:0, cheers:0, goal:null}); }
 function onMsg(cid, m) {
   if (!m || typeof m !== 'object') return;
   if (m.t === 'join') {
@@ -605,7 +612,7 @@ function aim(p) {
   const dx = best.x - p.x, dy = best.y - p.y, m = Math.hypot(dx, dy) || 1, sp = rnd(-.07, .07), c = Math.cos(sp), s = Math.sin(sp);
   return [(dx * c - dy * s) / m, (dx * s + dy * c) / m];
 }
-function canThrow(p) { const ph = H.phase; return (ph === 'play' || ph === 'lobby') && !p.out && !p.snow && p.ammo > 0 && H.t >= p.cd && !p.pend; }
+function canThrow(p) { const ph = H.phase; return (ph === 'play' || ph === 'lobby') && !p.out && !p.snow && H.t >= p.stun && p.ammo > 0 && H.t >= p.cd && !p.pend; }
 function throwBall(p) {
   if (!canThrow(p)) return;
   p.ammo--; p.cd = H.t + CD; p.throwT = H.t; p.pend = H.t + .16; p.regen = H.t + REGEN;
@@ -636,7 +643,7 @@ function hitPlayer(q, by) {
 function send(p, m) { if (p.conn) H.net.send(p.conn, m); }
 function sync(p) {
   if (p.bot || !p.conn) return;
-  send(p, {t:'s', ph:H.phase, tm:p.team, hp:p.hp, am:p.ammo, sn:!!p.snow, out:p.out, left:Math.ceil(H.left), n:H.players.size,
+  send(p, {t:'s', ph:H.phase, tm:p.team, hp:p.hp, am:p.ammo, sn:!!p.snow, out:p.out, st:H.t < p.stun ? p.stunK : '', left:Math.ceil(H.left), n:H.players.size,
     al:{r:alive('r'), b:alive('b')}, hits:p.hits, got:p.got, name:p.name, win:H.win || '', king:H.king || ''});
 }
 function syncAll() { for (const p of H.players.values()) sync(p); }
@@ -707,13 +714,13 @@ function renderLobby() {
 function lay() {
   const lobbyW = H.phase === 'lobby' ? Math.min(336, H.W * .38 + 16) : 0;
   const aw = H.W - lobbyW - 24, ah = H.Hh - 74;
-  const k = Math.max(10, Math.min(aw / FW, ah / (FH + 2.3)));
-  return {k, ox:lobbyW + 12 + (aw - FW * k) / 2, oy:66 + k * .5, s:k * .42};
+  const k = Math.max(10, Math.min(aw / (FW + SIDE * 2), ah / (FH + 1)));
+  return {k, ox:lobbyW + 12 + (aw - FW * k) / 2, oy:66 + k * .7, s:k * .42};
 }
 const px = (L, x, y) => [L.ox + x * L.k, L.oy + y * L.k];
 // 응원석 자리: 우리 팀 쪽 아래에 꽁꽁 된 순서대로
-function benchPos(p) { const outs = teamOf(p.team).filter(q => q.out).sort((a, b) => a.outAt - b.outAt), i = Math.max(0, outs.indexOf(p)), per = 12, col = i % per, row = Math.floor(i / per);
-  const sp = (FW / 2 - 1) / per; return [p.team === 'r' ? .7 + col * sp : FW - .7 - col * sp, BENCH_Y + row * .5 - (col % 2) * .3]; }
+function benchPos(p) { const outs = teamOf(p.team).filter(q => q.out).sort((a, b) => a.outAt - b.outAt), i = Math.max(0, outs.indexOf(p)), per = 7, row = i % per, col = Math.floor(i / per) % 3;
+  const bx = SIDE * (.72 - col * .3) + .1, by = 2.3 + row * (FH - 2.4) / per + (col % 2) * .7; return [p.team === 'r' ? -bx : FW + bx, by]; }
 function floatText(p, txt, color) { H.fx.push({txt, color, gx:p.x, gy:p.y, x:0, y:0, vy:-60, life:1.2, max:1.2, size:36}); }
 function poof(x, y, n) { for (let i = 0; i < n; i++) H.fx.push({puff:1, gx:x, gy:y, x:rnd(-14, 14), y:rnd(-50, -20), vx:rnd(-70, 70), vy:rnd(-90, -20), life:.5, max:.5, size:rnd(4, 8)}); }
 function confetti() { if (!H) return; const cols = H.winTeam ? [TEAM[H.winTeam].col, '#ffd84d', '#fff'] : ['#ff5a4e', '#3d7be0', '#ffd84d', '#fff'];
@@ -724,7 +731,7 @@ function moveP(p, ix, iy, dt) {
   const cur = inCover(p.x, p.y, pad);   // 친구들에게 밀려 숨을 곳에 박혔으면 가장 가까운 바깥으로
   if (cur) { const L = p.x - (cur.x - pad), R = cur.x + cur.w + pad - p.x, T = p.y - (cur.y - pad), B = cur.y + cur.h + pad - p.y, m = Math.min(L, R, T, B);
     if (m === L) p.x -= L + .01; else if (m === R) p.x += R + .01; else if (m === T) p.y -= T + .01; else p.y += B + .01; p.x = clx(p.x); p.y = cly(p.y); }
-  let nx = clx(p.x + ix * RUN * dt), ny = cly(p.y + iy * RUN * dt);
+  let nx = clx(p.x + ix * RUN * dt), ny = cly(p.y + iy * RUN * dt);   // ix, iy: 1이면 보통 빠르기
   const o = inCover(nx, ny, pad); if (!o) { p.x = nx; p.y = ny; return; }
   if (!inCover(nx, p.y, pad) && Math.abs(nx - p.x) > 1e-4) { p.x = nx; return; }
   if (!inCover(p.x, ny, pad) && Math.abs(ny - p.y) > 1e-4) { p.y = ny; return; }
@@ -749,10 +756,25 @@ function update(dt) {
     if (p.pend && H.t >= p.pend) release(p);
     if (p.bot && canMove && !p.snow) botThink(p, dt);
     else if (!p.bot && tn - p.lastIn > 2500) p.ix = p.iy = 0;
-    const still = !canMove || p.snow;
+    const still = !canMove || p.snow || H.t < p.stun;
     let ix = still ? 0 : p.ix, iy = still ? 0 : p.iy; const m = Math.hypot(ix, iy); if (m > 1) { ix /= m; iy /= m; }
-    if (ix || iy) moveP(p, ix, iy, dt);
-    p.moving = Math.hypot(ix, iy) > .15;
+    // 방해물
+    const onIce = inHaz(p.x, p.y, 'ice'), deep = inHaz(p.x, p.y, 'deep') ? DEEP_K : 1;
+    if (onIce) { p.vx += (ix - p.vx) * Math.min(1, dt * 1.3); p.vy += (iy - p.vy) * Math.min(1, dt * 1.3); }   // 미끌미끌: 마음대로 안 멈춰요
+    else { p.vx = ix * deep; p.vy = iy * deep; }
+    if (p.vx || p.vy) moveP(p, p.vx, p.vy, dt);
+    if (Math.abs(p.vx) < .01 && Math.abs(p.vy) < .01) p.vx = p.vy = 0;
+    p.moving = !still && Math.hypot(p.vx, p.vy) > .15;
+    if (!p.snow && H.t >= p.stun && canMove) {
+      const hole = inHaz(p.x, p.y, 'hole', .75);
+      if (hole) { p.stun = H.t + HOLE_T; p.stunK = 'hole'; p.hole = hole; p.x = hole.x; p.y = hole.y; p.vx = p.vy = 0; p.pend = 0;
+        floatText(p, '풍덩!', '#7fd3ff'); poof(p.x, p.y, 12); sfxPuff(); sync(p); }
+      else if (onIce && Math.hypot(p.vx, p.vy) > .5 && H.t >= p.fallT && Math.random() < dt * .7) {
+        p.stun = H.t + FALL_T; p.stunK = 'ice'; p.fallT = H.t + FALL_T + 1.5; p.pend = 0; floatText(p, '꽈당!', '#ffd84d'); sfxPuff(); sync(p); }
+    }
+    if (p.stunK === 'hole' && H.t >= p.stun) {   // 구멍에서 빠져나와 우리 편 쪽 가장자리로
+      const h = p.hole, dir = p.team === 'r' ? -1 : 1; p.x = h.x + dir * (h.rx + PR + .1); p.y = h.y; p.stunK = ''; poof(p.x, p.y, 6); sync(p); }
+    else if (p.stunK && H.t >= p.stun) { p.stunK = ''; sync(p); }
     // 눈덩이 채우기: 눈 더미 옆에 있으면 빨리, 아니면 아주 천천히
     if (!p.snow && p.ammo < MAXAMMO) {
       if (PILES[p.team].some(pl => Math.hypot(pl.x - p.x, pl.y - p.y) < PILE_R + .3)) { if (H.t >= p.pileT) { p.ammo++; p.pileT = H.t + PILE_T; sync(p); } }
@@ -792,14 +814,23 @@ function draw() {
   const [x0, y0] = px(L, 0, 0), fw = FW * k, fh = FH * k;
   c.fillStyle = '#eef5fb'; c.beginPath(); c.roundRect(x0 - 10, y0 - 10, fw + 20, fh + 20, 28); c.fill();
   c.fillStyle = 'rgba(255,90,78,.07)'; c.fillRect(x0, y0, fw / 2, fh); c.fillStyle = 'rgba(61,123,224,.07)'; c.fillRect(x0 + fw / 2, y0, fw / 2, fh);
-  c.fillStyle = '#fff'; for (const [gx, gy, r] of [[2.2, .4, 1.2], [17.4, 10.6, 1.3], [10, .2, 1], [9.6, 10.8, 1.1]]) { c.beginPath(); c.ellipse(x0 + gx * k, y0 + gy * k, r * k, r * k * .35, 0, Math.PI, 0); c.fill(); }
+  c.fillStyle = '#fff'; for (const [gx, gy, r] of [[2.2, .4, 1.2], [FW - 2.6, FH - .4, 1.3], [FW / 2, .2, 1], [FW / 2 - .4, FH - .2, 1.1]]) { c.beginPath(); c.ellipse(x0 + gx * k, y0 + gy * k, r * k, r * k * .35, 0, Math.PI, 0); c.fill(); }
   c.fillStyle = 'rgba(150,175,200,.35)'; for (let i = 0; i < 30; i++) { const gx = ((i * 37) % 100) / 100 * FW, gy = ((i * 53) % 100) / 100 * FH; el(c, x0 + gx * k, y0 + gy * k, 2.4, 1.6); el(c, x0 + gx * k + 7, y0 + gy * k + 4, 2.4, 1.6); }
   c.setLineDash([14, 10]); c.strokeStyle = 'rgba(110,140,170,.6)'; c.lineWidth = 4; c.beginPath(); c.moveTo(x0 + fw / 2, y0); c.lineTo(x0 + fw / 2, y0 + fh); c.stroke(); c.setLineDash([]);
   // 응원석 (눈밭 아래)
-  if (ph !== 'lobby') for (const tm of ['r', 'b']) { const bx = tm === 'r' ? x0 : x0 + fw / 2 + 6, bw = fw / 2 - 6, by = y0 + fh + 16, bh = (BENCH_Y - FH + .25) * k;
+  if (ph !== 'lobby') for (const tm of ['r', 'b']) { const bw = (SIDE - .35) * k, bx = tm === 'r' ? x0 - 14 - bw : x0 + fw + 14, by = y0 - 10, bh = fh + 20;
     c.fillStyle = tm === 'r' ? '#ffe4e1' : '#e1ecff'; c.beginPath(); c.roundRect(bx, by, bw, bh, 16); c.fill();
-    c.fillStyle = '#b07a4f'; c.fillRect(bx + 10, by + bh * .72, bw - 20, k * .18);
-    c.font = `${clamp(k * .32, 12, 20)}px Jua`; c.textAlign = 'left'; c.fillStyle = TEAM[tm].dark; c.fillText(`📣 ${TEAM[tm].name} 응원석`, bx + 12, by + clamp(k * .32, 12, 20) + 4); }
+    const fs = clamp(k * .3, 12, 20); c.font = `${fs}px Jua`; c.textAlign = 'center'; c.fillStyle = TEAM[tm].dark;
+    c.fillText('📣 응원석', bx + bw / 2, by + fs + 6); c.fillText(TEAM[tm].name, bx + bw / 2, by + fs * 2 + 10); }
+  // 방해물 그리기
+  for (const h of HAZ) { const [cx, cy] = px(L, h.x, h.y), rx = h.rx * k, ry = h.ry * k;
+    if (h.k === 'hole') { el(c, cx, cy, rx + 6, ry + 5, '#cfe2f1'); el(c, cx, cy, rx, ry, '#2f6fa8'); el(c, cx, cy + ry * .15, rx * .78, ry * .62, '#4a92d1');
+      c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 2; c.beginPath(); c.ellipse(cx - rx * .2, cy - ry * .1, rx * .35, ry * .22, 0, 0, Math.PI); c.stroke(); }
+    else if (h.k === 'ice') { el(c, cx, cy, rx, ry, 'rgba(150,215,255,.75)'); c.strokeStyle = '#8cc6ee'; c.lineWidth = 3; c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = 3; c.lineCap = 'round'; for (const [a, b2] of [[-.5, -.3], [.1, -.4], [.3, .2]]) { c.beginPath(); c.moveTo(cx + a * rx, cy + b2 * ry); c.lineTo(cx + (a + .25) * rx, cy + (b2 + .15) * ry); c.stroke(); }
+      const tw = (Math.sin(H.t * 3 + h.x) + 1) / 2; c.fillStyle = `rgba(255,255,255,${tw})`; c.font = `${clamp(k * .35, 12, 24)}px Jua`; c.textAlign = 'center'; c.fillText('✦', cx + rx * .45, cy - ry * .25); }
+    else { for (const [dx, dy, r] of [[-.45, .1, .5], [.4, .12, .5], [0, -.2, .6], [-.1, .3, .45], [.25, .3, .4]]) { el(c, cx + dx * rx, cy + dy * ry, r * rx, r * ry * 1.3, '#fff'); c.strokeStyle = '#c4d8e8'; c.lineWidth = 2; c.stroke(); } }
+    c.font = `${clamp(k * .26, 10, 18)}px Jua`; c.textAlign = 'center'; c.fillStyle = 'rgba(42,52,66,.55)'; c.fillText({hole:'구멍', ice:'빙판', deep:'깊은 눈'}[h.k], cx, cy + ry + clamp(k * .26, 10, 18) + 2); }
   // 눈 더미
   for (const tm of ['r', 'b']) for (const pl of PILES[tm]) { const [cx, cy] = px(L, pl.x, pl.y);
     c.strokeStyle = TEAM[tm].col; c.lineWidth = 3; c.setLineDash([8, 6]); c.beginPath(); c.ellipse(cx, cy, PILE_R * k, PILE_R * k * .5, 0, 0, Math.PI * 2); c.stroke(); c.setLineDash([]);
@@ -808,7 +839,7 @@ function draw() {
   // 아래쪽에 있는 것이 앞에. 숨을 곳 뒤에 친구가 있으면 숨을 곳을 반투명하게
   const items = [], ps = list(), on = ps.filter(p => !p.out);
   for (const o of COVERS) { const [cx, cy] = px(L, o.x, o.y + o.h), behind = on.some(p => p.x > o.x - .4 && p.x < o.x + o.w + .4 && p.y < o.y + .1 && p.y > o.y - 1.6);
-    items.push({y:cy, f:() => { if (behind) c.globalAlpha = .5; drawCover(c, o.k, cx, cy, o.w * k, o.h * k, k * (o.k === 'rock' ? 1.05 : .85)); c.globalAlpha = 1; }}); }
+    items.push({y:cy, f:() => { if (behind) c.globalAlpha = .5; drawCover(c, o.k, cx, cy, o.w * k, o.h * k, k * (o.k === 'rock' ? .75 : .6)); c.globalAlpha = 1; }}); }
   for (const p of ps) {
     if (p.out) {
       const [bx, by] = benchPos(p), [x, y] = px(L, bx, by), ca = H.t - p.cheerT;
@@ -827,7 +858,14 @@ function draw() {
         let mode = p.moving ? 'walk' : 'idle', face = 'smile';
         if (hitAge < .5) { mode = 'hit'; face = 'oops'; }
         if (ph === 'end') { mode = !H.winTeam || p.team === H.winTeam ? 'cheer' : 'idle'; face = mode === 'cheer' ? 'happy' : 'smile'; }
-        drawKid(c, x, y, s, p, {t:H.t + p.seed, team:p.team, mode, face, seed:p.seed, thr:H.t - p.throwT, dir:p.dir || (p.team === 'r' ? 1 : -1), splat:hitAge < 1 ? 1 - hitAge : 0});
+        const ko = {t:H.t + p.seed, team:p.team, mode, face, seed:p.seed, thr:H.t - p.throwT, dir:p.dir || (p.team === 'r' ? 1 : -1), splat:hitAge < 1 ? 1 - hitAge : 0};
+        if (H.t < p.stun && p.stunK === 'hole') {   // 구멍에 쏙: 허리까지 잠겨서 허우적
+          c.save(); c.beginPath(); c.rect(x - s * 3, y - s * 6, s * 6, s * 6 - s * .05); c.clip(); drawKid(c, x, y + s * 1.4 + Math.sin(H.t * 9) * s * .12, s, p, {...ko, mode:'cheer', face:'oops'}); c.restore();
+          el(c, x, y, s * 1.1, s * .35, 'rgba(74,146,209,.85)'); c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke(); }
+        else if (H.t < p.stun && p.stunK === 'ice') {   // 꽈당! 옆으로 넘어지고 별이 빙빙
+          c.save(); c.translate(x, y); c.rotate((p.team === 'r' ? -1 : 1) * 1.35); drawKid(c, 0, s * .4, s, p, {...ko, mode:'hit', face:'oops'}); c.restore();
+          c.font = `${clamp(s * .7, 12, 26)}px Jua`; c.textAlign = 'center'; for (let i = 0; i < 3; i++) { const a = H.t * 5 + i * 2.1; c.fillText('💫', x + Math.cos(a) * s * .9, y - s * 1.3 + Math.sin(a) * s * .3); } }
+        else drawKid(c, x, y, s, p, ko);
         if (ph === 'play' || ph === 'ready') for (let i = 0; i < MAXHP; i++) { c.font = `${clamp(s * .55, 10, 20)}px Jua`; c.textAlign = 'center'; c.fillStyle = i < p.hp ? TEAM[p.team].col : 'rgba(120,140,160,.45)'; c.fillText('♥', x + (i - 1) * s * .55, y - s * 3.25); }
       }
       c.globalAlpha = 1;
@@ -918,6 +956,8 @@ function onState(m) {
   else if (ph === 'play') {
     if (out) setStatus('응원석에서 응원해요! 📣', `"응원!" 버튼을 마구 눌러요 · 우리 팀이 상대를 꽁꽁 만들면 내가 다시 들어가요 · ${al}`);
     else if (snow) setStatus('꽁꽁 눈사람! ⛄', '응원석으로 가요…');
+    else if (m.st === 'hole') setStatus('풍덩! 구멍에 빠졌어요 🕳️', '잠깐만 기다리면 나와요');
+    else if (m.st === 'ice') setStatus('꽈당! 미끄러졌어요 🧊', '금방 일어나요');
     else if (m.am <= 0) setStatus('눈덩이가 없어요!', `우리 팀 뒤쪽 눈 더미로 가요 · ${al}`);
     else setStatus(`${tm.name} 화이팅!`, `${tm2} · ${al} · 내가 맞힌 수 ${m.hits}`);
   }
