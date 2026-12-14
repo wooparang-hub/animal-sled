@@ -541,6 +541,9 @@ function sfxGo() { if (!AX) return; const t = AX.currentTime; osc('square', 880,
 function sfxBeep() { if (!AX) return; osc('square', 660, AX.currentTime, .15, .1, fxGain); }
 function sfxEnd() { if (!AX) return; const t = AX.currentTime; [0, 4, 7, 12, 7, 12, 16].forEach((n, i) => osc('triangle', C5 * 2 ** (n / 12), t + i * .12, .3, .3, fxGain)); }
 
+function bossSay(text) {
+  if (H && H.boss) H.boss.say = text;
+}
 function sfxRumble() { if (!AX) return; const t = AX.currentTime; for (let i = 0; i < 4; i++) { osc('sine', 55, t + i * .5, .4, .5, fxGain, {to:35, toT:.35}); noise(t + i * .5, .3, .25, fxGain, 'lowpass', 200); } }
 function sfxBlow() { if (!AX) return; const t = AX.currentTime; noise(t, 1.5, .55, fxGain, 'bandpass', 700, .5); noise(t, 1.5, .25, fxGain, 'highpass', 4000); }
 function sfxLaugh() { if (!AX) return; const t = AX.currentTime; [0, 1, 2].forEach(i => osc('square', 220 - i * 25, t + i * .22, .18, .12, fxGain, {to:150 - i * 20, toT:.16})); }
@@ -697,17 +700,18 @@ function startBoss() {
   for (const p of H.players.values()) p.pend = 0;
   musicOff(); sfxRumble(); $('#host').classList.add('bossOn');
   setBanner('☃️ 눈사람 대왕이 나타났다!', 'big', '숨어!! 벽 아래 파란 그림자 안으로!');
+  later(700, () => { if (H.boss) bossSay('허허허! 내가 바로 눈사람 대왕이다! 숨어라!'); });
   syncAll();
 }
 function bossStep() {
   const b = H.boss, k = H.t - b.t0;
   if (b.st === 'come') {
     const n = Math.ceil(BOSS_COME - k); if (n !== b.last && n > 0) { b.last = n; if (n <= 3) { sfxBeep(); $('#sub').textContent = `숨어!! ${n}…`; } syncAll(); }
-    if (k >= BOSS_COME) { b.st = 'blow'; sfxBlow(); setBanner('후~~~~~!', 'big', '');
+    if (k >= BOSS_COME) { b.st = 'blow'; sfxBlow(); bossSay('후우우우우!'); setBanner('후~~~~~!', 'big', '');
       for (const p of H.players.values()) { if (p.snow) continue; if (!isSafe(p.x, p.y)) { p.bossHit++; freeze(p, BOSS_FREEZE); } }
       syncAll(); }
   } else if (b.st === 'blow') { if (Math.random() < .9) H.fx.push({wind:1, life:.6, max:.6, sx:Math.random(), sy:Math.random() * .2});
-    if (k >= BOSS_COME + BOSS_BLOW) { b.st = 'laugh'; sfxLaugh(); const caught = list().filter(p => p.snow && p.bossHit).length; setBanner('하하하! 또 올 테다!', 'big', caught ? `${caught}명이 꽁꽁!` : '모두 잘 숨었네! 대단해요!'); syncAll(); } }
+    if (k >= BOSS_COME + BOSS_BLOW) { b.st = 'laugh'; sfxLaugh(); bossSay('하하하! 또 올 테다!'); const caught = list().filter(p => p.snow && p.bossHit).length; setBanner('하하하! 또 올 테다!', 'big', caught ? `${caught}명이 꽁꽁!` : '모두 잘 숨었네! 대단해요!'); syncAll(); } }
   else if (b.st === 'laugh') { if (k >= BOSS_COME + BOSS_BLOW + BOSS_LAUGH) b.st = 'up'; }
   else if (k >= BOSS_COME + BOSS_BLOW + BOSS_LAUGH + BOSS_UP) { H.boss = null; $('#host').classList.remove('bossOn'); setBanner('다시 눈싸움!', 'big'); musicOn(); syncAll(); later(1200, () => { if (H.phase === 'play' && !H.boss) setBanner(''); }); }
 }
@@ -885,7 +889,11 @@ function draw() {
   if (b) { const S = k * 1.25, enter = clamp(bk / 1.2, 0, 1), leave = b.st === 'up' ? clamp((bk - BOSS_COME - BOSS_BLOW - BOSS_LAUGH) / BOSS_UP, 0, 1) : 0;
     const by = y0 + S * 2.6 - (1 - enter) * S * 6 - leave * S * 6;
     if (b.st === 'blow') { c.fillStyle = 'rgba(230,240,255,.35)'; c.fillRect(-10, 0, W + 20, Hh); }
-    drawBoss(c, x0 + fw / 2, by, S, b.st === 'blow' ? 'blow' : b.st === 'laugh' || b.st === 'up' ? 'laugh' : 'come', H.t); }
+    drawBoss(c, x0 + fw / 2, by, S, b.st === 'blow' ? 'blow' : b.st === 'laugh' || b.st === 'up' ? 'laugh' : 'come', H.t);
+    if (b.say && b.st !== 'up') { const fs = clamp(k * .55, 16, 34); c.font = `${fs}px Jua`; const tw = c.measureText(b.say).width + 36, bx = x0 + fw / 2 + S * 1.3, byy = by - S * 3;
+      c.fillStyle = '#fff'; c.strokeStyle = INK; c.lineWidth = 4; c.beginPath(); c.roundRect(bx, byy - fs, tw, fs * 1.9, 20); c.fill(); c.stroke();
+      c.beginPath(); c.moveTo(bx + 4, byy + fs * .2); c.lineTo(bx - 22, byy + fs * .6); c.lineTo(bx + 4, byy + fs * .55); c.fill();
+      c.fillStyle = INK; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(b.say, bx + 18, byy - fs * .05); c.textBaseline = 'alphabetic'; } }
   for (const f of H.fx) { c.globalAlpha = clamp(f.life / f.max * 2, 0, 1);
     if (f.col) { c.save(); c.translate(f.sx, f.sy); c.rotate(f.r); c.fillStyle = f.col; c.fillRect(-f.size / 2, -f.size / 4, f.size, f.size / 2); c.restore(); continue; }
     if (f.wind) { const q = 1 - f.life / f.max, wx = x0 + f.sx * fw, wy = y0 + (f.sy + q * 1.1) * fh; c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 4; c.beginPath(); c.moveTo(wx, wy - 50); c.lineTo(wx + 6, wy); c.stroke(); el(c, wx + 6, wy + 6, 4, 4, '#fff'); continue; }
