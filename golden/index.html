@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>도전! 과학 골든벨</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<script src="questions.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="net.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<style>
+/* TV 화면: 위는 골든벨 무대(동물 친구들이 의자에 앉아 있음), 아래는 문제판. 멀리서도 보이게 큼직하게. */
+:root{--sky1:#8fd3ff;--sky2:#d9f1ff;--wood:#e9a75a;--wood2:#b8742e;--ink:#3a2410;--gold:#ffc928;--ok:#2fbf5b;--no:#ff4d5e}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;font-family:Jua,'Malgun Gothic',sans-serif;color:var(--ink);background:#bfe6ff}
+button{font-family:inherit;cursor:pointer}
+#stage{position:absolute;left:1.2vw;right:1.2vw;top:1.2vh;height:46vh;border:.4vw solid #2b2b3a;border-radius:2vw;overflow:hidden;background:linear-gradient(var(--sky1),var(--sky2) 70%,#9fdc7c 70%,#7cc95a)}
+#stage svg.bg{position:absolute;inset:0;width:100%;height:100%}
+.bench{position:absolute;left:6%;right:6%;height:1.1vh;background:var(--wood2);border-radius:1vh;box-shadow:0 .5vh 0 rgba(0,0,0,.2)}
+.outzone{position:absolute;left:0;right:0;bottom:0;height:14%;background:rgba(80,120,60,.35);border-top:.3vh dashed rgba(255,255,255,.6)}
+.outzone span{position:absolute;left:1.2vw;top:.6vh;color:#fff;font-size:1.6vw;text-shadow:0 .2vw 0 rgba(0,0,0,.3)}
+#bell{position:absolute;left:50%;top:-1%;width:9vw;transform:translateX(-50%);transform-origin:50% 8%;z-index:2}
+#bell.ring{animation:ring .25s ease-in-out 10 alternate}
+@keyframes ring{from{transform:translateX(-50%) rotate(-14deg)}to{transform:translateX(-50%) rotate(14deg)}}
+.kid{position:absolute;width:5vw;margin-left:-2.5vw;text-align:center;transition:left .8s,top .9s cubic-bezier(.6,-.3,.8,.6),transform .9s,filter .5s;z-index:3}
+.kid .hd{font-size:3.4vw;line-height:1;position:relative;z-index:1}
+.kid .bd{width:3.2vw;height:2.6vw;margin:-.4vw auto 0;border-radius:1vw 1vw .5vw .5vw;border:.2vw solid rgba(0,0,0,.25);position:relative}
+.kid .bd:before,.kid .bd:after{content:'';position:absolute;top:-.9vw;width:.7vw;height:1.6vw;background:inherit;border:.2vw solid rgba(0,0,0,.25);border-radius:.5vw}
+.kid .bd:before{left:-.9vw;transform:rotate(-30deg)}.kid .bd:after{right:-.9vw;transform:rotate(30deg)}
+.kid .nm{margin-top:.2vw;background:#fff;border:.15vw solid #333;border-radius:99px;font-size:1vw;padding:0 .3vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kid.alive{animation:bob 1.6s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-.5vh)}}
+.kid.out{transform:scale(.62) rotate(8deg);filter:grayscale(.8) brightness(.95)}
+.kid.ok .nm{background:var(--ok);color:#fff}.kid.no .nm{background:var(--no);color:#fff}
+.kid .badge{position:absolute;right:-.6vw;top:-.6vw;font-size:1.8vw;z-index:2}
+#board{position:absolute;left:1.2vw;right:1.2vw;top:48.5vh;bottom:1.2vh;border:.4vw solid #2b2b3a;border-radius:2vw;background:#a7dd7b;padding:1.2vh 1.2vw;display:flex;flex-direction:column;gap:1vh}
+#panel{flex:1;min-height:0;background:linear-gradient(#ffd59a,#f6b866);border:.3vw solid #6b4320;border-radius:1.2vw;padding:1.2vh 1.5vw;display:flex;flex-direction:column;gap:1vh;overflow:hidden}
+#ctl{display:flex;gap:.8vw;flex-wrap:wrap;align-items:center}
+#ctl button{font-size:1.6vw;border:0;border-radius:1vw;padding:.6vh 1.4vw;background:#fff;color:var(--ink);box-shadow:0 .4vh 0 rgba(0,0,0,.25)}
+#ctl button.main{background:#ff8a1f;color:#fff;font-size:2vw}
+#ctl button.gold{background:var(--gold)}
+#ctl .sp{flex:1}
+#ctl small{font-size:1.4vw;color:#2c5a18}
+.head{display:flex;align-items:center;gap:1vw;font-size:1.6vw}
+.chip{background:#6b4320;color:#fff;border-radius:99px;padding:.2vh 1vw}
+.timer{margin-left:auto;font-size:3vw;color:#c22;min-width:5vw;text-align:right}
+.q{font-size:2.6vw;line-height:1.25;word-break:keep-all}
+.chs{display:grid;grid-template-columns:1fr 1fr;gap:.8vh 1vw}
+.chs div{background:#fff8ea;border-radius:1vw;padding:.6vh 1vw;font-size:2.2vw;word-break:keep-all}
+.chs div.right{background:var(--ok);color:#fff}
+.oxs{display:flex;gap:3vw;justify-content:center;font-size:6vw;line-height:1}
+.oxs span{width:9vw;text-align:center;border-radius:1.5vw;background:#fff8ea}
+.oxs span.right{background:var(--ok);color:#fff}
+.ans{font-size:2.4vw}.ans b{background:var(--ok);color:#fff;border-radius:1vw;padding:0 1vw}
+.cards{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(14vw,1fr));gap:.6vw;align-content:start}
+.card{border:.3vw solid #999;border-radius:1vw;background:#fff;padding:.3vw .5vw;font-size:1.3vw;display:flex;align-items:center;gap:.4vw;min-height:5.5vh;text-align:left;color:var(--ink)}
+.card .t{flex:1;font-size:1.7vw;word-break:break-all}
+.card img{height:6vh;max-width:9vw;background:#fff}
+.card.ok{border-color:var(--ok);background:#e4f8ea}.card.no{border-color:var(--no);background:#ffe8ea}.card.unk{border-color:#e0a000;background:#fff6d4}
+.card .m{font-size:2vw}
+.big{flex:1;display:flex;align-items:center;justify-content:center;gap:3vw;text-align:center}
+.big h1{font-weight:400;font-size:4.5vw;margin:0}.big p{font-size:2vw;margin:.6vh 0}
+.qr{width:22vh;height:22vh;background:#fff;border-radius:1vw;padding:.5vw;flex:none}
+.qr svg{width:100%;height:100%;display:block}
+#toast{position:absolute;left:50%;top:40vh;transform:translate(-50%,-50%) scale(0);background:#fff;border:.4vw solid #2b2b3a;border-radius:2vw;padding:2vh 3vw;font-size:3.5vw;z-index:9;transition:transform .3s;text-align:center;pointer-events:none}
+#toast.on{transform:translate(-50%,-50%) scale(1)}
+#conn{position:absolute;right:2vw;top:2vh;font-size:1.4vw;background:#fff;border-radius:99px;padding:0 1vw;z-index:5}
+#conn:empty{display:none}
+.confetti{position:absolute;top:-5vh;font-size:3vw;z-index:8;animation:drop 3s linear forwards;pointer-events:none}
+@keyframes drop{to{transform:translateY(110vh) rotate(720deg)}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <svg class="bg" viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 30 Q250 90 500 40 Q750 90 1000 30" fill="none" stroke="#555" stroke-width="2"/>
+    <g id="flags"></g>
+    <rect x="497" y="40" width="6" height="250" fill="#c9a24a"/>
+  </svg>
+  <svg id="bell" viewBox="0 0 100 100" aria-hidden="true">
+    <defs><linearGradient id="gg" x1="0" x2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset=".5" stop-color="#ffc928"/><stop offset="1" stop-color="#d89a00"/></linearGradient></defs>
+    <rect x="44" y="0" width="12" height="10" rx="3" fill="#b07a00"/>
+    <path d="M50 8 C28 8 24 30 22 52 C20 68 12 74 10 80 L90 80 C88 74 80 68 78 52 C76 30 72 8 50 8Z" fill="url(#gg)" stroke="#9a6a00" stroke-width="2"/>
+    <ellipse cx="38" cy="34" rx="5" ry="14" fill="#fff6c8" opacity=".7"/>
+    <circle cx="50" cy="88" r="7" fill="#d89a00"/>
+  </svg>
+  <div class="bench" style="top:39%"></div>
+  <div class="bench" style="top:69%"></div>
+  <div class="outzone"><span>탈락석</span></div>
+  <div id="kids"></div>
+  <div id="conn"></div>
+</div>
+<div id="board"><div id="panel"></div><div id="ctl"></div></div>
+<div id="toast"></div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const COLORS = ['#ff7b7b', '#ffb84d', '#ffe066', '#7ddc6b', '#5cc8ff', '#8a8cff', '#d58cff', '#ff8cc6', '#4fd1b5', '#c9a27a'];
+const TIME = { ox: 15, c: 20, w: 40 };
+const CIRC = ['①', '②', '③', '④'];
+
+// 깃발 줄
+$('#flags').innerHTML = Array.from({ length: 22 }, (_, i) => { const x = 20 + i * 44.5, y = 30 + 50 * Math.sin(Math.PI * ((x % 500) / 500)) * .9;
+  return `<path d="M${x - 14} ${y} L${x + 14} ${y} L${x} ${y + 34}Z" fill="${COLORS[i % COLORS.length]}"/>`; }).join('');
+
+// ---------- 연결 ----------
+let room = localStorage.getItem('golden-room');
+if (!room) { room = String(100000 + Math.floor(Math.random() * 900000)); localStorage.setItem('golden-room', room); }
+const ROOM = 'rooms/' + room;
+const players = {};    // sid → {name, ani, at, ans, joined}
+NET.on(ROOM + '/k', all => { for (const [sid, p] of Object.entries(all)) if (p && p.name) players[sid] = { ...p, seen: Date.now() }; dirty = true; });
+NET.onError = msg => { $('#conn').textContent = '⚠️ ' + msg; };
+NET.join(room, true);
+const tabletUrl = () => new URL('tablet.html', location.href).href.split('?')[0] + `?room=${room}${NET.mode === 'local' ? '&local' : ''}`;
+
+// ---------- 게임 상태 ----------
+const G = { phase: 'lobby', idx: -1, no: 0, item: null, k: 0, left: 0, out: new Set(), marks: {}, snap: {}, chs: null, msg: '' };
+const TOTAL = QUESTIONS.filter(q => !q.revive).length;
+let dirty = true;
+const kind = it => it.ox ? 'ox' : it.c ? 'c' : 'w';
+const answerOf = it => it.ox || (it.c ? it.c[0] : it.a);
+const list = () => Object.entries(players).sort((a, b) => a[1].joined - b[1].joined).map(([sid, p]) => ({ sid, ...p }));
+const alive = () => list().filter(p => !G.out.has(p.sid));
+const norm = s => String(s).toLowerCase().replace(/[\s.,!?~'"()·\-]/g, '');
+
+function grade(it, ans) {
+  if (!ans) return false;
+  if (ans.img) return null;   // 손글씨는 선생님이 봐요
+  const t = norm(ans.t || '');
+  return [answerOf(it), ...(it.ok || [])].some(a => norm(a) === t);
+}
+
+function publish() {
+  const s = { phase: G.phase, no: G.no, total: TOTAL, k: G.k, left: G.left, out: [...G.out], title: G.title || '' };
+  if (G.item) Object.assign(s, { lv: G.item.lv, q: G.item.q, kind: kind(G.item), c: G.chs, final: !!G.item.final });
+  if (G.phase === 'check' || G.phase === 'result') s.ans = answerOf(G.item);
+  if (G.phase === 'result') s.res = G.marks;
+  if (G.phase === 'end') s.win = alive().map(p => p.sid);
+  NET.set(ROOM + '/s', s);
+}
+
+function shuffle(a) { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+function next() {
+  G.idx++;
+  const it = QUESTIONS[G.idx];
+  if (!it) return finish();
+  if (it.revive) { G.phase = 'revive'; G.title = it.revive; G.item = null; sound('revive'); return redraw(); }
+  G.item = it; G.no++; G.k = Date.now(); G.left = TIME[kind(it)]; G.marks = {}; G.snap = {};
+  G.chs = it.c ? shuffle(it.c) : null;
+  G.phase = 'q'; sound('q'); redraw();
+}
+function closeQ() {
+  for (const p of list()) { const a = p.ans && p.ans.k === G.k ? p.ans : null; G.snap[p.sid] = a; G.marks[p.sid] = grade(G.item, a); }
+  G.phase = 'check'; sound('stop'); redraw();
+}
+function confirmOut() {
+  const al = alive();
+  if (al.some(p => G.marks[p.sid] === null)) return toast('🟡 노란 카드를 눌러<br>맞음·틀림을 정해 주세요');
+  const wrong = al.filter(p => !G.marks[p.sid]);
+  G.msg = '';
+  if (al.length && wrong.length === al.length) G.msg = '😱 모두 틀렸어요! 이번 문제는 모두 살아남아요';
+  else wrong.forEach(p => G.out.add(p.sid));
+  G.phase = 'result';
+  ringBell(); if (wrong.length && !G.msg) setTimeout(() => sound('fall'), 700);
+  redraw();
+}
+function reviveAll() { G.out.clear(); sound('revive'); toast('✨ 모두 부활! ✨'); redraw(); }
+function finish() {
+  G.phase = 'end'; G.item = null; redraw();
+  ringBell(true); for (let i = 0; i < 40; i++) setTimeout(confetti, i * 80);
+}
+
+// ---------- 그리기 ----------
+function redraw() { dirty = true; drawPanel(); drawCtl(); drawKids(); }
+
+function qHead(extra = '') {
+  const it = G.item;
+  return `<div class="head"><span class="chip">${it.final ? '🔔 마지막 문제' : it.lv + '단계'}</span><span>${G.no} / ${TOTAL}</span>
+    <span>${{ ox: '⭕ OX', c: '🔢 사지선다', w: '✏️ 직접 쓰기' }[kind(it)]}</span>${extra}</div><div class="q">${esc(it.q)}</div>`;
+}
+function choicesHtml(show) {
+  const it = G.item, ans = answerOf(it);
+  if (it.ox) return `<div class="oxs">${['O', 'X'].map(o => `<span class="${show && o === ans ? 'right' : ''}">${o === 'O' ? '⭕' : '❌'}</span>`).join('')}</div>`;
+  if (it.c) return `<div class="chs">${G.chs.map((c, i) => `<div class="${show && c === ans ? 'right' : ''}">${CIRC[i]} ${esc(c)}</div>`).join('')}</div>`;
+  return '';
+}
+function ansText(it, a) {
+  if (!a) return '<span class="t" style="color:#999">안 씀</span>';
+  if (a.img) return `<img src="${a.img}" alt="손글씨 답">`;
+  const t = it.c ? (CIRC[G.chs.indexOf(a.t)] || '') + ' ' + a.t : a.t === 'O' ? '⭕' : a.t === 'X' ? '❌' : a.t;
+  return `<span class="t">${esc(t)}</span>`;
+}
+
+function drawPanel() {
+  const P = G.phase, el = $('#panel');
+  if (P === 'lobby') {
+    const url = tabletUrl(), qr = typeof qrcode === 'undefined' ? '' : (() => { const q = qrcode(0, 'M'); q.addData(url); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); })();
+    el.innerHTML = `<div class="big"><a class="qr" href="${url}" target="_blank">${qr}</a>
+      <div><h1>🔔 ${esc(GAME_TITLE)}</h1><p>📱 태블릿으로 QR을 찍고 들어와요</p><p>방 번호 <b>${room}</b> · 들어온 친구 <b id="joinedN">0</b>명</p></div></div>`;
+    return;
+  }
+  if (P === 'q') {
+    el.innerHTML = qHead(`<span class="timer" id="timer"></span>`) + choicesHtml(false) + `<div style="font-size:1.6vw;margin-top:auto">✍️ 답을 낸 친구 <b id="sent">0</b> / ${alive().length}명</div>`;
+    return;
+  }
+  if (P === 'check') {
+    const it = G.item, al = alive();
+    el.innerHTML = qHead() + `<div class="ans">정답: <b>${esc(answerOf(it) === 'O' ? '⭕' : answerOf(it) === 'X' ? '❌' : answerOf(it))}</b> <small style="font-size:1.4vw">· 카드를 누르면 맞음 ↔ 틀림이 바뀌어요</small></div>
+      <div class="cards">${al.map(p => { const m = G.marks[p.sid];
+        return `<button class="card ${m === true ? 'ok' : m === false ? 'no' : 'unk'}" data-sid="${p.sid}"><span>${p.ani}<br>${esc(p.name)}</span>${ansText(it, G.snap[p.sid])}<span class="m">${m === true ? '✅' : m === false ? '❌' : '❓'}</span></button>`; }).join('')}</div>`;
+    return;
+  }
+  if (P === 'result') {
+    const al = alive().length, outNow = list().filter(p => G.out.has(p.sid) && G.marks[p.sid] === false).length;
+    el.innerHTML = qHead() + choicesHtml(true) + (G.item.c || G.item.ox ? '' : `<div class="ans">정답: <b>${esc(answerOf(G.item))}</b></div>`) +
+      `<div class="ans" style="margin-top:auto">${G.msg || `살아남은 친구 <b>${al}명</b>` + (al === 1 ? ' · 🏆 마지막 한 명! 골든벨까지 도전!' : '')}</div>`;
+    return;
+  }
+  if (P === 'revive') {
+    el.innerHTML = `<div class="big"><div><h1>✨ ${esc(G.title)} 찬스! ✨</h1><p>탈락한 친구 ${G.out.size}명이 다시 무대에 올라와요!</p></div></div>`;
+    return;
+  }
+  if (P === 'end') {
+    const w = alive();
+    el.innerHTML = `<div class="big"><div><h1>🔔 골든벨을 울렸어요! 🔔</h1><p style="font-size:2.6vw">${w.length ? w.map(p => p.ani + ' ' + esc(p.name)).join(' · ') : '모두 정말 잘했어요!'}</p></div></div>`;
+  }
+}
+
+function drawCtl() {
+  const P = G.phase, b = (id, t, cls = '') => `<button id="${id}" class="${cls}">${t}</button>`;
+  let h = '';
+  if (P === 'lobby') h = b('bStart', '🔔 시작!', 'main') + `<small>모두 들어오면 시작을 눌러요</small>`;
+  if (P === 'q') h = b('bClose', '⏹ 마감', 'main') + b('bMore', '⏱ +10초');
+  if (P === 'check') h = b('bOut', '🔔 정답 공개 · 탈락!', 'main') + b('bAllOk', '✅ 모두 맞음') + `<small>✅ ${alive().filter(p => G.marks[p.sid] === true).length} · ❌ ${alive().filter(p => G.marks[p.sid] === false).length}</small>`;
+  if (P === 'result') h = b('bNext', G.idx + 1 >= QUESTIONS.length ? '🏆 시상식' : '▶ 다음 문제', 'main');
+  if (P === 'revive') h = b('bRevive', '✨ 모두 부활!', 'main gold') + b('bNext', '▶ 다음 문제');
+  if (P === 'end') h = b('bBell', '🔔 한 번 더 울리기', 'gold');
+  if (P !== 'lobby' && P !== 'end') h += `<span class="sp"></span>` + b('bRevive2', '✨ 부활') + b('bSkip', '⏭ 건너뛰기') + b('bFin', '🏆 끝내기');
+  $('#ctl').innerHTML = h;
+}
+$('#ctl').onclick = e => {
+  const id = e.target.closest('button') && e.target.closest('button').id; if (!id) return;
+  audio();
+  if (id === 'bStart') { if (!list().length) return toast('아직 아무도 없어요'); next(); }
+  if (id === 'bClose') closeQ();
+  if (id === 'bMore') { G.left += 10; dirty = true; }
+  if (id === 'bOut') confirmOut();
+  if (id === 'bAllOk') { alive().forEach(p => G.marks[p.sid] = true); redraw(); }
+  if (id === 'bNext' || id === 'bSkip') next();
+  if (id === 'bRevive' || id === 'bRevive2') reviveAll();
+  if (id === 'bFin') { if (confirm('게임을 끝내고 시상식을 할까요?')) finish(); }
+  if (id === 'bBell') { ringBell(true); for (let i = 0; i < 30; i++) setTimeout(confetti, i * 80); }
+};
+$('#panel').onclick = e => {
+  const c = e.target.closest('.card'); if (!c || G.phase !== 'check') return;
+  const m = G.marks[c.dataset.sid]; G.marks[c.dataset.sid] = m !== true; sound('tap'); redraw();
+};
+
+function drawKids() {
+  const box = $('#kids'), all = list(), al = all.filter(p => !G.out.has(p.sid)), outs = all.filter(p => G.out.has(p.sid));
+  const pos = {};
+  const half = Math.ceil(al.length / 2);
+  al.forEach((p, i) => { const row = i < half ? 0 : 1, n = row ? al.length - half : half, j = row ? i - half : i;
+    pos[p.sid] = [n === 1 ? 50 : 10 + 80 * (j + .5) / n, row ? 49 : 19]; });
+  outs.forEach((p, i) => pos[p.sid] = [3 + 94 * (i + .5) / Math.max(outs.length, 12), 84]);
+  for (const p of all) {
+    let el = box.querySelector(`[data-sid="${p.sid}"]`);
+    if (!el) {
+      el = document.createElement('div'); el.className = 'kid'; el.dataset.sid = p.sid;
+      el.style.left = pos[p.sid][0] + '%'; el.style.top = '-20%';
+      el.innerHTML = `<div class="hd"></div><div class="bd" style="background:${COLORS[[...p.sid].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length]}"></div><div class="nm"></div><div class="badge"></div>`;
+      box.appendChild(el); el.offsetWidth;
+    }
+    el.querySelector('.hd').textContent = p.ani; el.querySelector('.nm').textContent = p.name;
+    const isOut = G.out.has(p.sid), m = G.marks[p.sid];
+    el.className = 'kid ' + (isOut ? 'out' : 'alive') + (!isOut && (G.phase === 'check' || G.phase === 'result') ? (m === true ? ' ok' : m === false ? ' no' : '') : '');
+    const sent = G.phase === 'q' && p.ans && p.ans.k === G.k && !isOut;
+    el.querySelector('.badge').textContent = sent ? '✋' : '';
+    el.style.left = pos[p.sid][0] + '%'; el.style.top = pos[p.sid][1] + '%';
+  }
+  box.querySelectorAll('.kid').forEach(el => { if (!players[el.dataset.sid]) el.remove(); });
+}
+
+// ---------- 소리·효과 ----------
+let AC = null;
+function audio() { if (!AC) try { AC = new AudioContext(); } catch (_) {} if (AC && AC.state === 'suspended') AC.resume(); }
+function tone(f, d, type = 'sine', vol = .15, when = 0) {
+  if (!AC) return; const t = AC.currentTime + when, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + d);
+  o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d);
+}
+function sound(k) {
+  if (k === 'q') [523, 659, 784].forEach((f, i) => tone(f, .25, 'triangle', .12, i * .1));
+  if (k === 'tick') tone(1000, .05, 'square', .04);
+  if (k === 'stop') tone(330, .4, 'square', .08);
+  if (k === 'tap') tone(700, .06, 'triangle', .1);
+  if (k === 'fall') [600, 500, 400, 300, 200].forEach((f, i) => tone(f, .15, 'sawtooth', .05, i * .08));
+  if (k === 'revive') [392, 523, 659, 784, 1047].forEach((f, i) => tone(f, .3, 'triangle', .12, i * .09));
+}
+function ringBell(long) {   // 댕~ 댕~ 댕~
+  $('#bell').classList.remove('ring'); void $('#bell').offsetWidth; $('#bell').classList.add('ring');
+  for (let i = 0; i < (long ? 5 : 3); i++) [[880, .25], [1320, .12], [2200, .05]].forEach(([f, v]) => tone(f, 1.6, 'sine', v, i * .55));
+}
+function confetti() {
+  const c = document.createElement('div'); c.className = 'confetti';
+  c.textContent = ['🎉', '✨', '🔔', '⭐', '🎊'][Math.floor(Math.random() * 5)];
+  c.style.left = Math.random() * 100 + 'vw'; c.style.animationDuration = 2 + Math.random() * 2 + 's';
+  document.body.appendChild(c); setTimeout(() => c.remove(), 4500);
+}
+let toastT = 0;
+function toast(h) { const t = $('#toast'); t.innerHTML = h; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1800); }
+
+// ---------- 시계 ----------
+let lastSec = Date.now();
+setInterval(() => {
+  const now = Date.now();
+  if (G.phase === 'q' && now - lastSec >= 1000) {
+    lastSec = now; G.left--; dirty = true;
+    if (G.left <= 5 && G.left > 0) sound('tick');
+    if (G.left <= 0) closeQ();
+  }
+  if (G.phase !== 'q') lastSec = now;
+  if (G.phase === 'lobby') for (const [sid, p] of Object.entries(players)) if (now - p.seen > 15000) { delete players[sid]; dirty = true; }
+  if (dirty) {
+    dirty = false; publish(); drawKids();
+    if ($('#timer')) $('#timer').textContent = '⏱ ' + G.left;
+    if ($('#sent')) $('#sent').textContent = alive().filter(p => p.ans && p.ans.k === G.k).length;
+    if ($('#joinedN')) $('#joinedN').textContent = list().length;
+  }
+  $('#conn').textContent = NET.error ? '⚠️ ' + NET.error : NET.connected ? '' : '연결하는 중…';
+}, 200);
+redraw();
+</script>
+</body>
+</html>

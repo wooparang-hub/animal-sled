@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>도전! 과학 골든벨 - 내 화면</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="net.js"></script>
+<style>
+:root{--bg:#3a8fd6;--gold:#ffc928;--ink:#3a2410;--ok:#2fbf5b;--no:#ff4d5e}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;color:#fff;font-family:Jua,'Malgun Gothic',sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+body{background:var(--bg);display:flex;flex-direction:column;padding:2.5vmin;gap:2vmin}
+button,input{font-family:inherit}
+#top{display:flex;align-items:center;gap:2vmin;font-size:5vmin}
+#conn{margin-left:auto;font-size:3.4vmin;background:rgba(255,255,255,.2);border-radius:99px;padding:.6vmin 2vmin}
+main{flex:1;min-height:0;display:flex;flex-direction:column;gap:2vmin}
+.panel{background:#fff;color:var(--ink);border-radius:3vmin;padding:3vmin;box-shadow:0 1vmin 0 rgba(0,0,0,.25)}
+.wait{flex:1;display:grid;place-content:center;text-align:center;gap:2vmin}
+.wait .em{font-size:20vmin;line-height:1}
+.wait h1{font-weight:400;font-size:8vmin;margin:0;word-break:keep-all;line-height:1.2}
+.wait p{font-size:4.5vmin;color:#6a5a4a;margin:0;word-break:keep-all}
+.join{flex:1;display:flex;flex-direction:column;gap:2vmin;overflow:auto}
+.join h1{margin:0;font-weight:400;font-size:6vmin}
+.join input{font-size:6vmin;padding:1.5vmin 3vmin;border-radius:2vmin;border:.6vmin solid #cde;width:100%;color:var(--ink)}
+.anis{display:grid;grid-template-columns:repeat(6,1fr);gap:1.5vmin}
+.anis button{font-size:8vmin;border:.6vmin solid transparent;border-radius:2vmin;background:#eef6ff;padding:1vmin 0;line-height:1.2}
+.anis button.on{border-color:#ff8a1f;background:#fff3c4}
+.go{font-size:6.5vmin;border:0;border-radius:2.5vmin;padding:2vmin;background:var(--gold);color:var(--ink);box-shadow:0 1vmin 0 #b8901a}
+.go:disabled{opacity:.4}
+.qbox{font-size:5vmin;line-height:1.3;word-break:keep-all}
+.qbox small{display:block;font-size:3.6vmin;color:#a06a20}
+.left{float:right;color:#d22;font-size:5vmin}
+.oxs{flex:1;display:flex;gap:3vmin}
+.oxs button{flex:1;font-size:26vmin;border:0;border-radius:4vmin;background:#fff;box-shadow:0 1.2vmin 0 rgba(0,0,0,.25)}
+.chs{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:2.5vmin}
+.chs button{font-size:5.5vmin;border:0;border-radius:3vmin;background:#fff;color:var(--ink);padding:2vmin;word-break:keep-all;box-shadow:0 1vmin 0 rgba(0,0,0,.25)}
+.oxs button.on,.chs button.on{background:var(--gold);outline:1vmin solid #ff8a1f}
+.write{flex:1;min-height:0;display:flex;flex-direction:column;gap:2vmin}
+.tabs{display:flex;gap:2vmin}
+.tabs button{flex:1;font-size:4.5vmin;border:0;border-radius:2vmin;padding:1.2vmin;background:rgba(255,255,255,.3);color:#fff}
+.tabs button.on{background:#fff;color:var(--ink)}
+canvas{flex:1;min-height:0;width:100%;background:#fff;border-radius:3vmin;touch-action:none}
+.write input{font-size:9vmin;padding:2vmin 3vmin;border-radius:3vmin;border:0;color:var(--ink);text-align:center}
+.row{display:flex;gap:2vmin}
+.row button{font-size:5.5vmin;border:0;border-radius:2.5vmin;padding:1.6vmin;flex:1}
+.clear{background:#fff;color:var(--ink)}
+.send{background:var(--gold);color:var(--ink);box-shadow:0 1vmin 0 #b8901a;flex:2!important}
+.note{text-align:center;font-size:4.5vmin;min-height:6vmin}
+.outtag{background:#777;border-radius:99px;padding:.5vmin 2vmin;font-size:3.6vmin;text-align:center}
+.change{font-size:4vmin;color:#e8f4ff;background:none;border:0;text-decoration:underline}
+</style>
+</head>
+<body>
+<div id="top"><span id="me">🔔 과학 골든벨</span><span id="conn">연결하는 중…</span></div>
+<main id="main"></main>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const ANIS = ['🐶', '🐱', '🐰', '🦊', '🐻', '🐼', '🐨', '🐯', '🦁', '🐮', '🐷', '🐸', '🐵', '🐧', '🐹', '🦄', '🐙', '🦖'];
+const CIRC = ['①', '②', '③', '④'];
+const room = new URLSearchParams(location.search).get('room');
+const store = NET.mode === 'local' ? sessionStorage : localStorage;   // 한 컴퓨터 탭끼리 시험할 때는 탭마다 다른 아이
+const saved = JSON.parse(store.getItem('golden-me') || '{}');
+const my = { sid: saved.sid || Math.random().toString(36).slice(2), name: saved.name || '', ani: saved.ani || '', joined: saved.joined || Date.now(), at: Date.now(), ans: null };
+let st = null, dirty = true, screenKey = '', mode = 'pen';
+
+const wait = (em, h, p) => `<div class="panel wait"><div class="em">${em}</div><h1>${h}</h1><p>${p}</p></div>`;
+function show(key, html) { if (key === screenKey) return false; screenKey = key; $('#main').innerHTML = html; return true; }
+function save() { store.setItem('golden-me', JSON.stringify({ sid: my.sid, name: my.name, ani: my.ani, joined: my.joined })); }
+function submit(a) { my.ans = { k: st.k, ...a }; dirty = true; if (navigator.vibrate) navigator.vibrate(30); }
+const mine = () => my.ans && st && my.ans.k === st.k ? my.ans : null;
+
+// ---------- 이름·동물 ----------
+function joinScreen() {
+  screenKey = 'join';
+  let ani = my.ani || ANIS[Math.floor(Math.random() * ANIS.length)];
+  $('#main').innerHTML = `<div class="panel join">
+    <h1>✏️ 내 이름</h1><input id="nm" maxlength="5" placeholder="이름" value="${esc(my.name)}" autocomplete="off">
+    <h1>🐾 내 동물</h1><div class="anis">${ANIS.map(a => `<button data-a="${a}" class="${a === ani ? 'on' : ''}">${a}</button>`).join('')}</div>
+    <button class="go" id="enter">들어가기 ▶</button></div>`;
+  const nm = $('#nm'), btn = $('#enter');
+  const upd = () => { btn.disabled = !nm.value.trim(); }; nm.oninput = upd; upd();
+  $('.anis').onclick = e => { const b = e.target.closest('button'); if (!b) return; ani = b.dataset.a; document.querySelectorAll('.anis button').forEach(x => x.classList.toggle('on', x === b)); };
+  btn.onclick = () => { my.name = nm.value.trim().slice(0, 5); my.ani = ani; save(); dirty = true; screenKey = ''; render(); };
+}
+
+// ---------- 손글씨 ----------
+function setupPen() {
+  const cv = $('canvas'); if (!cv) return;
+  const r = cv.getBoundingClientRect(); cv.width = r.width; cv.height = r.height;
+  const g = cv.getContext('2d'); g.lineWidth = Math.max(5, r.width / 70); g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#222';
+  let down = false;
+  const pt = e => [e.clientX - r.left, e.clientY - r.top];
+  cv.onpointerdown = e => { down = true; cv.setPointerCapture(e.pointerId); g.beginPath(); g.moveTo(...pt(e)); g.lineTo(...pt(e)); g.stroke(); cv.dataset.ink = 1; };
+  cv.onpointermove = e => { if (!down) return; g.lineTo(...pt(e)); g.stroke(); };
+  cv.onpointerup = cv.onpointercancel = () => { down = false; };
+}
+function penImage() {   // 작게 줄여서 보내요
+  const cv = $('canvas'), w = 320, h = Math.round(320 * cv.height / cv.width), o = document.createElement('canvas');
+  o.width = w; o.height = h; const g = o.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(cv, 0, 0, w, h);
+  return o.toDataURL('image/jpeg', .6);
+}
+
+// ---------- 화면 ----------
+function render() {
+  if (!my.name) return screenKey === 'join' ? null : joinScreen();
+  $('#me').textContent = `${my.ani} ${my.name}`;
+  if (!st) return show('conn', wait('📡', 'TV와 연결하는 중…', 'TV 화면이 켜져 있는지 확인해요'));
+  $('#conn').textContent = st.no ? `${st.no} / ${st.total}` : '✅ 연결됐어요';
+  const P = st.phase, isOut = st.out.includes(my.sid);
+  if (P === 'lobby') return show('lobby', wait(my.ani, '들어왔어요!', 'TV 무대에 내 동물이 보이나요?<br>선생님이 시작할 때까지 기다려요') + `<button class="change" onclick="joinScreen()">이름·동물 바꾸기</button>`);
+  if (P === 'revive') return show('rv' + st.title + isOut, wait('✨', `${esc(st.title)} 찬스!`, isOut ? '다시 무대에 올라갈 수 있어요!<br>TV를 봐요' : '탈락한 친구들이 돌아와요!'));
+  if (P === 'end') return show('end', st.win.includes(my.sid) ? wait('🏆', '골든벨을 울렸어요!', '끝까지 살아남았어요! 정말 대단해요') : wait('👏', '수고했어요!', 'TV에서 골든벨 주인공을 축하해 줘요'));
+  const head = `<div class="panel qbox"><span class="left" id="left"></span><small>${st.final ? '🔔 마지막 문제' : st.lv + '단계'} · ${st.no}번${isOut ? ' · 연습으로 풀어요' : ''}</small>${esc(st.q)}</div>`;
+  if (P === 'q') {
+    const a = mine();
+    if (st.kind === 'ox') { if (show('q' + st.k, head + `<div class="oxs"><button data-v="O">⭕</button><button data-v="X">❌</button></div><div class="note"></div>`)) {} }
+    else if (st.kind === 'c') { show('q' + st.k, head + `<div class="chs">${st.c.map((c, i) => `<button data-v="${esc(c)}">${CIRC[i]} ${esc(c)}</button>`).join('')}</div><div class="note"></div>`); }
+    else if (show('q' + st.k + mode, head + `<div class="write"><div class="tabs"><button data-m="pen" class="${mode === 'pen' ? 'on' : ''}">✍️ 손으로 쓰기</button><button data-m="key" class="${mode === 'key' ? 'on' : ''}">⌨️ 글자 치기</button></div>
+        ${mode === 'pen' ? '<canvas></canvas>' : '<input id="tx" maxlength="20" autocomplete="off" placeholder="답을 써요">'}
+        <div class="row">${mode === 'pen' ? '<button class="clear" id="clr">🧽 지우기</button>' : ''}<button class="send" id="snd">✋ 답 내기</button></div></div><div class="note"></div>`)) {
+      if (mode === 'pen') setupPen(); else { const tx = $('#tx'); if (a && a.t) tx.value = a.t; tx.onkeydown = e => { if (e.key === 'Enter') $('#snd').click(); }; }
+    }
+    document.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', !!a && a.t === b.dataset.v));
+    $('.note').textContent = a ? '✋ 답을 냈어요! 시간 안에는 바꿔도 돼요' : '';
+    $('#left').textContent = '⏱ ' + st.left;
+    return;
+  }
+  if (P === 'check') return show('ck' + st.k, wait('🧐', '선생님이 답을 보고 있어요', mine() ? '두근두근… TV를 봐요!' : '이번에는 답을 못 냈어요'));
+  if (P === 'result') {
+    const r = st.res[my.sid], good = r === true;
+    return show('rs' + st.k + isOut, good ? wait('🎉', '정답!', `정답은 <b>${esc(st.ans)}</b>` + (isOut ? '<br>(연습이지만 잘했어요!)' : '<br>다음 문제도 살아남자!'))
+      : isOut ? wait('😢', '탈락석에서 응원해요', `정답은 <b>${esc(st.ans)}</b><br>부활 찬스를 기다려요! 계속 연습으로 풀 수 있어요`)
+      : wait('😅', '살아남았어요!', `정답은 <b>${esc(st.ans)}</b><br>모두 틀려서 모두 살았어요!`));
+  }
+}
+
+$('#main').addEventListener('click', e => {
+  if (!st || st.phase !== 'q') return;
+  const v = e.target.closest('[data-v]'), m = e.target.closest('[data-m]');
+  if (v) { submit({ t: v.dataset.v }); render(); }
+  if (m) { mode = m.dataset.m; render(); }
+  if (e.target.id === 'clr') { const cv = $('canvas'); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); delete cv.dataset.ink; }
+  if (e.target.id === 'snd') {
+    if (mode === 'pen') { if (!$('canvas').dataset.ink) return; submit({ img: penImage() }); }
+    else { const t = $('#tx').value.trim(); if (!t) return; submit({ t }); }
+    render();
+  }
+});
+let wl = null;
+document.addEventListener('click', () => { if (!wl && navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { wl = l; l.onrelease = () => wl = null; }).catch(() => {}); });
+
+// ---------- 시작 ----------
+if (!room) $('#main').innerHTML = wait('🙈', 'QR 코드를 다시 찍어 주세요', 'TV 화면의 QR 코드를 찍으면 들어올 수 있어요');
+else {
+  save(); render();
+  NET.onError = () => { $('#conn').textContent = '⚠️ 연결이 안 돼요'; };
+  NET.on(`rooms/${room}/s`, v => { st = v; render(); });
+  NET.join(room, false);
+  setInterval(() => {
+    if (!my.name) return;
+    if (Date.now() - my.at > 3000) { my.at = Date.now(); dirty = true; }   // 3초마다 "저 여기 있어요"
+    if (dirty) { dirty = false; NET.set(`rooms/${room}/k/${my.sid}`, { ...my }); }
+  }, 200);
+}
+</script>
+</body>
+</html>
