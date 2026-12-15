@@ -44,7 +44,7 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--blue);outline-o
 #roomTag b{font-size:26px;color:#ffd84d;letter-spacing:2px}
 #hint{white-space:nowrap;font-size:18px;color:#ffd84d}
 .tog{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:16px}
-#lvDots{color:#ff5a4e;letter-spacing:2px;font-size:18px}
+#stageTag{font-size:20px;color:#ffd84d}
 #lobby{position:absolute;top:16px;left:16px;width:min(320px,38vw);max-height:calc(100% - 120px);overflow:auto;background:var(--paper);border-radius:24px;padding:16px;box-shadow:0 8px 0 rgba(0,0,0,.15);text-align:center}
 #lobby h2{margin:0;font-size:25px;line-height:1.15}
 #qr{background:#fff;border-radius:14px;padding:8px;margin:10px auto;width:min(230px,100%)}
@@ -82,8 +82,8 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--blue);outline-o
 #status small{display:block;font-size:15px;opacity:.8;margin-top:2px}
 #myCandy{text-align:center;font-size:22px}
 #cupWrap{flex:1;display:grid;place-items:center;min-height:0}
-#cups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;width:min(88vw,380px,56vh);aspect-ratio:1;background:#22357a;border:5px solid #d9b45a;border-radius:24px;padding:14px}
-#cups button{background:var(--mint);color:var(--ink);border-radius:28px 28px 16px 16px;font-size:clamp(30px,10vw,48px);box-shadow:0 6px 0 #4d8b7b;position:relative}
+#cups{display:grid;gap:10px;width:min(92vw,420px);background:#22357a;border:5px solid #d9b45a;border-radius:24px;padding:14px}
+#cups button{background:var(--mint);color:var(--ink);border-radius:28px 28px 16px 16px;font-size:clamp(28px,9vw,48px);min-height:min(26vw,110px);box-shadow:0 6px 0 #4d8b7b;position:relative}
 #cups button.on{background:#ffd84d;box-shadow:0 6px 0 #c89b45,0 0 0 5px #fff}
 #cups button[disabled]{opacity:.55}
 body.win #play{background:#ffd84d}
@@ -121,7 +121,7 @@ body.lose #play{background:#c9c2b8}
   </div>
   <div id="bar">
     <div id="roomTag">방 <b id="codeTag">----</b></div>
-    <label class="tog">섞기 <input type="range" id="lv" min="1" max="5" step="1" style="width:110px"><span id="lvDots"></span></label>
+    <div id="stageTag" class="tog"></div>
     <div class="sp"></div>
     <div id="hint"></div>
     <div id="ctrl" style="display:flex;gap:10px;align-items:center"></div>
@@ -361,11 +361,11 @@ function cleanName(n) { n = String(n || '').replace(/[<>&"'`\u0000-\u001f]/g, ''
 function uniqueName(n, pid) { let name = n, i = 2; const taken = new Set([...H.players.values()].filter(p => p.pid !== pid).map(p => p.name)); while (taken.has(name)) name = n + (i++); return name; }
 
 /* ---------- 컵과 사탕 그리기 ---------- */
-// (x,y)=컵 바닥 가운데, w=바닥 반폭, h=높이, lift=들린 높이(px)
-function drawCup(c, x, y, w, h, label, lift) {
+// (x,y)=컵 바닥 가운데, w=바닥 반폭, h=높이, lift=들린 높이(px), tilt=기울기
+function drawCup(c, x, y, w, h, label, lift, tilt) {
   c.save();
   el(c, x, y, w * 1.05 * (1 - Math.min(.4, lift / h * .3)), w * .28, 'rgba(0,0,0,.28)');
-  c.translate(x, y - lift); c.lineWidth = Math.max(1.5, w * .04); c.strokeStyle = '#3c6f62';
+  c.translate(x, y - lift); if (tilt) c.rotate(tilt); c.lineWidth = Math.max(1.5, w * .04); c.strokeStyle = '#3c6f62';
   const tw = w * .66, g = c.createLinearGradient(-w, 0, w, 0);
   g.addColorStop(0, '#5f9e8e'); g.addColorStop(.35, '#9ad3c2'); g.addColorStop(1, '#5a9787');
   c.beginPath(); c.moveTo(-w, 0); c.quadraticCurveTo(-w, -h * .1, -w * .96, -h * .16); c.lineTo(-tw, -h * .9); c.quadraticCurveTo(0, -h * 1.02, tw, -h * .9); c.lineTo(w * .96, -h * .16); c.quadraticCurveTo(w, -h * .1, w, 0);
@@ -387,20 +387,19 @@ function drawCandy(c, x, y, r) {
 }
 
 /* ---------- 소리 ---------- */
-function sfxSwish() { if (!AX) return; const t = AX.currentTime; noise(t, .18, .25, fxGain, 'bandpass', 900 + Math.random() * 500, 2); }
+function sfxSwish() { if (!AX) return; const t = AX.currentTime; noise(t, .22, .16, fxGain, 'bandpass', 700 + Math.random() * 400, 1.5); }
 function sfxPop() { if (!AX) return; const t = AX.currentTime; osc('sine', 500, t, .12, .35, fxGain, {to:1100, toT:.1}); }
 function sfxDing() { if (!AX) return; const t = AX.currentTime; osc('sine', 1568, t, .6, .3, fxGain); osc('sine', 2093, t + .08, .5, .2, fxGain); }
 function sfxDrum() { if (!AX) return; const t = AX.currentTime; for (let i = 0; i < 22; i++) noise(t + i * .065, .06, .18 + i * .012, fxGain, 'lowpass', 500); }
 function sfxFan() { if (!AX) return; const t = AX.currentTime, C5 = 523.25; [0, 4, 7, 12, 7, 12, 16].forEach((n, i) => osc('triangle', C5 * 2 ** (n / 12), t + i * .12, .35, .3, fxGain)); }
 function sfxOut() { if (!AX) return; const t = AX.currentTime; [0, 1, 2].forEach(i => osc('triangle', 392 * 2 ** (-i * 2 / 12), t + i * .18, .25, .3, fxGain)); }
 
-/* ---------- 섞기 세기 ---------- */
-// [섞는 횟수, 한 번 섞는 시간(초), 한꺼번에 바꾸는 쌍, 연습 친구 정답률]
-const LV = [[5, .8, 1, .85], [8, .6, 1, .7], [11, .45, 2, .55], [14, .35, 2, .42], [18, .26, 3, .3]];
-const lvNow = () => LV[$('#lv').value - 1];
-const showLv = () => { const v = +$('#lv').value; $('#lvDots').textContent = '●'.repeat(v) + '○'.repeat(5 - v); };
-$('#lv').value = sget('cupLv', 3); showLv();
-$('#lv').oninput = () => { showLv(); sset('cupLv', +$('#lv').value); };
+/* ---------- 단계 ---------- */
+// [컵 수, 섞는 횟수, 한 번 섞는 시간(초), 연습 친구 정답률]
+const STAGES = [[3, 3, 1.5, .95], [4, 4, 1.25, .9], [5, 5, 1, .8], [6, 6, .85, .7], [4, 8, .6, .6], [6, 10, .55, .5], [9, 12, .45, .35]];
+const LAST = STAGES.length - 1;
+const stageName = i => `${i + 1}단계 · 컵 ${STAGES[i][0]}개${i === LAST ? ' 👑' : ''}`;
+const colsOf = n => n <= 5 ? n : 3;
 
 /* =================== 첫 화면 =================== */
 function homeArt() {
@@ -421,11 +420,12 @@ $('#codeBox').addEventListener('keydown', e => { if (e.key === 'Enter') $('#code
 
 /* =================== 선생님 화면 =================== */
 let H = null;
+const makeCups = n => [...Array(n)].map((_, i) => ({slot:i, lift:0, liftT:0}));
 function startHost() {
   show('host'); initAudio();
   const code = String(Math.floor(1000 + Math.random() * 9000));
-  // cups[i].slot = 지금 놓인 자리(0~8). 번호는 자리 번호예요
-  H = {players:new Map(), byConn:new Map(), order:0, phase:'lobby', cups:[...Array(9)].map((_, i) => ({slot:i, lift:0, liftT:0})), candy:4, anim:null, round:0, timers:[], t:0, fx:[], botN:0, code};
+  // cups[i].slot = 지금 놓인 자리. 번호는 자리 번호예요
+  H = {players:new Map(), byConn:new Map(), order:0, phase:'lobby', stage:0, n:3, cups:makeCups(3), candy:1, moves:[], round:0, timers:[], t:0, fx:[], botN:0, code};
   $('#bigCode').textContent = code; $('#codeTag').textContent = code;
   const url = location.href.split('#')[0].split('?')[0] + '?room=' + code + (LOCAL ? '&local' : '');
   $('#urlTxt').textContent = url;
@@ -474,11 +474,13 @@ function onLeave(cid) {
 }
 function kick(pid) { const p = H.players.get(pid); if (!p) return; if (p.conn) { H.net.send(p.conn, {t:'kick'}); H.net.close(p.conn); } H.players.delete(pid); renderLobby(); renderCtrl(); }
 function choose(p, k) {
-  if (H.phase !== 'pick' || !(k >= 0 && k <= 8) || p.pick === k) return;
+  if (H.phase !== 'pick' || !(k >= 0 && k < H.n) || p.pick === k) return;
   p.pick = k | 0; p.dance = 1; sfxPop(); sync(p); pickBanner();
 }
+const ranked = () => list().sort((a, b) => b.candy - a.candy || a.order - b.order);
+const rankOf = p => 1 + list().filter(q => q.candy > p.candy).length;
 function send(p, m) { if (p.conn) H.net.send(p.conn, m); }
-function sync(p) { if (p.bot || !p.conn) return; send(p, {t:'s', ph:H.phase, pick:p.pick, res:p.res, candy:p.candy, total:H.players.size, round:H.round}); }
+function sync(p) { if (p.bot || !p.conn) return; send(p, {t:'s', ph:H.phase, pick:p.pick, res:p.res, candy:p.candy, total:H.players.size, round:H.round, n:H.n, stage:H.stage, rank:rankOf(p)}); }
 function syncAll() { for (const p of H.players.values()) sync(p); }
 const list = () => [...H.players.values()].sort((a, b) => a.order - b.order);
 function setBanner(text, cls) { const b = $('#banner'); b.className = cls || ''; b.textContent = text; void b.offsetWidth; if (text) b.classList.add('pop'); }
@@ -487,35 +489,53 @@ function later(ms, fn) { H.timers.push(setTimeout(fn, ms)); }
 const candySlot = () => H.cups[H.candy].slot;
 function pickBanner() { const ps = list(), n = ps.filter(p => p.pick >= 0).length; $('#banner').textContent = `몇 번에 있을까요? 폰에서 골라요! (${n}/${ps.length})`; }
 
+function startGame() { if (!H.players.size) return; for (const p of H.players.values()) p.candy = 0; H.stage = 0; startRound(); }
+function nextStage() { if (H.stage < LAST) { H.stage++; startRound(); } else final(); }
 function startRound() {
   if (!H.players.size) return; initAudio();
   for (const p of H.players.values()) { p.pick = -1; p.res = ''; p.fallT = 0; }
-  for (const c of H.cups) { c.liftT = 0; }
-  H.round++; H.anim = null; H.candy = Math.floor(Math.random() * 9);
-  setPhase('show', '잘 봐요! 사탕이 어디로 들어갈까?');
+  H.n = STAGES[H.stage][0]; H.cups = makeCups(H.n); H.moves = []; H.showCandy = false;
+  H.round++; H.candy = Math.floor(Math.random() * H.n);
+  $('#stageTag').textContent = stageName(H.stage);
+  setPhase('show', stageName(H.stage), 'big');
   const cup = H.cups[H.candy];
-  later(700, () => { cup.liftT = .55; });
-  later(1500, () => { H.showCandy = true; sfxDing(); setBanner(`${cup.slot + 1}번 컵에 사탕 쏙! 🍬`, 'big'); });
-  later(3300, () => { cup.liftT = 0; });
-  later(4100, () => { H.showCandy = false; shuffle(); });
+  later(1300, () => { cup.liftT = .55; setBanner('잘 봐요! 사탕이 어디로 들어갈까?'); });
+  later(2100, () => { H.showCandy = true; sfxDing(); setBanner(`${cup.slot + 1}번 컵에 사탕 쏙! 🍬`, 'big'); });
+  later(3900, () => { cup.liftT = 0; });
+  later(4700, () => { H.showCandy = false; shuffle(); });
 }
+/* 야바위 섞기: 멈추지 않고 이어서, 둥글게 미끄러져요 */
 function shuffle() {
-  const [n, dur, pairs] = lvNow();
+  const [n, count, base] = STAGES[H.stage], cols = colsOf(n);
   setPhase('shuffle', '사탕 컵을 눈으로 따라가요! 👀');
-  const step = i => {
-    if (i >= n) { later(350, () => { setPhase('pick'); pickBanner(); for (const p of H.players.values()) if (p.bot) botPick(p); }); return; }
-    const slots = [...Array(9).keys()].sort(() => Math.random() - .5), bySlot = {}; H.cups.forEach((c, k) => { bySlot[c.slot] = k; });
-    const pr = []; for (let j = 0; j < pairs; j++) pr.push([bySlot[slots[j * 2]], bySlot[slots[j * 2 + 1]]]);
-    if (pairs > 1 && Math.random() < .5) pr[0] = [H.candy, bySlot[slots.find(s => s !== candySlot() && !pr.slice(1).flat().includes(bySlot[s]))]]; // 사탕 컵이 자주 움직이게
-    const d = dur * (1.35 - .45 * i / n) * 1000; // 처음엔 천천히, 점점 빠르게
-    H.anim = {pairs:pr, t0:now(), dur:d}; sfxSwish();
-    later(d, () => { for (const [a, b] of pr) [H.cups[a].slot, H.cups[b].slot] = [H.cups[b].slot, H.cups[a].slot]; H.anim = null; step(i + 1); });
+  const near = (a, b) => Math.abs(a % cols - b % cols) <= 1 && Math.abs(Math.floor(a / cols) - Math.floor(b / cols)) <= 1;
+  let i = 0, lastCup = H.candy;
+  const next = () => {
+    if (i >= count) { const end = Math.max(0, ...H.moves.map(m => m.t0 + m.dur - now())); later(end + 300, () => { setPhase('pick'); pickBanner(); for (const p of H.players.values()) if (p.bot) botPick(p); }); return; }
+    const busy = new Set(H.moves.flatMap(m => m.cups)), free = H.cups.map((_, k) => k).filter(k => !busy.has(k));
+    if (free.length < 2) { const end = Math.min(...H.moves.map(m => m.t0 + m.dur)) - now(); later(Math.max(10, end + 5), next); return; }
+    const d = base * (1.5 - .8 * i / count) * 1000; // 처음엔 느릿느릿, 점점 빨라져요
+    // 방금 움직인 컵이나 사탕 컵에서 이어 가면 손놀림처럼 자연스러워요
+    const a = free.includes(lastCup) && Math.random() < .6 ? lastCup : free.includes(H.candy) && Math.random() < .5 ? H.candy : free[Math.floor(Math.random() * free.length)];
+    const rest = free.filter(k => k !== a), close = rest.filter(k => near(H.cups[k].slot, H.cups[a].slot));
+    const pickFrom = arr => arr.splice(Math.floor(Math.random() * arr.length), 1)[0];
+    const b = close.length && Math.random() < .75 ? close[Math.floor(Math.random() * close.length)] : rest[Math.floor(Math.random() * rest.length)];
+    const r = Math.random(), others = rest.filter(k => k !== b);
+    let m;
+    if (H.stage >= 2 && others.length && r < .25) { const c3 = pickFrom(others.slice()); m = {type:'rot', cups:[a, b, c3]}; }
+    else if (H.stage >= 1 && r < .4) m = {type:'fake', cups:[a, b]};
+    else m = {type:'swap', cups:[a, b]};
+    m.from = m.cups.map(k => H.cups[k].slot); m.to = m.from.map((_, j) => m.from[(j + 1) % m.from.length]);
+    m.t0 = now(); m.dur = m.type === 'fake' ? d * .8 : m.type === 'rot' ? d * 1.2 : d; H.moves.push(m); sfxSwish();
+    later(m.dur, () => { if (m.type !== 'fake') m.cups.forEach((k, j) => { H.cups[k].slot = m.to[j]; }); H.moves = H.moves.filter(q => q !== m); });
+    lastCup = m.cups[m.cups.length - 1]; if (m.type !== 'fake') i++;
+    later(n >= 5 ? m.dur * .55 : m.dur + 5, next); // 컵이 많으면 앞 동작이 끝나기 전에 다음 컵이 출발
   };
-  later(400, () => step(0));
+  later(400, next);
 }
 function botPick(p) {
-  const acc = lvNow()[3];
-  later(rnd(800, 4500), () => { if (H.phase === 'pick') choose(p, Math.random() < acc ? candySlot() : Math.floor(Math.random() * 9)); });
+  const acc = STAGES[H.stage][3];
+  later(rnd(800, 4500), () => { if (H.phase === 'pick') choose(p, Math.random() < acc ? candySlot() : Math.floor(Math.random() * H.n)); });
 }
 function openCups() {
   if (H.phase !== 'pick') return;
@@ -535,9 +555,13 @@ function reveal() {
   later(1400, () => { for (const c of H.cups) if (c !== H.cups[H.candy]) c.liftT = .22; });
   renderLobby();
 }
+function final() {
+  H.showCandy = false; H.moves = []; for (const p of H.players.values()) { p.pick = -1; p.res = ''; p.fallT = 0; p.ex = null; }
+  setPhase('final', '🏆 사탕 순위 🏆', 'big'); sfxFan(); for (let i = 0; i < 200; i++) setTimeout(confetti, i * 22);
+}
 function backToLobby() {
   for (const p of [...H.players.values()]) { if (!p.online && !p.bot) H.players.delete(p.pid); else { p.pick = -1; p.res = ''; } }
-  for (const c of H.cups) c.liftT = 0; H.showCandy = false; H.anim = null; setPhase('lobby', ''); renderLobby();
+  H.n = 3; H.cups = makeCups(3); H.showCandy = false; H.moves = []; $('#stageTag').textContent = ''; setPhase('lobby', ''); renderLobby();
 }
 function addBots(k) {
   const names = ['토토', '콩이', '별이', '두부', '라온', '보리', '해피', '몽이', '초코', '구름', '솜이', '단비'];
@@ -546,38 +570,45 @@ function addBots(k) {
 function btn(label, cls, fn) { const b = document.createElement('button'); b.className = 'btn ' + (cls || ''); b.textContent = label; b.onclick = fn; return b; }
 function renderCtrl() {
   const c = $('#ctrl'), ph = H.phase; c.textContent = '';
-  $('#hint').textContent = {lobby:'스페이스바: 시작', pick:'스페이스바: 열어 보기', result:'스페이스바: 다음 판'}[ph] || '';
-  if (ph === 'lobby') c.append(btn('연습 친구 +3', '', () => addBots(3)), Object.assign(btn('시작!', 'red', startRound), {disabled:!H.players.size}));
+  $('#hint').textContent = {lobby:'스페이스바: 시작', pick:'스페이스바: 열어 보기', result:'스페이스바: 다음'}[ph] || '';
+  if (ph === 'lobby') c.append(btn('연습 친구 +3', '', () => addBots(3)), Object.assign(btn('시작!', 'red', startGame), {disabled:!H.players.size}));
   else if (ph === 'pick') { const b = btn('열어 보기!', 'red', openCups); b.style.cssText = 'font-size:26px;padding:10px 34px'; c.append(btn('처음으로', '', backToLobby), b); }
-  else if (ph === 'result') c.append(btn('처음으로', '', backToLobby), btn('다음 판!', 'red', startRound));
+  else if (ph === 'result') c.append(btn('처음으로', '', backToLobby), btn('이 단계 다시', '', startRound), btn(H.stage < LAST ? '다음 단계!' : '🏆 순위 보기', 'red', nextStage));
+  else if (ph === 'final') c.append(btn('처음으로', '', backToLobby), btn('처음부터 다시!', 'red', startGame));
   else if (ph !== 'drum') c.append(btn('처음으로', '', backToLobby));
   $('#lobby').hidden = ph !== 'lobby';
 }
 addEventListener('keydown', e => {
   if (!H || $('#host').hidden || (e.target.tagName === 'INPUT' && e.target.type !== 'range') || (e.key !== ' ' && e.key !== 'Enter')) return;
-  e.preventDefault(); if (H.phase === 'lobby' || H.phase === 'result') startRound(); else if (H.phase === 'pick') openCups();
+  e.preventDefault(); if (H.phase === 'lobby') startGame(); else if (H.phase === 'result') nextStage(); else if (H.phase === 'pick') openCups();
 });
 function renderLobby() {
   const box = $('#plist'); box.textContent = ''; const ps = list(); $('#pcount').textContent = ps.length;
   for (const p of ps) { const ch = document.createElement('span'); ch.className = 'chip'; const nm = document.createElement('span'); nm.textContent = p.name + (p.candy ? ' 🍬' + p.candy : '');
     const x = document.createElement('button'); x.textContent = '✕'; x.setAttribute('aria-label', p.name + ' 내보내기'); x.onclick = () => kick(p.pid); ch.append(nm, x); box.append(ch); }
 }
-/* 화면 배치: 보자기 위 3 x 3 칸 + 아래 기다리는 자리 */
+/* 화면 배치: 보자기 위 컵 자리 + 아래 기다리는 자리 */
 function lay() {
+  const cols = colsOf(H.n), rows = Math.ceil(H.n / cols);
   const strip = clamp(H.Hh * .2, 90, 170), lobbyW = H.phase === 'lobby' ? Math.min(336, H.W * .38 + 16) : 0;
   const aw = H.W - lobbyW - 40, ah = H.Hh - strip - 90;
-  const cell = Math.max(40, Math.min(aw / 3.4, ah / 3.45)); // 맨 윗줄 컵 위 친구들 자리까지
-  const ox = lobbyW + 20 + (aw - cell * 3) / 2, oy = 70 + cell * .45 + (ah - cell * 3.45) / 2;
-  return {cell, ox, oy, strip, w:cell * .3, h:cell * .52};
+  const cell = Math.max(40, Math.min(aw / (cols + .4), ah / (rows + .45), ah / 2.2)); // 맨 윗줄 컵 위 친구들 자리까지
+  const ox = lobbyW + 20 + (aw - cell * cols) / 2, oy = 70 + cell * .45 + (ah - cell * (rows + .45)) / 2;
+  return {cell, ox, oy, strip, cols, rows, w:cell * .3, h:cell * .52};
 }
-const slotXY = (L, s) => [L.ox + (s % 3 + .5) * L.cell, L.oy + (Math.floor(s / 3) + .5) * L.cell + L.cell * .3];
-function cupXY(L, k) {
-  const cup = H.cups[k], a = H.anim, pr = a && a.pairs.find(q => q.includes(k));
-  if (!pr) return slotXY(L, cup.slot);
-  const other = H.cups[pr[0] === k ? pr[1] : pr[0]], [x1, y1] = slotXY(L, cup.slot), [x2, y2] = slotXY(L, other.slot);
-  const t = clamp((now() - a.t0) / a.dur, 0, 1), e = t * t * (3 - 2 * t), dir = pr[0] === k ? 1 : -1;
-  const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1, arc = Math.sin(Math.PI * e) * L.cell * .32 * dir;
-  return [x1 + dx * e - dy / len * arc, y1 + dy * e + dx / len * arc];
+const slotXY = (L, s) => [L.ox + (s % L.cols + .5) * L.cell, L.oy + (Math.floor(s / L.cols) + .5) * L.cell + L.cell * .3];
+// 움직이는 컵의 자리와 기울기
+function cupPose(L, k) {
+  const m = H.moves.find(q => q.cups.includes(k));
+  if (!m) return [...slotXY(L, H.cups[k].slot), 0];
+  const j = m.cups.indexOf(k), [x1, y1] = slotXY(L, m.from[j]);
+  let [x2, y2] = slotXY(L, m.to[j]);
+  const t = clamp((now() - m.t0) / m.dur, 0, 1);
+  let e = .35 * t + .65 * t * t * (3 - 2 * t); // 끝에서 딱 서지 않고 스르륵
+  if (m.type === 'fake') { e = Math.sin(Math.PI * t) * .42; } // 바꾸는 척하다 돌아오기
+  const dir = 1, dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
+  const arc = Math.sin(Math.PI * (m.type === 'fake' ? t : e)) * L.cell * (m.type === 'fake' ? .15 : .3) * dir;
+  return [x1 + dx * e - dy / len * arc, y1 + dy * e + dx / len * arc, Math.sin(Math.PI * t) * .13 * Math.sign(dx || 1)];
 }
 function confetti() { if (!H) return; const cols = ['#ff5a4e', '#ffd84d', '#24a99a', '#3d7be0', '#f06595', '#fff'];
   H.fx.push({col:cols[Math.floor(Math.random() * cols.length)], x:rnd(0, H.W), y:-10, vx:rnd(-40, 40), vy:rnd(70, 170), life:4.5, max:4.5, r:rnd(0, 6), vr:rnd(-6, 6), size:rnd(7, 13)}); }
@@ -587,13 +618,46 @@ function update(dt) {
   for (const p of H.players.values()) if (p.dance > 0) p.dance = Math.max(0, p.dance - dt / 1.1);
   H.fx = H.fx.filter(f => { f.life -= dt; f.x += f.vx * dt; f.y += f.vy * dt; f.r += f.vr * dt; return f.life > 0; });
 }
-function draw() {
-  const c = H.c, L = lay(), tn = now(), W = H.W, Hh = H.Hh, ph = H.phase;
-  // 나무 바닥
+function drawFloor(c, W, Hh) {
   c.fillStyle = '#c99a63'; c.fillRect(0, 0, W, Hh); c.fillStyle = 'rgba(90,55,25,.18)';
   for (let y = 0, r = 0; y < Hh; y += 34, r++) { c.fillRect(0, y, W, 2); for (let x = (r % 2) * 90; x < W; x += 180) c.fillRect(x, y, 2, 34); }
+}
+function nameTag(c, p, label, gold) {
+  const fs = clamp(p.es * .85, 11, 22); c.font = `${fs}px Jua`;
+  const tw = c.measureText(label).width + 12, ty = p.ey + 3;
+  c.fillStyle = gold ? '#ffd84d' : 'rgba(255,250,240,.94)'; c.beginPath(); c.roundRect(p.ex - tw / 2, ty, tw, fs + 6, 8); c.fill();
+  c.fillStyle = INK; c.textAlign = 'center'; c.textBaseline = 'top'; c.fillText(label, p.ex, ty + 3); c.textBaseline = 'alphabetic';
+}
+function drawFinal(c, W, Hh) {
+  drawFloor(c, W, Hh);
+  const rs = ranked(), listW = Math.min(360, W * .32), cx = (W - listW) / 2, base = Hh * .82, s = Math.min(W, Hh) * .045;
+  // 시상대: 2등 왼쪽, 1등 가운데, 3등 오른쪽
+  const spots = [[0, 0, 1], [1, -1, .7], [2, 1, .5]];
+  for (const [i, side, hgt] of spots) {
+    const p = rs[i], x = cx + side * s * 6.5, top = base - Hh * .3 * hgt, r = p ? rankOf(p) : i + 1;
+    c.fillStyle = ['#ffd84d', '#dfe4ea', '#e8a76a'][i]; c.beginPath(); c.roundRect(x - s * 3, top, s * 6, base - top, 10); c.fill();
+    c.fillStyle = INK; c.font = `${s * 2}px Jua`; c.textAlign = 'center'; c.fillText(r + '등', x, top + s * 2.4);
+    if (!p) continue;
+    place(p, x, top, s * (i ? 1.1 : 1.35), false);
+    drawChar(c, p.ex, p.ey, p.es, p, {t:H.t + p.seed, mode:'win', face:'happy', seed:p.seed});
+    nameTag(c, {ex:x, ey:base + 6, es:s * 1.2}, `${p.name} 🍬${p.candy}`, i === 0);
+  }
+  // 오른쪽 순위표
+  const lx = W - listW - 16, ly = 70, rowH = clamp((Hh - ly - 20) / Math.max(1, Math.ceil(rs.length / (rs.length > 14 ? 2 : 1))), 18, 40);
+  c.fillStyle = 'rgba(255,250,240,.95)'; c.beginPath(); c.roundRect(lx, ly - 10, listW, Hh - ly, 18); c.fill();
+  const colsN = rs.length > 14 ? 2 : 1, colW = listW / colsN, per = Math.ceil(rs.length / colsN);
+  c.font = `${rowH * .62}px Jua`; c.textBaseline = 'middle';
+  rs.forEach((p, k) => { const x = lx + 14 + Math.floor(k / per) * colW, y = ly + (k % per + .5) * rowH;
+    c.fillStyle = rankOf(p) <= 3 ? '#e03131' : INK; c.textAlign = 'left'; c.fillText(`${rankOf(p)}. ${p.name}`, x, y);
+    c.fillStyle = INK; c.textAlign = 'right'; c.fillText(`🍬${p.candy}`, x + colW - 24, y); });
+  c.textBaseline = 'alphabetic';
+}
+function draw() {
+  const c = H.c, L = lay(), tn = now(), W = H.W, Hh = H.Hh, ph = H.phase;
+  if (ph === 'final') { drawFinal(c, W, Hh); drawFx(c); return; }
+  drawFloor(c, W, Hh);
   // 파란 보자기
-  const bx = L.ox - L.cell * .12, by = L.oy - L.cell * .1, bw = L.cell * 3.24, bh = L.cell * 3.28;
+  const bx = L.ox - L.cell * .12, by = L.oy - L.cell * .1, bw = L.cell * (L.cols + .24), bh = L.cell * (L.rows + .28);
   c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.roundRect(bx + 6, by + 12, bw, bh, 26); c.fill();
   c.fillStyle = '#22357a'; c.beginPath(); c.roundRect(bx, by, bw, bh, 26); c.fill();
   c.save(); c.clip(); c.fillStyle = 'rgba(217,180,90,.45)';
@@ -610,11 +674,11 @@ function draw() {
     if (p.pick >= 0 && ph !== 'lobby' && !fallen) (onCup[p.pick] = onCup[p.pick] || []).push(p); else inStrip.push(p);
   }
   const showNum = ph === 'pick' || ph === 'drum' || ph === 'result' || ph === 'lobby' || (ph === 'show' && H.showCandy);
-  const order = H.cups.map((cup, k) => ({k, y:cupXY(L, k)[1]})).sort((a, b) => a.y - b.y);
-  for (const {k} of order) {
-    const cup = H.cups[k], [x, y] = cupXY(L, k), lift = cup.lift * L.cell;
+  const order = H.cups.map((cup, k) => ({k, pose:cupPose(L, k)})).sort((a, b) => a.pose[1] - b.pose[1]);
+  for (const {k, pose:[x, y, tilt]} of order) {
+    const cup = H.cups[k], lift = cup.lift * L.cell;
     if (k === H.candy && H.showCandy) drawCandy(c, x, y, L.w * .4);
-    drawCup(c, x, y, L.w, L.h, showNum ? String(cup.slot + 1) : '', lift);
+    drawCup(c, x, y, L.w, L.h, showNum ? String(cup.slot + 1) : '', lift, tilt);
     const g = onCup[cup.slot] || [], top = y - lift - L.h * .92;
     const per = clamp(Math.ceil(Math.sqrt(g.length * 1.6)), 1, 6), s = L.cell * .095 * (g.length > 4 ? Math.max(.5, 1 - (g.length - 4) * .04) : 1);
     g.forEach((p, i) => {
@@ -629,7 +693,7 @@ function draw() {
   }
   // 아래 줄
   const sn = inStrip.length, ss = Math.min(L.strip * .17, W / (sn + 1) * .28);
-  inStrip.forEach((p, i) => { place(p, W * (i + 1) / (sn + 1), Hh - ss * .9 - 22, ss, false); p.tag = true; });
+  inStrip.forEach((p, i) => { place(p, W * (i + 1) / (sn + 1), Hh - ss * .9 - 22, ss, false); p.tag = true; p.short = sn > 9; });
   const drawn = ps.slice().sort((a, b) => (inStrip.includes(a) - inStrip.includes(b)));
   for (const p of drawn) {
     if (p.ex == null) continue;
@@ -638,13 +702,12 @@ function draw() {
     c.globalAlpha = p.online || p.bot ? 1 : .45;
     drawChar(c, p.ex, p.ey, p.es, p, {t:H.t + p.seed, mode, dance:p.dance, kind:0, face, seed:p.seed});
     c.globalAlpha = 1;
-    if (!p.tag) continue;
-    const fs = clamp(p.es * .85, 11, 20), label = p.name + (p.candy ? ' 🍬' + p.candy : ''); c.font = `${fs}px Jua`;
-    const tw = c.measureText(label).width + 12, ty = p.ey + 3;
-    c.fillStyle = win ? '#ffd84d' : 'rgba(255,250,240,.94)'; c.beginPath(); c.roundRect(p.ex - tw / 2, ty, tw, fs + 6, 8); c.fill();
-    c.fillStyle = INK; c.textAlign = 'center'; c.textBaseline = 'top'; c.fillText(label, p.ex, ty + 3); c.textBaseline = 'alphabetic';
+    if (p.tag) nameTag(c, p, p.name + (p.candy && !(p.short && inStrip.includes(p)) ? ' 🍬' + p.candy : ''), win); // 아래 줄이 붐비면 이름만
   }
-  if (ph === 'lobby' && !H.players.size) { c.font = '28px Jua'; c.textAlign = 'center'; c.fillStyle = '#fff'; c.fillText('친구들을 기다리는 중…', L.ox + L.cell * 1.5, Hh - L.strip / 2); }
+  if (ph === 'lobby' && !H.players.size) { c.font = '28px Jua'; c.textAlign = 'center'; c.fillStyle = '#fff'; c.fillText('친구들을 기다리는 중…', L.ox + L.cell * L.cols / 2, Hh - L.strip / 2); }
+  drawFx(c);
+}
+function drawFx(c) {
   for (const f of H.fx) { c.globalAlpha = clamp(f.life / f.max * 2, 0, 1); c.save(); c.translate(f.x, f.y); c.rotate(f.r); c.fillStyle = f.col; c.fillRect(-f.size / 2, -f.size / 4, f.size, f.size / 2); c.restore(); }
   c.globalAlpha = 1;
 }
@@ -711,19 +774,22 @@ function onState(m) {
   const ph = m.ph; $('#retryBtn').hidden = true;
   $('#myCandy').textContent = m.candy ? `내 사탕 ${'🍬'.repeat(Math.min(m.candy, 10))} ${m.candy}개` : '';
   $('#cupWrap').style.visibility = ph === 'pick' || ph === 'drum' || ph === 'result' ? 'visible' : 'hidden';
+  const n = m.n || 9, cols = n <= 5 ? n : 3, box = $('#cups');
+  if (box.children.length !== n) { box.textContent = ''; for (let k = 0; k < n; k++) { const b = document.createElement('button'); b.dataset.k = k; b.textContent = k + 1; b.setAttribute('aria-label', (k + 1) + '번 컵'); b.onclick = () => send2({t:'pick', k}); box.append(b); } }
+  box.style.gridTemplateColumns = `repeat(${cols},minmax(0,1fr))`;
   for (const b of $('#cups').children) { b.classList.toggle('on', +b.dataset.k === m.pick); b.disabled = ph !== 'pick'; }
   document.body.classList.toggle('win', ph === 'result' && m.res === 'win');
   document.body.classList.toggle('lose', ph === 'result' && m.res === 'lose');
   if (ph === 'result' && P.lastRes !== m.round + m.res) { P.lastRes = m.round + m.res; try { navigator.vibrate && navigator.vibrate(m.res === 'win' ? [100, 60, 100, 60, 300] : 400); } catch (_) {} }
-  if (ph === 'lobby') setStatus('선생님을 기다려요', `${m.total}명 들어왔어요`);
-  else if (ph === 'show') setStatus('잘 봐요! 사탕이 들어가요 🍬', 'TV 화면을 봐요');
-  else if (ph === 'shuffle') setStatus('사탕 컵을 눈으로 따라가요! 👀', '');
+  const stg = ph === 'lobby' || ph === 'final' ? '' : `${m.stage + 1}단계 · 컵 ${n}개 · `;
+  if (ph === 'final') setStatus(`끝! 나는 ${m.rank}등 🏆`, `찾은 사탕 ${m.candy}개`);
+  else if (ph === 'lobby') setStatus('선생님을 기다려요', `${m.total}명 들어왔어요`);
+  else if (ph === 'show') setStatus('잘 봐요! 사탕이 들어가요 🍬', stg + 'TV 화면을 봐요');
+  else if (ph === 'shuffle') setStatus('사탕 컵을 눈으로 따라가요! 👀', stg);
   else if (ph === 'pick') setStatus(m.pick >= 0 ? `${m.pick + 1}번 골랐어요!` : '몇 번 컵에 있을까요?', m.pick >= 0 ? '열기 전까지 바꿔도 돼요' : '번호를 눌러요');
   else if (ph === 'drum') setStatus('두구두구두구…', m.pick >= 0 ? `내 선택: ${m.pick + 1}번` : '');
   else if (ph === 'result') setStatus(m.res === 'win' ? '찾았다!! 🍬 사탕 받아요!' : m.pick >= 0 ? '아쉬워요… 탈락!' : '이번엔 안 골랐어요', m.res === 'win' ? '선생님께 사탕 받으러 가요' : '다음 판에 다시 도전!');
 }
-for (let k = 0; k < 9; k++) { const b = document.createElement('button'); b.dataset.k = k; b.textContent = k + 1; b.setAttribute('aria-label', (k + 1) + '번 컵'); b.disabled = true;
-  b.onclick = () => send2({t:'pick', k}); $('#cups').append(b); }
 document.addEventListener('gesturestart', e => e.preventDefault());
 
 if (ROOM.length === 4) startPad(); else { show('home'); requestAnimationFrame(homeArt); }
