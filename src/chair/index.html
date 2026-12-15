@@ -140,6 +140,7 @@ body.safe #status{background:#ffd84d}
       <label class="btn" style="min-height:44px;font-size:16px;padding:6px 14px">노래 파일 고르기<input type="file" id="songFile" accept="audio/*"></label>
       <span id="songName">기본 노래</span>
       <label class="tog"><input type="checkbox" id="speedTog" checked>느렸다 빨랐다</label>
+      <label class="tog">의자 움직임 <input type="range" id="chairLv" min="1" max="5" step="1" style="width:110px"><b id="chairLvTxt" style="min-width:4.2em"></b></label>
     </div>
     <div class="sp"></div>
     <div id="hint"></div>
@@ -398,6 +399,12 @@ function noise(t, dur, vol, out, type, freq, q) {
 function speedAt(barF) { const c = barF % 12; return c < 4 ? 0 : c < 6 ? (c - 4) / 2 : c < 10 ? 1 : 1 - (c - 10) / 2; }
 function tempoWord(barF) { const c = barF % 12; return c < 4 ? 'slow' : c < 6 ? 'up' : c < 10 ? 'fast' : 'down'; }
 const speedOn = () => $('#speedTog').checked;
+// 의자 움직임 강도 1~5단계: 속도와 방향 꺾기에 곱해요
+const LV = [['얌전', .5], ['보통', 1], ['신나게', 1.5], ['현란', 2.1], ['폭주!', 2.8]];
+const chairPow = () => LV[$('#chairLv').value - 1][1];
+const showLv = () => { $('#chairLvTxt').textContent = LV[$('#chairLv').value - 1][0]; };
+$('#chairLv').value = sget('chairLv', 3); showLv();
+$('#chairLv').oninput = () => { showLv(); sset('chairLv', +$('#chairLv').value); };
 // 기본 노래: 실로폰 멜로디 + 붕(베이스) 짝(손뼉). 쉬운 장조 가락
 const C5 = 523.25, C4 = 261.63, C2 = 65.41;
 const ROOTS = [0, 5, 7, 0, 0, 5, 7, 0];
@@ -582,7 +589,7 @@ function renderCtrl() {
   $('#lobby').hidden = ph !== 'lobby';
 }
 addEventListener('keydown', e => {
-  if (!H || $('#host').hidden || e.target.tagName === 'INPUT' || (e.key !== ' ' && e.key !== 'Enter')) return;
+  if (!H || $('#host').hidden || (e.target.tagName === 'INPUT' && e.target.type !== 'range') || (e.key !== ' ' && e.key !== 'Enter')) return;
   e.preventDefault(); if (H.phase === 'ready') startMusic(); else if (H.phase === 'music') callStop();
 });
 function renderLobby() {
@@ -611,11 +618,12 @@ function update(dt) {
     H.barF += dt * (100 + k * 64) / 240; spd = .75 + k * .6;
     const tw = speedOn() ? tempoWord(H.barF) : 'mid';
     if (tw !== H.tw) { H.tw = tw; setBanner({slow:'느릿느릿~ 천천히 걸어요', up:'어? 점점 빨라져요!', fast:'빨리빨리!!', down:'휴~ 점점 느려져요', mid:'노래에 맞춰 춤추며 돌아다녀요~'}[tw], tw === 'fast' ? 'gold' : ''); }
-    // 노래 중에는 의자가 이리저리 크게 돌아다녀요. 의자가 적을수록 더 빠르고 더 자주 꺾여요(의자 1개면 2.5배)
-    const boost = 1 + 1.5 / H.chairs.length, turn = .7 + 2 / H.chairs.length;
-    for (const c of H.chairs) { c.x += c.vx * dt * spd * boost; c.y += c.vy * dt * spd * boost;
+    // 노래 중에는 의자가 이리저리 크게 돌아다녀요. 의자가 적을수록, 강도가 셀수록 더 빠르고 더 자주 꺾여요
+    const pow = chairPow(), boost = (1 + 1.5 / H.chairs.length) * pow, turn = (.7 + 2 / H.chairs.length) * pow;
+    for (const c of H.chairs) { const w = (c.w || 0) * pow * dt, cw = Math.cos(w), sw = Math.sin(w); [c.vx, c.vy] = [c.vx * cw - c.vy * sw, c.vx * sw + c.vy * cw]; // 빙그르 휘어 가기
+      c.x += c.vx * dt * spd * boost; c.y += c.vy * dt * spd * boost;
       if (c.x < 1 || c.x > FW - 1) { c.vx *= -1; c.x = clamp(c.x, 1, FW - 1); } if (c.y < 1.2 || c.y > FH - .8) { c.vy *= -1; c.y = clamp(c.y, 1.2, FH - .8); }
-      if (Math.random() < dt * turn) { const a = Math.random() * Math.PI * 2; c.vx = Math.cos(a) * CSPD; c.vy = Math.sin(a) * CSPD; } }
+      if (Math.random() < dt * turn) { const a = Math.random() * Math.PI * 2, v = CSPD * rnd(.7, 1.4); c.vx = Math.cos(a) * v; c.vy = Math.sin(a) * v; c.w = rnd(-2, 2); } }
     for (let i = 0; i < H.chairs.length; i++) for (let j = i + 1; j < H.chairs.length; j++) { const a = H.chairs[i], b = H.chairs[j], dx = a.x - b.x, dy = a.y - b.y, d = Math.hypot(dx, dy);
       if (d < 1.4 && d > 0) { const f = (1.4 - d) / 2 / d; a.x += dx * f; a.y += dy * f; b.x -= dx * f; b.y -= dy * f; } }
   }
