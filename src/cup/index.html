@@ -410,12 +410,13 @@ $('#codeBox').addEventListener('keydown', e => { if (e.key === 'Enter') $('#code
 
 /* =================== 선생님 화면 =================== */
 let H = null;
-const makeCups = n => [...Array(n)].map((_, i) => ({slot:i, lift:0, liftT:0}));
+const slotG = (s, n) => [s % colsOf(n) + .5, Math.floor(s / colsOf(n)) + .5]; // 자리 → 칸 좌표
+const makeCups = n => [...Array(n)].map((_, i) => { const [gx, gy] = slotG(i, n); return {slot:i, lift:0, liftT:0, gx, gy, vx:0, vy:0, way:null, wayT:0}; });
 function startHost() {
   show('host'); initAudio();
   const code = String(Math.floor(1000 + Math.random() * 9000));
   // cups[i].slot = 지금 놓인 자리. 번호는 자리 번호예요
-  H = {players:new Map(), byConn:new Map(), order:0, phase:'lobby', stage:0, n:3, cups:makeCups(3), candy:1, moves:[], round:0, timers:[], t:0, fx:[], botN:0, code};
+  H = {players:new Map(), byConn:new Map(), order:0, phase:'lobby', stage:0, n:3, cups:makeCups(3), candy:1, w:4, round:0, timers:[], t:0, fx:[], botN:0, code};
   $('#bigCode').textContent = code; $('#codeTag').textContent = code;
   const url = location.href.split('#')[0].split('?')[0] + '?room=' + code + (LOCAL ? '&local' : '');
   $('#urlTxt').textContent = url;
@@ -484,7 +485,7 @@ function nextStage() { if (H.stage < LAST) { H.stage++; startRound(); } else fin
 function startRound() {
   if (!H.players.size) return; initAudio();
   for (const p of H.players.values()) { p.pick = -1; p.res = ''; p.fallT = 0; }
-  H.n = STAGES[H.stage][0]; H.cups = makeCups(H.n); H.moves = []; H.showCandy = false;
+  H.n = STAGES[H.stage][0]; H.cups = makeCups(H.n); H.showCandy = false;
   H.round++; H.candy = Math.floor(Math.random() * H.n);
   $('#stageTag').textContent = stageName(H.stage);
   setPhase('show', stageName(H.stage), 'big');
@@ -494,32 +495,38 @@ function startRound() {
   later(3900, () => { cup.liftT = 0; });
   later(4700, () => { H.showCandy = false; shuffle(); });
 }
-/* 야바위 섞기: 멈추지 않고 이어서, 둥글게 미끄러져요 */
+/* 야바위 섞기: 컵은 용수철처럼 목표를 따라가서 서서히 빨라지고 서서히 서요.
+   중간 지점(way)을 거쳐 둥글게 돌고, 다음 동작이 앞 동작에 겹쳐 쉬지 않고 이어져요 */
 function shuffle() {
   const [n, count, base] = STAGES[H.stage], cols = colsOf(n);
   setPhase('shuffle', '사탕 컵을 눈으로 따라가요! 👀');
   const near = (a, b) => Math.abs(a % cols - b % cols) <= 1 && Math.abs(Math.floor(a / cols) - Math.floor(b / cols)) <= 1;
-  let i = 0, lastCup = H.candy;
+  const rand = arr => arr[Math.floor(Math.random() * arr.length)];
+  let i = 0, lastCup = H.candy, prev = [];
+  const settled = () => H.cups.every(c => !c.way && Math.hypot(...slotG(c.slot, n).map((v, j) => v - [c.gx, c.gy][j])) < .02 && Math.hypot(c.vx, c.vy) < .05);
   const next = () => {
-    if (i >= count) { const end = Math.max(0, ...H.moves.map(m => m.t0 + m.dur - now())); later(end + 300, () => { setPhase('pick'); pickBanner(); for (const p of H.players.values()) if (p.bot) botPick(p); }); return; }
-    const busy = new Set(H.moves.flatMap(m => m.cups)), free = H.cups.map((_, k) => k).filter(k => !busy.has(k));
-    if (free.length < 2) { const end = Math.min(...H.moves.map(m => m.t0 + m.dur)) - now(); later(Math.max(10, end + 5), next); return; }
-    const d = base * (1.5 - .8 * i / count) * 1000; // 처음엔 느릿느릿, 점점 빨라져요
-    // 방금 움직인 컵이나 사탕 컵에서 이어 가면 손놀림처럼 자연스러워요
-    const a = free.includes(lastCup) && Math.random() < .6 ? lastCup : free.includes(H.candy) && Math.random() < .5 ? H.candy : free[Math.floor(Math.random() * free.length)];
-    const rest = free.filter(k => k !== a), close = rest.filter(k => near(H.cups[k].slot, H.cups[a].slot));
-    const pickFrom = arr => arr.splice(Math.floor(Math.random() * arr.length), 1)[0];
-    const b = close.length && Math.random() < .75 ? close[Math.floor(Math.random() * close.length)] : rest[Math.floor(Math.random() * rest.length)];
-    const r = Math.random(), others = rest.filter(k => k !== b);
-    let m;
-    if (H.stage >= 2 && others.length && r < .25) { const c3 = pickFrom(others.slice()); m = {type:'rot', cups:[a, b, c3]}; }
-    else if (H.stage >= 1 && r < .4) m = {type:'fake', cups:[a, b]};
-    else m = {type:'swap', cups:[a, b]};
-    m.from = m.cups.map(k => H.cups[k].slot); m.to = m.from.map((_, j) => m.from[(j + 1) % m.from.length]);
-    m.t0 = now(); m.dur = m.type === 'fake' ? d * .8 : m.type === 'rot' ? d * 1.2 : d; H.moves.push(m); sfxSwish();
-    later(m.dur, () => { if (m.type !== 'fake') m.cups.forEach((k, j) => { H.cups[k].slot = m.to[j]; }); H.moves = H.moves.filter(q => q !== m); });
-    lastCup = m.cups[m.cups.length - 1]; if (m.type !== 'fake') i++;
-    later(n >= 5 ? m.dur * .55 : m.dur + 5, next); // 컵이 많으면 앞 동작이 끝나기 전에 다음 컵이 출발
+    if (i >= count) { const wait = () => settled() ? later(250, () => { setPhase('pick'); pickBanner(); for (const p of H.players.values()) if (p.bot) botPick(p); }) : later(60, wait); wait(); return; }
+    const d = base * (1.5 - .8 * i / count); // 한 동작 시간(초): 처음엔 느릿느릿, 점점 빨라져요
+    H.w = 5.5 / d;
+    const tn = now(), idle = H.cups.map((_, k) => k).filter(k => !H.cups[k].way || tn > H.cups[k].wayT);
+    const pool = idle.length >= 2 ? idle : H.cups.map((_, k) => k);
+    const a = pool.includes(lastCup) && Math.random() < .55 ? lastCup : pool.includes(H.candy) && Math.random() < .5 ? H.candy : rand(pool);
+    let rest = pool.filter(k => k !== a); const fresh = rest.filter(k => !prev.includes(k)); if (fresh.length) rest = fresh; // 같은 짝만 계속 바꾸지 않게
+    const close = rest.filter(k => near(H.cups[k].slot, H.cups[a].slot));
+    const b = close.length && Math.random() < .75 ? rand(close) : rand(rest), others = rest.filter(k => k !== b), r = Math.random();
+    const cs = H.stage >= 2 && others.length && r < .25 ? [a, b, rand(others)] : [a, b], fake = cs.length === 2 && H.stage >= 1 && r < .4;
+    const from = cs.map(k => slotG(H.cups[k].slot, n)), to = from.map((_, j) => from[(j + 1) % from.length]);
+    const cx = from.reduce((s, p) => s + p[0], 0) / from.length, cy = from.reduce((s, p) => s + p[1], 0) / from.length;
+    cs.forEach((k, j) => {
+      const [x1, y1] = from[j], [x2, y2] = to[j], dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
+      let px = -dy / len, py = dx / len; // 가는 길의 옆 방향: 두 컵은 방향이 반대라 저절로 서로 다른 쪽으로 돌아요
+      if (cs.length === 3) { const mx = (x1 + x2) / 2 - cx, my = (y1 + y2) / 2 - cy, ml = Math.hypot(mx, my); if (ml > .05) { px = mx / ml; py = my / ml; } }
+      const k2 = fake ? .38 : .5, o = fake ? .12 : Math.min(.45, .22 + len * .12);
+      H.cups[k].way = [x1 + dx * k2 + px * o, y1 + dy * k2 + py * o]; H.cups[k].wayT = tn + d * (fake ? 450 : 380);
+    });
+    if (!fake) { const sl = cs.map(k => H.cups[k].slot); cs.forEach((k, j) => { H.cups[k].slot = sl[(j + 1) % sl.length]; }); i++; }
+    sfxSwish(); lastCup = cs[cs.length - 1]; prev = cs;
+    later(d * 1000 * (n >= 5 ? .55 : .8), next);
   };
   later(400, next);
 }
@@ -546,12 +553,12 @@ function reveal() {
   renderLobby();
 }
 function final() {
-  H.showCandy = false; H.moves = []; for (const p of H.players.values()) { p.pick = -1; p.res = ''; p.fallT = 0; p.ex = null; }
+  H.showCandy = false; for (const p of H.players.values()) { p.pick = -1; p.res = ''; p.fallT = 0; p.ex = null; }
   setPhase('final', '🏆 사탕 순위 🏆', 'big'); sfxFan(); for (let i = 0; i < 200; i++) setTimeout(confetti, i * 22);
 }
 function backToLobby() {
   for (const p of [...H.players.values()]) { if (!p.online && !p.bot) H.players.delete(p.pid); else { p.pick = -1; p.res = ''; } }
-  H.n = 3; H.cups = makeCups(3); H.showCandy = false; H.moves = []; $('#stageTag').textContent = ''; setPhase('lobby', ''); renderLobby();
+  H.n = 3; H.cups = makeCups(3); H.showCandy = false; $('#stageTag').textContent = ''; setPhase('lobby', ''); renderLobby();
 }
 function addBots(k) {
   const names = ['토토', '콩이', '별이', '두부', '라온', '보리', '해피', '몽이', '초코', '구름', '솜이', '단비'];
@@ -586,25 +593,19 @@ function lay() {
   const ox = lobbyW + 20 + (aw - cell * cols) / 2, oy = 70 + cell * .45 + (ah - cell * (rows + .45)) / 2;
   return {cell, ox, oy, strip, cols, rows, w:cell * .3, h:cell * .52};
 }
-const slotXY = (L, s) => [L.ox + (s % L.cols + .5) * L.cell, L.oy + (Math.floor(s / L.cols) + .5) * L.cell + L.cell * .3];
-// 움직이는 컵의 자리와 기울기
-function cupPose(L, k) {
-  const m = H.moves.find(q => q.cups.includes(k));
-  if (!m) return [...slotXY(L, H.cups[k].slot), 0];
-  const j = m.cups.indexOf(k), [x1, y1] = slotXY(L, m.from[j]);
-  let [x2, y2] = slotXY(L, m.to[j]);
-  const t = clamp((now() - m.t0) / m.dur, 0, 1);
-  let e = .35 * t + .65 * t * t * (3 - 2 * t); // 끝에서 딱 서지 않고 스르륵
-  if (m.type === 'fake') { e = Math.sin(Math.PI * t) * .42; } // 바꾸는 척하다 돌아오기
-  const dir = 1, dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
-  const arc = Math.sin(Math.PI * (m.type === 'fake' ? t : e)) * L.cell * (m.type === 'fake' ? .15 : .3) * dir;
-  return [x1 + dx * e - dy / len * arc, y1 + dy * e + dx / len * arc, Math.sin(Math.PI * t) * .13 * Math.sign(dx || 1)];
-}
+// 컵 그림 자리와 기울기(미끄러지는 쪽으로 살짝)
+const cupPose = (L, k) => { const c = H.cups[k]; return [L.ox + c.gx * L.cell, L.oy + c.gy * L.cell + L.cell * .3, clamp(c.vx * .06, -.2, .2)]; };
 function confetti() { if (!H) return; const cols = ['#ff5a4e', '#ffd84d', '#24a99a', '#3d7be0', '#f06595', '#fff'];
   H.fx.push({col:cols[Math.floor(Math.random() * cols.length)], x:rnd(0, H.W), y:-10, vx:rnd(-40, 40), vy:rnd(70, 170), life:4.5, max:4.5, r:rnd(0, 6), vr:rnd(-6, 6), size:rnd(7, 13)}); }
 function update(dt) {
   H.t += dt;
   for (const c of H.cups) c.lift += (c.liftT - c.lift) * Math.min(1, dt * 7);
+  // 용수철 따라가기 (잘게 나눠서 계산해야 출렁이지 않아요)
+  const tn = now(), w = H.w;
+  for (const c of H.cups) for (let k = 0; k < 4; k++) { const h = dt / 4;
+    if (c.way && tn > c.wayT) c.way = null;
+    const [tx, ty] = c.way || slotG(c.slot, H.n);
+    c.vx += (w * w * (tx - c.gx) - 2 * w * c.vx) * h; c.vy += (w * w * (ty - c.gy) - 2 * w * c.vy) * h; c.gx += c.vx * h; c.gy += c.vy * h; }
   for (const p of H.players.values()) if (p.dance > 0) p.dance = Math.max(0, p.dance - dt / 1.1);
   H.fx = H.fx.filter(f => { f.life -= dt; f.x += f.vx * dt; f.y += f.vy * dt; f.r += f.vr * dt; return f.life > 0; });
 }
