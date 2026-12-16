@@ -566,7 +566,7 @@ function callStop() {
   if (H.phase !== 'music') return;
   musicOff(); sfxStop(); setPhase('stop', '의자에 앉아요!!', 'big');
   for (const p of alive()) if (p.bot) p.react = now() + rnd(200, 1300);
-  later(9000, endRound);
+  // 시간 제한 없음: 의자가 다 차면 끝나요 (폰이 꺼진 친구 때문에 안 차면 선생님이 "바로 끝내기")
 }
 function endRound() {
   if (H.phase !== 'stop') return;
@@ -590,7 +590,7 @@ function addBots(k) {
 function btn(label, cls, fn) { const b = document.createElement('button'); b.className = 'btn ' + (cls || ''); b.textContent = label; b.onclick = fn; return b; }
 function renderCtrl() {
   const c = $('#ctrl'), ph = H.phase; c.textContent = '';
-  $('#hint').textContent = {ready:'스페이스바: 노래 시작', music:'스페이스바: 멈춤!', stop:'의자 찾는 중…'}[ph] || '';
+  $('#hint').textContent = {ready:'스페이스바: 노래 시작', music:'스페이스바: 멈춤!', stop:'의자가 다 차면 끝나요'}[ph] || '';
   if (ph === 'lobby') c.append(btn('연습 친구 +3', '', () => addBots(3)), Object.assign(btn('게임 시작!', 'red', startGame), {disabled:H.players.size < 2}));
   else if (ph === 'ready') c.append(btn('처음으로', '', backToLobby), btn('▶ 노래 시작', 'teal', startMusic));
   else if (ph === 'music') { const b = btn('■ 멈춤!', 'red', callStop); b.style.cssText = 'font-size:26px;padding:10px 34px'; c.append(btn('그만하기', '', backToLobby), b); }
