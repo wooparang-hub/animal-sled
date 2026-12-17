@@ -35,6 +35,10 @@ p{margin:0}
 .slot small{display:block;font-size:15px;opacity:.85}
 .slot .m{height:10px;border-radius:5px;background:#0003;margin-top:6px;overflow:hidden}
 .slot .m i{display:block;height:100%;width:0;background:#fff}
+#gns{display:flex;gap:8px;justify-content:center}
+#gns button{padding:8px 16px;font-size:22px}
+#gns button.sel{outline:4px solid #fff}
+.pickrow{display:flex;align-items:center;gap:10px;font-size:22px}
 #lvls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 #lvls button{padding:8px 16px;font-size:22px}
 #lvls button.sel{outline:4px solid #fff}
@@ -73,7 +77,9 @@ body.hit #go{background:#ff4fa3!important}
     <div id="side">
       <h1>🚀 소리 로켓 모둠 대결</h1>
       <p>폰에 소리를 내면 우리 모둠 로켓이 올라가요! (지금 연습해 봐요)</p>
+      <div class="pickrow">모둠 수 <div id="gns"></div></div>
       <div id="slots"></div>
+      <div class="pickrow">단계</div>
       <div id="lvls"></div>
       <button id="startBtn" disabled>🚀 발사!</button>
     </div>
@@ -100,6 +106,7 @@ body.hit #go{background:#ff4fa3!important}
 <!-- ===== 폰: 게임 중 ===== -->
 <div id="go" class="view" hidden>
   <div id="goNum"></div>
+  <div id="goLv" style="font-size:28px"></div>
   <h2 id="goMsg">소리를 내 봐요!</h2>
   <div id="meter"><i></i></div>
   <div id="goStars"></div>
@@ -191,9 +198,9 @@ function startTV() {
   // 모둠마다 로켓 하나. 겹쳐도 보이게 앞뒤로 조금씩 비켜 세움
   const R = Array.from({length:GN}, (_, i) => ({i, conn:null, n:0, at:0, y:.15 + i * .1, tilt:0, inv:0, stars:0, p:[], rx:.13 + i * .022}));
   const conns = new Set();
-  let lv = 0, ph = 'lobby', g = null, cdT = 0;
+  let gn = 6, lv = 0, ph = 'lobby', g = null, cdT = 0;
   const stars = Array.from({length:90}, () => ({x:Math.random() * W, y:Math.random() * H, r:Math.random() * 2 + .5, s:Math.random() * .6 + .2}));
-  const active = () => R.filter(r => r.conn);
+  const active = () => R.filter(r => r.conn && r.i < gn);
   const taken = () => R.filter(r => r.conn).map(r => r.i);
 
   $('#bigCode').textContent = code;
@@ -207,8 +214,8 @@ function startTV() {
     error(t) { if (t === 'unavailable-id') { location.reload(); return; } warn('연결 서버에 닿지 않아요. 잠시 후 새로고침해 보세요.'); },
     msg(id, m) {
       if (!m) return;
-      if (m.t === 'hello') { conns.add(id); net.send(id, {t:'taken', list:taken()}); }
-      else if (m.t === 'join' && m.g >= 0 && m.g < GN) {
+      if (m.t === 'hello') { conns.add(id); net.send(id, {t:'taken', list:taken(), gn}); }
+      else if (m.t === 'join' && m.g >= 0 && m.g < gn) {
         for (const r of R) if (r.conn === id) r.conn = null;
         const r = R[m.g];
         if (r.conn && r.conn !== id) net.send(r.conn, {t:'kick'}); // 같은 모둠에 새 기기가 오면 새 기기로 바꿈
@@ -219,15 +226,24 @@ function startTV() {
     },
     leave(id) { conns.delete(id); for (const r of R) if (r.conn === id) r.conn = null; renderSlots(); sendAll(); }
   });
-  function sendTo(r) { if (r.conn) net.send(r.conn, {t:'st', ph, s:r.stars, rank:r.rank || 0}); }
-  function sendAll() { for (const id of conns) net.send(id, {t:'taken', list:taken()}); R.forEach(sendTo); }
+  function sendTo(r) { if (r.conn) net.send(r.conn, {t:'st', ph, lv, s:r.stars, rank:r.rank || 0}); }
+  function sendAll() { for (const id of conns) net.send(id, {t:'taken', list:taken(), gn}); R.forEach(sendTo); }
   setInterval(sendAll, 1000);
 
   $('#slots').innerHTML = R.map(r => `<div class="slot" style="--c:${COL[r.i]}"><span>${r.i + 1}모둠</span><small>기다리는 중</small><div class="m"><i></i></div></div>`).join('');
   function renderSlots() {
-    [...$('#slots').children].forEach((el, i) => { el.classList.toggle('on', !!R[i].conn); el.querySelector('small').textContent = R[i].conn ? '들어왔어요!' : '기다리는 중'; });
+    [...$('#slots').children].forEach((el, i) => { el.hidden = i >= gn; el.classList.toggle('on', !!R[i].conn); el.querySelector('small').textContent = R[i].conn ? '들어왔어요!' : '기다리는 중'; });
     $('#startBtn').disabled = !active().length;
   }
+  $('#gns').innerHTML = COL.map((_, i) => `<button class="sub" data-n="${i + 1}">${i + 1}</button>`).join('');
+  const markGn = () => [...$('#gns').children].forEach((b, i) => b.classList.toggle('sel', i + 1 === gn));
+  $('#gns').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    gn = +b.dataset.n; markGn();
+    for (const r of R) if (r.i >= gn && r.conn) { net.send(r.conn, {t:'kick', why:`오늘은 ${gn}모둠까지만 해요. 다시 연결해서 모둠을 골라 주세요.`}); r.conn = null; }
+    renderSlots(); sendAll();
+  };
+  markGn();
   $('#lvls').innerHTML = LV.map((_, i) => `<button class="sub" data-i="${i}">${i + 1}단계</button>`).join('');
   const markLv = () => [...$('#lvls').children].forEach((b, i) => b.classList.toggle('sel', i === lv));
   $('#lvls').onclick = e => { const b = e.target.closest('button'); if (b) { lv = +b.dataset.i; markLv(); } };
@@ -252,9 +268,10 @@ function startTV() {
     list.forEach(r => r.rank = 1 + list.filter(o => o.stars > r.stars).length);
     const medal = ['🥇', '🥈', '🥉'];
     $('#ov').innerHTML = `<h1>🏆 결과 발표!</h1><div class="rank">${list.map(r => `<div style="--c:${COL[r.i]}">${medal[r.rank - 1] || r.rank + '등'} ${r.i + 1}모둠 · ⭐ ${r.stars}</div>`).join('')}</div>
-      <div class="row">${lv < LV.length - 1 ? `<button id="nextBtn">다음 단계 ▶</button>` : ''}<button class="sub" id="againBtn">같은 단계 다시</button><button class="sub" id="lobbyBtn">처음 화면</button></div>`;
-    const nb = $('#nextBtn'); if (nb) nb.onclick = () => { lv++; markLv(); begin(); };
-    $('#againBtn').onclick = () => begin();
+      <p>몇 단계를 할까요?</p>
+      <div class="row" id="resLv">${LV.map((_, i) => `<button class="${i === lv ? '' : 'sub'}" data-i="${i}">${i + 1}단계</button>`).join('')}</div>
+      <button class="sub" id="lobbyBtn">처음 화면 (모둠 수 바꾸기)</button>`;
+    $('#resLv').onclick = e => { const b = e.target.closest('button'); if (b) { lv = +b.dataset.i; markLv(); begin(); } };
     $('#lobbyBtn').onclick = () => { ph = 'lobby'; g = null; $('#ov').innerHTML = ''; $('#lobby').hidden = false; sendAll(); };
     sendAll();
   }
@@ -344,7 +361,7 @@ function startTV() {
 
 /* =================== 모둠 폰 =================== */
 function startPad() {
-  let net = null, me = -1, ac = null, an = null, buf = null, floor = .01, peak = .2, sm = 0, sens = 4, cal = null, ph = 'lobby', lastSend = 0;
+  let net = null, me = -1, lv = 0, ac = null, an = null, buf = null, floor = .01, peak = .2, sm = 0, sens = 4, cal = null, ph = 'lobby', lastSend = 0;
   const rms = () => { an.getFloatTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i]; return Math.sqrt(s / buf.length); };
   const pct = (a, p) => { const b = [...a].sort((m, n) => m - n); return b[Math.floor((b.length - 1) * p)] || 0; };
   const norm = () => { const k = 2 - sens * .14, f = floor * 1.4 + .002; return clamp((sm - f) / Math.max((peak - f) * k, .01), 0, 1); };
@@ -382,6 +399,7 @@ function startPad() {
     try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (_) {}
   }
   function setMsg(s, rank) {
+    $('#goLv').textContent = (lv + 1) + '단계';
     $('#goMsg').textContent = ph === 'play' ? '소리 내서 별을 모아요!' : ph === 'count' ? '곧 출발해요!' : ph === 'res' ? (rank ? rank + '등! 🎉' : '끝!') : '소리 내서 연습해 봐요!';
     $('#goStars').textContent = ph === 'lobby' ? '' : '⭐ ' + (s || 0);
   }
@@ -409,10 +427,10 @@ function startPad() {
       open() { net.send({t:'hello'}); if (me >= 0 && an) { net.send({t:'join', g:me}); toGo(); } },
       msg(m) {
         if (m.t === 'taken') {
-          if (!$('#wait').hidden && me < 0) show('pick'); [...$('#pickGrid').children].forEach((b, i) => b.disabled = m.list.includes(i) && i !== me);
-        } else if (m.t === 'st') { ph = m.ph; if (!$('#go').hidden) setMsg(m.s, m.rank); }
+          if (!$('#wait').hidden && me < 0) show('pick'); [...$('#pickGrid').children].forEach((b, i) => { b.hidden = i >= m.gn; b.disabled = m.list.includes(i) && i !== me; });
+        } else if (m.t === 'st') { ph = m.ph; lv = m.lv; if (!$('#go').hidden) setMsg(m.s, m.rank); }
         else if (m.t === 'hit') { document.body.classList.add('hit'); try { navigator.vibrate && navigator.vibrate(200); } catch (_) {} setTimeout(() => document.body.classList.remove('hit'), 400); }
-        else if (m.t === 'kick') { me = -1; lost('다른 기기가 같은 모둠으로 들어왔어요.'); }
+        else if (m.t === 'kick') { me = -1; lost(m.why || '다른 기기가 같은 모둠으로 들어왔어요.'); }
       },
       close() { lost('연결이 끊겼어요.'); },
       error(t) { lost(t === 'peer-unavailable' ? `방 번호 ${ROOM}을(를) 찾을 수 없어요. TV 화면이 켜져 있는지 확인해요.` : '연결에 문제가 생겼어요. 와이파이를 확인해요.'); }
