@@ -54,6 +54,7 @@ p{margin:0}
 #meter{width:min(360px,80%);height:30px;border-radius:15px;background:#0004;overflow:hidden}
 #meter i{display:block;height:100%;width:0;background:#fff}
 #goStars{font-size:36px}
+#goLife{font-size:48px;line-height:1.1}
 #sens{display:flex;align-items:center;gap:8px;font-size:15px}
 #sens input{width:min(200px,45vw)}
 .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
@@ -109,6 +110,7 @@ body.hit #go{background:#ff5a4e!important}
   <div id="goLv" style="font-size:28px"></div>
   <h2 id="goMsg">소리를 내 봐요!</h2>
   <div id="meter"><i></i></div>
+  <div id="goLife"></div>
   <div id="goStars"></div>
   <p class="small">"아~" 소리나 박수로 움직여요</p>
   <div id="sens"><span>🔉 둔하게</span><input type="range" id="sensIn" min="1" max="10" value="7"><span>민감하게 🔊</span></div>
@@ -390,6 +392,7 @@ function startTV() {
       x.fillStyle = '#16103a'; x.beginPath(); x.ellipse(-50, 0, 4, 12 * Math.abs(Math.sin(tt * 14)) + 2, 0, 0, 7); x.fill();
       x.font = '900 18px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(r.i + 1, 1, -26);
       x.restore();
+      if (ph !== 'lobby' && !r.out) { x.font = '20px serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('❤️'.repeat(r.life), rx, ry - 58); }
     }
     fx = fx.filter(f => (f.l -= dt / 90) > 0);
     for (const f of fx) {
@@ -472,7 +475,8 @@ function startPad() {
     $('#goLv').textContent = (lv + 1) + '단계';
     if (out && ph === 'play') $('#goMsg').textContent = '탈락! 친구들을 응원해요 📣';
     else if (now() >= crashUntil) $('#goMsg').textContent = ph === 'play' ? '소리 내서 보석을 모아요!' : ph === 'count' ? '곧 출발해요!' : ph === 'res' ? (rank ? rank + '등! 🎉' : '끝!') : '소리 내서 연습해 봐요!';
-    $('#goStars').textContent = ph === 'lobby' ? '' : (out ? '탈락' : '❤️'.repeat(life || 0)) + '  💎 ' + (s || 0);
+    $('#goLife').textContent = ph === 'lobby' ? '' : out ? '💔 탈락' : '❤️'.repeat(life || 0);
+    $('#goStars').textContent = ph === 'lobby' ? '' : '💎 ' + (s || 0);
   }
   addEventListener('pointerdown', () => { if (ac && ac.state !== 'running') ac.resume(); });
   $('#recalBtn').onclick = () => calib();
