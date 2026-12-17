@@ -100,6 +100,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const Q=new URLSearchParams(location.search),room=Q.get('room');
 let st=null,L=null,t0;
+const qrG=+Q.get('g')||0,oldTV=()=>!!st&&!st.busy&&qrG>0;   // TV에 옛날 화면(모둠별 QR)이 열려 있으면 예전처럼 QR의 모둠으로 들어가요
 // 내 태블릿 번호와 고른 모둠을 기억해요 (새로고침하거나 QR을 다시 찍어도 5분 안이면 그대로)
 const store=NET.mode==='local'?sessionStorage:localStorage,ID='liar-me-'+room;   // ?local 시험 때는 탭마다 다른 태블릿
 let me={};try{me=JSON.parse(store.getItem(ID))||{}}catch(e){}
@@ -114,17 +115,17 @@ function toast(t){$('toast').textContent=t;$('toast').classList.add('on');clearT
 const loadL=r=>{try{const o=JSON.parse(sessionStorage.getItem(KEY())||'null');if(o&&o.round===r)return o}catch(e){}return null};
 const saveL=()=>{try{sessionStorage.setItem(KEY(),JSON.stringify(L))}catch(e){}};
 function phase(){if(!L)return 'wait';if(L.result)return 'done';if(L.rev)return 'reveal';if(L.seen.every(Boolean))return 'talk';return 'peek'}
-function report(){if(!off)NET.set(`rooms/${room}/k/${sid}`,{g,at:Date.now(),round:st&&st.phase==='play'?st.round:0,seen:L?L.seen.filter(Boolean).length:0,phase:phase(),result:L?L.result:0})}
+function report(){if(!off)NET.set(`rooms/${room}/k/${oldTV()?g:sid}`,{g,at:Date.now(),round:st&&st.phase==='play'?st.round:0,seen:L?L.seen.filter(Boolean).length:0,phase:phase(),result:L?L.result:0})}
 
 const shown={};
 function put(id,h){if(shown[id]!==h){shown[id]=h;$(id).innerHTML=h}}   // 바뀐 때만 다시 그려요
 const wait=(e,h,p)=>`<div class="wait"><div class="e">${e}</div><h2>${h}</h2><p>${p}</p></div>`;
 function render(){
  const pk=L&&phase()==='peek'&&(L.open>=0||L.seen.some(Boolean)),mid=L&&(pk||['talk','reveal'].includes(phase()));   // 카드를 보기 시작하면 모둠을 못 바꿔요
- put('me',g?`<b>${g}</b>모둠${mid||off?'':'<button class="swap">모둠 바꾸기</button>'}`:'과학 라이어 게임');$('pts').hidden=!g;
+ put('me',g?`<b>${g}</b>모둠${mid||off||oldTV()?'':'<button class="swap">모둠 바꾸기</button>'}`:'과학 라이어 게임');$('pts').hidden=!g;
  if(off)return put('view',wait('📱','새 창에서 열렸어요','이 창은 닫아도 돼요'));
  if(!st)return put('view',wait('📡','연결하는 중…','선생님 화면이 켜져 있는지 확인해요'));
- if(!st.busy)return put('view',wait('🔄','선생님 화면을 새로고침해 주세요','TV에 옛날 화면이 열려 있어요. 새로고침한 뒤 QR을 다시 찍어요'));
+ if(!st.busy&&!qrG)return put('view',wait('🔄','선생님 화면을 새로고침해 주세요','TV에 옛날 화면이 열려 있어요. 새로고침한 뒤 QR을 다시 찍어요'));
  if(!g)return put('view',`<div class="msg">우리는 <em>몇 모둠</em>인가요?</div><div class="pick">${Array.from({length:st.G},(_,k)=>{const u=st.busy.includes(k+1);return `<button data-join="${k+1}"${u?' disabled':''}>${k+1}모둠${u?'<small>사용 중</small>':''}</button>`}).join('')}</div>`);
  if(!ok)return put('view',wait('🚪',g+'모둠으로 들어가는 중…','잠깐만 기다려요'));
  const sc=st&&st.scores?st.scores[g]||0:0;$('pts').innerHTML=`우리 모둠 <b>${sc}</b>점`;
@@ -175,6 +176,8 @@ if(!room){$('view').innerHTML='<div class="wait"><div class="e">📱</div><h2>�
 else{
  NET.onError=()=>{$('conn').textContent='⚠️ 연결이 안 돼요. 와이파이를 확인해 주세요'};
  NET.on(`rooms/${room}/s`,v=>{st=v;
+  if(oldTV()&&g!==qrG){g=qrG;L=null}
+  if(oldTV()&&!ok){ok=true;report()}
   const o=g&&st.own&&st.own[g];
   if(o===sid)ok=true;
   else if(g>st.G)join(0);

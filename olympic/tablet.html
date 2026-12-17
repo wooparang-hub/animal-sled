@@ -63,7 +63,8 @@ let me = Date.now() - mem.t < 300000 ? mem.me : -1, ok = false, off = false;   /
 const remember = () => { try { store.setItem(ID, JSON.stringify({ sid, me, t: Date.now() })); } catch (_) {} };
 try { store.setItem(ID + '-tab', Math.random()); } catch (_) {}
 addEventListener('storage', e => { if (e.key === ID + '-tab') { off = true; $('#swap').hidden = true; show('off', wait('📱', '새 창에서 열렸어요', '이 창은 닫아도 돼요')); } });
-const my = { pid: Math.random().toString(36).slice(2), team: me, at: Date.now(), taps: 0, jump: 0, ans: null };   // TV로 보내는 내 상태
+const qrTeam = (+prm.get('team') || 0) - 1, oldTV = () => !!st && !st.busy && qrTeam >= 0;   // TV에 옛날 화면(모둠별 QR)이 열려 있으면 예전처럼 QR의 모둠으로 들어가요
+const my = { sid, pid: Math.random().toString(36).slice(2), team: me, at: Date.now(), taps: 0, jump: 0, ans: null };   // TV로 보내는 내 상태
 let st = null, dirty = true, lastSide = null, screenKey = '', base = 0;
 
 const wait = (em, h, p) => `<div class="panel wait"><div class="em">${em}</div><h1>${h}</h1><p>${p}</p></div>`;
@@ -82,14 +83,15 @@ function render() {
   if (!st || off) return;
   $('#swap').hidden = true;
   if (!st.names.length) return show('none', wait('📺', '선생님이 준비하고 있어요', '잠깐만 기다려요'));
-  if (!st.busy) return show('old', wait('🔄', '선생님 화면을 새로고침해 주세요', 'TV에 옛날 화면이 열려 있어요. 새로고침한 뒤 QR을 다시 찍어요'));
-  const o = st.own[me];
+  if (oldTV()) { if (me !== qrTeam) { me = my.team = qrTeam; dirty = true; } ok = true; }
+  else if (!st.busy) return show('old', wait('🔄', '선생님 화면을 새로고침해 주세요', 'TV에 옛날 화면이 열려 있어요. 새로고침한 뒤 QR을 다시 찍어요'));
+  const o = st.own && st.own[me];
   if (o === sid) ok = true;
-  else if (me >= st.names.length) join(-1);
+  else if (me >= st.names.length) { if (oldTV()) return show('none', wait('🙅', '오늘 경기에 없는 모둠이에요', '선생님께 QR 코드를 다시 받아요')); join(-1); }
   else if (o && (ok || st.busy[me])) { $('#conn').textContent = `${st.names[me]}은 다른 태블릿이 쓰고 있어요`; return join(-1); }
   if (me < 0) return pickScreen();
   $('#chip').textContent = me + 1;
-  $('#swap').hidden = !['ready', 'done', 'final'].includes(st.phase);
+  $('#swap').hidden = oldTV() || !['ready', 'done', 'final'].includes(st.phase);
   document.body.style.setProperty('--tc', st.cols[me]);
   $('#name').textContent = st.names[me];
   if (!ok) return show('join' + me, wait('🚪', '들어가는 중…', '잠깐만 기다려요'));
@@ -181,7 +183,7 @@ if (!room) {
   setInterval(() => {
     if (off) return;
     if (Date.now() - my.at > 3000) { remember(); dirty = true; }   // 3초마다 "저 여기 있어요"
-    if (dirty) { dirty = false; my.at = Date.now(); NET.set(`rooms/${room}/t/${sid}`, my); }
+    if (dirty) { dirty = false; my.at = Date.now(); NET.set(`rooms/${room}/t/${oldTV() ? me : sid}`, my); }
   }, 200);
 }
 </script>
