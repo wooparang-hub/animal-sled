@@ -347,6 +347,24 @@ const sfx = {
   win() { if (!AX) return; const t = AX.currentTime; [523, 659, 784, 1047].forEach((f, i) => osc('triangle', f, t + i * .14, .5, .2)); },
   heart() { if (!AX) return; const t = AX.currentTime; osc('sine', 60, t, .18, .6); osc('sine', 55, t + .16, .2, .45); }
 };
+// 으스스한 배경 음악: 낮게 웅웅거리는 소리 + 바람 + 가끔 딩~ 하는 오르골
+let bgm = null;
+function bgmOn() {
+  if (!AX || bgm) return;
+  const t = AX.currentTime, g = AX.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(.55, t, 1.5); g.connect(fx);
+  const lp = AX.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 300; lp.Q.value = 5; lp.connect(g);
+  for (const [f, v] of [[55, .05], [55.6, .05], [82.4, .03], [65.4, .025]]) { const o = AX.createOscillator(), og = AX.createGain(); o.type = 'sawtooth'; o.frequency.value = f; og.gain.value = v; o.connect(og); og.connect(lp); o.start(); }
+  const lfo = AX.createOscillator(), lg = AX.createGain(); lfo.frequency.value = .07; lg.gain.value = 170; lfo.connect(lg); lg.connect(lp.frequency); lfo.start();
+  const nb = AX.createBuffer(1, AX.sampleRate * 4, AX.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  const ns = AX.createBufferSource(), bp = AX.createBiquadFilter(), wg = AX.createGain(); ns.buffer = nb; ns.loop = true; bp.type = 'bandpass'; bp.frequency.value = 500; bp.Q.value = 1.4; wg.gain.value = .07; ns.connect(bp); bp.connect(wg); wg.connect(g); ns.start();
+  const wl = AX.createOscillator(), wlg = AX.createGain(); wl.frequency.value = .11; wlg.gain.value = 300; wl.connect(wlg); wlg.connect(bp.frequency); wl.start();
+  const SC = [659, 698, 784, 880, 988, 1047, 1175, 1319, 622];
+  const bell = () => { if (!bgm) return; const tt = AX.currentTime, f = pick(SC); for (const [m, v, d] of [[1, .05, 2.6], [2.01, .015, 1.2], [.5, .02, 3]]) { const o = AX.createOscillator(), og = AX.createGain(); o.type = 'sine'; o.frequency.value = f * m; o.detune.value = rnd(-12, 12); og.gain.setValueAtTime(0, tt); og.gain.linearRampToValueAtTime(v, tt + .01); og.gain.exponentialRampToValueAtTime(.0001, tt + d); o.connect(og); og.connect(g); o.start(tt); o.stop(tt + d + .1); }
+    bgm.timer = setTimeout(bell, rnd(1200, 3800)); };
+  bgm = {g}; bgm.timer = setTimeout(bell, 1500);
+}
+// 귀신이 말할 때는 배경 음악을 잠깐 줄여요
+function duck() { if (!bgm) return; const t = AX.currentTime, g = bgm.g.gain; g.cancelScheduledValues(t); g.setTargetAtTime(.15, t, .05); g.setTargetAtTime(.55, t + 2.2, .6); }
 function humOn() { if (!AX || hum) return; const o = AX.createOscillator(), g = AX.createGain(); o.type = 'sawtooth'; o.frequency.value = 55; g.gain.value = 0; g.gain.setTargetAtTime(.05, AX.currentTime, .1); o.connect(g); g.connect(fx); o.start(); hum = {o, g}; }
 function humOff() { if (!hum) return; try { hum.g.gain.setTargetAtTime(0, AX.currentTime, .05); hum.o.stop(AX.currentTime + .3); } catch (_) {} hum = null; }
 
@@ -358,12 +376,12 @@ $('#codeBox').addEventListener('keydown', e => { if (e.key === 'Enter') $('#code
 let H = null;
 // 길: 출발선(START) → 귀신 앞 줄(CUT_Z). t: 0=출발, 1=귀신 앞
 const START = 24, CUT_Z = 2.6, NARROW = .45;
-const VMAX = .075, ACC = .14, FR = .45, RUN = .13, MOVED = .004, GRACE = 450;
-const STEP = 2.5, REACH = 1.7;
+const VMAX = .075, ACC = .14, FR = .45, RUN = .16, RUN_AUTO = .07, MOVED = .004, GRACE = 450;
+const STEP = 3.4, REACH = 1.8;
 const PHRASE = '무궁화 꽃이 피었습니다';
 
 function startHost() {
-  show('host'); initAudio(); loadVoices();
+  show('host'); initAudio(); loadVoices(); bgmOn();
   const code = String(Math.floor(1000 + Math.random() * 9000));
   H = {players:new Map(), byConn:new Map(), order:0, phase:'lobby', mode:'idle', timers:[], botN:0, code, chain:[], sung:0, look0:0, round:0, lastSync:0, gTarget:null, shake:0};
   $('#bigCode').textContent = code; $('#codeTag').textContent = code;
@@ -377,7 +395,7 @@ function startHost() {
     error(type) { if (type === 'unavailable-id') { location.reload(); return; } warn('연결 서버에 닿지 않아요. 학교 인터넷이 막고 있을 수 있어요. 잠시 후 새로고침해 보세요.'); },
     msg: onMsg, leave: onLeave
   });
-  buildWorld(); if (LOCAL) Object.assign(window, {__H:H, __cut:cut});
+  buildWorld(); if (LOCAL) Object.assign(window, {__H:H, __cut:cut, __VB:VBUF});
   renderCtrl(); renderLobby();
   loadKids().then(() => { for (const p of H.players.values()) rebuildKid(p); });
   let last = now();
@@ -576,24 +594,32 @@ function nextRound() {
   H.gFaceT = 0; setMode('ready'); banner(-1); cap(''); big(H.round === 1 ? '시작!' : H.round + '판');
   later(1800, () => { big(''); count(); });
 }
-// 귀신이 나무를 보고 노래함
-// 귀신 목소리 (말하는 빠르기 5가지). 시간: [앞말 끝, 뒷말 시작, 끝] 초
-const VOICE = {normal:[0.932, 1.052, 2.12], slow:[1.388, 1.508, 2.963], fast:[0.612, 0.732, 1.432], slowfast:[1.388, 1.508, 2.179], fastslow:[0.584, 0.704, 2.298]};
-const VOICE_SRC = {normal:'voice/v_normal.mp3', slow:'voice/v_slow.mp3', fast:'voice/v_fast.mp3', slowfast:'voice/v_slowfast.mp3', fastslow:'voice/v_fastslow.mp3'};
+// 귀신 목소리 (Supertonic 한국어 음성). 시간: [앞말 끝, 뒷말 시작, 끝] 초
+const VOICE = {normal:[0.905, 0.965, 1.732], slow:[1.067, 1.127, 1.921], slowfast:[1.067, 1.127, 1.904], quick:[0.905, 0.965, 1.742], drag:[0.905, 0.965, 1.759]};
+const LINES = ['stop', 's1', 's2', 's3', 'run', 'got', 'miss'];
+const VOICE_SRC = {normal:'voice/v_normal.mp3', slow:'voice/v_slow.mp3', slowfast:'voice/v_slowfast.mp3', quick:'voice/v_quick.mp3', drag:'voice/v_drag.mp3',
+  stop:'voice/v_stop.mp3', s1:'voice/v_s1.mp3', s2:'voice/v_s2.mp3', s3:'voice/v_s3.mp3', run:'voice/v_run.mp3', got:'voice/v_got.mp3', miss:'voice/v_miss.mp3'};
 const VBUF = {};
 function loadVoices() { if (!AX) return; for (const k in VOICE_SRC) if (!VBUF[k]) fetch(VOICE_SRC[k]).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => AX.decodeAudioData(b, ok, no))).then(buf => { VBUF[k] = buf; }).catch(() => {}); }
-// 귀신이 나무를 보고 "무궁화 꽃이 피었습니다" — 말이 끝나는 순간 돌아봄
+// 귀신 말: 버퍼의 일부(from~to초)를 틀어요
+function speak(k, from, to) { if (!AX || !VBUF[k]) return null; const s = AX.createBufferSource(); s.buffer = VBUF[k]; s.connect(fx); from = from || 0; to == null ? s.start(0, from) : s.start(0, from, to - from); duck(); return s; }
+// 귀신이 나무를 보고 "무궁화 꽃이 … 피었습니다" — 말이 끝나는 순간 돌아봄
 function count() {
   if (H.phase !== 'play') return;
   H.gFaceT = Math.PI; H.sung = 0; banner(0); setMode('count'); cap('귀신이 말할 때만 움직여!');
-  const ready = Object.keys(VBUF), k = ready.length ? pick(ready) : null;
+  const ready = Object.keys(VOICE).filter(k => VBUF[k]), k = ready.length ? pick(ready) : null;
   if (k) {
+    const [a, b, c] = VOICE[k], hold = Math.random() < .35 ? rnd(.6, 1.6) : rnd(0, .25); // 가끔 "무궁화 꽃이……" 하고 뜸 들이기
     later(450, () => {
       if (H.phase !== 'play' || H.mode !== 'count') return;
-      const src = AX.createBufferSource(); src.buffer = VBUF[k]; src.connect(fx); src.start(); H.voice = src;
-      const [a, b, c] = VOICE[k], at = [0, 1, 2, 3, 4].map(i => i / 5 * a).concat([0, 1, 2, 3, 4].map(i => b + i / 5 * (c - b)));
-      at.forEach((t, i) => later(t * 1000, () => { if (H.mode === 'count') { H.sung = i + 1; banner(H.sung); } }));
-      later(c * 1000 + 80, look);
+      H.voice = speak(k, 0, b);
+      [0, 1, 2, 3, 4].forEach(i => later(i / 5 * a * 1000, () => { if (H.mode === 'count') { H.sung = i + 1; banner(H.sung); } }));
+      later((b + hold) * 1000, () => {
+        if (H.phase !== 'play' || H.mode !== 'count') return;
+        H.voice = speak(k, b);
+        [0, 1, 2, 3, 4].forEach(i => later(i / 5 * (c - b) * 1000, () => { if (H.mode === 'count') { H.sung = 6 + i; banner(H.sung); } }));
+        later((c - b) * 1000 + 60, look);
+      });
     });
     return;
   }
@@ -625,29 +651,30 @@ function cut(p) {
   if (!canCut(p)) return;
   clearTimers(); p.cuts++; sfx.cut(); pop(p, '✂️ 끊었다!', '#ffd25a');
   for (const id of H.chain) { const q = H.players.get(id); if (q) { q.chain = -1; q.t = .97; q.saves++; } }
-  H.chain = []; H.gFaceT = 0; banner(-1); big('도망쳐!!', true); cap('버튼을 꾹 눌러서 도망!'); setMode('run'); sfx.laugh();
+  H.chain = []; H.gFaceT = 0; banner(-1); big('도망쳐!!', true); cap('버튼을 꾹 누르면 더 빨리 도망!'); setMode('run'); speak('run') || sfx.laugh();
   later(1000, () => big('3')); later(2000, () => big('2')); later(3000, () => big('1'));
   later(4000, () => {
-    big('멈춰!', true); cap('움직이지 마!'); setMode('stop'); sfx.stop();
+    big('멈춰!', true); cap('움직이지 마!'); setMode('stop'); speak('stop') || sfx.stop();
     const fs = free(); if (!fs.length) return later(1500, nextRound);
     const tgt = fs.reduce((a, b) => worldOf(a).distanceTo(H.gPos) < worldOf(b).distanceTo(H.gPos) ? a : b);
     H.gTarget = tgt; H.reachRing.visible = true;
-    later(1300, () => { setMode('steps'); cap('세 걸음 안에 닿으면 끝!'); ghostStep(1, tgt); });
+    later(1400, () => { setMode('steps'); cap('세 걸음 안에 닿으면 끝!'); ghostStep(1, tgt); });
   });
 }
 function ghostStep(k, tgt) {
   if (H.phase !== 'play') return;
   const to = worldOf(tgt).clone(), d = to.clone().sub(H.gPos); d.y = 0; const dist = d.length();
-  const go = Math.min(STEP, Math.max(0, dist - REACH * .5));
+  const go = Math.min(STEP, Math.max(0, dist - .9)); // 한 번에 크게 쿵! (아이를 지나치지는 않게)
   H.gFrom = H.gPos.clone(); H.gTo = H.gPos.clone().add(d.normalize().multiplyScalar(go)); H.gStep0 = now(); H.gFaceT = Math.atan2(d.x, d.z);
-  big(['', '한 걸음!', '두 걸음!', '세 걸음!'][k], k === 3); sfx.step(); H.shake = .2;
-  if (k < 3) return later(1000, () => ghostStep(k + 1, tgt));
-  later(900, () => {
+  big(['', '한 걸음!', '두 걸음!', '세 걸음!'][k], k === 3); speak('s' + k);
+  later(520, () => { sfx.step(); H.shake = .45; }); // 땅에 닿을 때 쿵!
+  if (k < 3) return later(1300, () => ghostStep(k + 1, tgt));
+  later(1100, () => {
     const got = free().filter(p => worldOf(p).distanceTo(H.gPos) <= REACH);
     for (const p of got) { p.out = true; p.caughtN++; pop(p, '잡혔다!', '#ff5446'); }
     for (const p of free()) if (!p.out) p.saves++;
-    if (got.length) { big(got.length === 1 ? got[0].name + ' 잡혔다!' : got.length + '명 잡혔다!', true); sfx.laugh(); sfx.caught(); }
-    else { big('휴~ 아무도 안 잡혔다!'); sfx.win(); }
+    if (got.length) { big(got.length === 1 ? got[0].name + ' 잡혔다!' : got.length + '명 잡혔다!', true); speak('got') || sfx.laugh(); sfx.caught(); H.grab = now(); }
+    else { big('휴~ 아무도 안 잡혔다!'); speak('miss'); later(900, sfx.win); }
     cap(''); syncAll(true);
     later(2800, () => { big(''); nextRound(); });
   });
@@ -699,7 +726,7 @@ function update(dt, tn) {
     if (p.bot) botThink(p, tn);
     const t0 = p.t;
     if (p.chain >= 0 || p.out || H.phase !== 'play') p.v = 0;
-    else if (H.mode === 'run') { p.t = Math.max(-.6, p.t - (p.on ? RUN : 0) * dt); }
+    else if (H.mode === 'run') { p.t = Math.max(-.6, p.t - (p.on ? RUN : RUN_AUTO) * dt); }
     else if (playing()) {
       if (p.on) p.v = Math.min(VMAX, p.v + ACC * dt); else p.v = Math.max(0, p.v - FR * dt);
       p.t = Math.min(1, p.t + p.v * dt); if (p.t >= 1) p.v = 0;
@@ -724,7 +751,7 @@ function render(dt, tn) {
   const t = tn / 1000;
   // 귀신
   const G = H.ghost;
-  if (H.mode === 'steps' && H.gTo) { const u = clamp((tn - H.gStep0) / 380, 0, 1); H.gPos.lerpVectors(H.gFrom, H.gTo, 1 - Math.pow(1 - u, 3)); G.position.y = Math.sin(u * Math.PI) * .5; }
+  if (H.mode === 'steps' && H.gTo) { const u = clamp((tn - H.gStep0 - 120) / 400, 0, 1); H.gPos.lerpVectors(H.gFrom, H.gTo, u * u * (3 - 2 * u)); G.position.y = Math.sin(u * Math.PI) * 1.8; G.scale.setScalar(1.5 * (u >= 1 && tn - H.gStep0 < 700 ? 1.08 : 1)); }
   else if (H.mode === 'ready' || H.phase !== 'play') { H.gPos.lerp(new THREE.Vector3(), Math.min(1, dt * 3)); G.position.y = .25 + Math.sin(t * 2) * .08; }
   else G.position.y = .25 + Math.sin(t * 2) * .08;
   G.position.x = H.gPos.x; G.position.z = H.gPos.z;
@@ -733,7 +760,7 @@ function render(dt, tn) {
   const angry = H.mode === 'look' || H.mode === 'stop' || H.mode === 'steps';
   G.userData.glow.intensity = angry ? 2.6 + Math.sin(t * 20) * .6 : .8;
   G.userData.head.rotation.z = Math.sin(t * 1.3) * .12 + (H.mode === 'count' ? Math.sin(t * 6) * .05 : 0);
-  G.userData.arms.forEach((a, i) => { a.rotation.x = angry ? -1.1 : -.1 + Math.sin(t * 1.5 + i) * .08; });
+  const grab = H.grab && tn - H.grab < 1500; G.userData.arms.forEach((a, i) => { a.rotation.x = grab ? -1.6 + Math.sin(t * 18) * .2 : angry ? -1.1 : -.1 + Math.sin(t * 1.5 + i) * .08; });
   H.reachRing.position.x = H.gPos.x; H.reachRing.position.z = H.gPos.z; H.reachRing.material.opacity = .5 + Math.sin(t * 8) * .3;
   H.cutLine.material.color.setHex(H.chain.length ? (Math.sin(t * 6) > 0 ? 0xff3020 : 0x902010) : 0x6a1a12);
   // 아이들
@@ -754,11 +781,12 @@ function render(dt, tn) {
     if (p.chain < 0 && !p.out && H.phase === 'play') { sumZ += p.pos.z; nz++; }
   }
   // 카메라: 아이들 뒤에서 따라가요
-  const avg = nz ? sumZ / nz : START, fz = clamp(avg + 11, 13, START + 11);
+  const avg = nz ? sumZ / nz : START, fz = clamp(avg + 11, 13, START + 15);
   H.camPos.lerp(new THREE.Vector3(0, 7.5, fz), Math.min(1, dt * 1.5));
   H.cam.position.copy(H.camPos);
   if (H.shake > 0) { H.shake -= dt; H.cam.position.x += rnd(-.15, .15); H.cam.position.y += rnd(-.1, .1); }
-  H.camLook.lerp(new THREE.Vector3(0, 1.8, Math.max(1, avg - 9)), Math.min(1, dt * 1.5)); H.cam.lookAt(H.camLook);
+  const lookZ = H.mode === 'steps' || H.mode === 'stop' ? Math.min(avg - 4, H.gPos.z + 2) : Math.max(1, avg - 9);
+  H.camLook.lerp(new THREE.Vector3(H.mode === 'steps' ? H.gPos.x * .5 : 0, 1.8, lookZ), Math.min(1, dt * 1.5)); H.cam.lookAt(H.camLook);
   // 반딧불이·불티
   const fp = H.flies.geometry.attributes.position; for (let i = 0; i < fp.count; i++) { fp.setX(i, fp.getX(i) + Math.sin(t + i) * dt * .4); fp.setY(i, fp.getY(i) + Math.cos(t * 1.3 + i * 2) * dt * .3); } fp.needsUpdate = true;
   H.flies.material.opacity = .5 + Math.sin(t * 3) * .3;
@@ -843,7 +871,7 @@ function onState(m) {
   $('#play').className = 'view ' + cls;
   const canWalk = play && !m.ch && !m.out && !m.cut && (md === 'count' || md === 'look' || md === 'run');
   $('#walkBtn').hidden = !canWalk; $('#cutBtn').hidden = !(play && m.cut);
-  $('#walkIco').textContent = md === 'run' ? '🏃' : '👣'; $('#walkTxt').textContent = md === 'run' ? '꾹! 도망가기' : '꾹 누르고 걷기';
+  $('#walkIco').textContent = md === 'run' ? '🏃' : '👣'; $('#walkTxt').textContent = md === 'run' ? '꾹! 더 빨리 도망' : '꾹 누르고 걷기';
   if (!canWalk && P.on) setOn(false);
   if (m.ph === 'lobby') setStatus('선생님을 기다려요', `${m.n}명 들어왔어요`);
   else if (m.ph === 'win') setStatus('끝! 큰 화면을 봐요', `잡힘 ${m.cn}번 · 끊기 ${m.cuts}번`);
