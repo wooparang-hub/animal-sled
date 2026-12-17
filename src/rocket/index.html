@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>소리 로켓 모둠 대결</title>
+<style>
+:root{--bg:#0e0b24;--pink:#ff4fa3;--cyan:#3de8ff;--yel:#ffd84d;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:radial-gradient(circle at 50% 0,#2e1c78,var(--bg) 62%);color:#fff;font-family:"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;font-weight:700;overflow:hidden;user-select:none;-webkit-user-select:none}
+[hidden]{display:none!important}
+button{font:inherit;font-weight:900;border:0;border-radius:16px;padding:12px 22px;font-size:22px;color:#16103a;background:linear-gradient(135deg,var(--yel),#ff9ad0);cursor:pointer;box-shadow:0 4px 0 #0006;touch-action:manipulation}
+button:active{transform:translateY(2px)}
+button.sub{background:#ffffff22;color:#fff;box-shadow:none}
+button[disabled]{opacity:.35;pointer-events:none}
+h1{margin:0;font-size:clamp(30px,5vw,60px);background:linear-gradient(90deg,var(--cyan),var(--pink),var(--yel));-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{margin:0;font-size:clamp(22px,3.6vw,40px)}
+p{margin:0}
+.view{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;text-align:center}
+/* TV */
+#tv{padding:0}
+#cv{width:100%;height:100%;display:block}
+#lobby{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:4vw;background:#0e0b24aa;padding:3vw}
+#joinCard{background:#fff;color:#16103a;border-radius:24px;padding:18px;width:min(300px,28vw);text-align:center}
+#qr{margin:8px auto}
+#qr img,#qr canvas{width:100%!important;height:auto!important;display:block}
+#bigCode{font-size:46px;letter-spacing:6px;color:#e8327f;line-height:1}
+#urlTxt{font-size:12px;word-break:break-all;opacity:.7;margin-top:4px}
+#warn{background:#ffe3e0;color:#8a1c12;border-radius:12px;padding:8px;font-size:14px;margin-top:8px}
+#side{display:flex;flex-direction:column;gap:16px;align-items:center;max-width:620px}
+#slots{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;width:100%}
+.slot{border-radius:18px;padding:10px;background:#ffffff14;border:4px solid #ffffff22;font-size:22px;min-width:150px}
+.slot.on{background:var(--c);border-color:#fff;color:#16103a}
+.slot small{display:block;font-size:15px;opacity:.85}
+.slot .m{height:10px;border-radius:5px;background:#0003;margin-top:6px;overflow:hidden}
+.slot .m i{display:block;height:100%;width:0;background:#fff}
+#lvls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#lvls button{padding:8px 16px;font-size:22px}
+#lvls button.sel{outline:4px solid #fff}
+#ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#0e0b24cc;text-align:center}
+#ov:empty{display:none}
+.rank{display:flex;flex-direction:column;gap:8px;font-size:clamp(20px,3vw,34px)}
+.rank div{padding:6px 24px;border-radius:14px;background:var(--c);color:#16103a}
+/* 폰 */
+#pick .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;width:min(420px,100%)}
+#pick .grid button{font-size:30px;padding:22px 0;color:#16103a}
+#go{transition:background .3s}
+#goNum{font-size:clamp(60px,20vw,120px);line-height:1}
+#meter{width:min(360px,80%);height:30px;border-radius:15px;background:#0004;overflow:hidden}
+#meter i{display:block;height:100%;width:0;background:#fff}
+#goStars{font-size:36px}
+#sens{display:flex;align-items:center;gap:8px;font-size:15px}
+#sens input{width:min(200px,45vw)}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.small{font-size:15px;opacity:.8;font-weight:400}
+body.hit #go{background:#ff4fa3!important}
+</style>
+</head>
+<body>
+
+<!-- ===== TV ===== -->
+<div id="tv" class="view" hidden>
+  <canvas id="cv" width="1280" height="720"></canvas>
+  <div id="lobby">
+    <div id="joinCard">
+      <b style="font-size:22px">모둠 폰으로 QR 찍기!</b>
+      <div id="qr"></div>
+      <div>방 번호</div><div id="bigCode"></div>
+      <div id="urlTxt"></div>
+      <div id="warn" hidden></div>
+    </div>
+    <div id="side">
+      <h1>🚀 소리 로켓 모둠 대결</h1>
+      <p>폰에 소리를 내면 우리 모둠 로켓이 올라가요! (지금 연습해 봐요)</p>
+      <div id="slots"></div>
+      <div id="lvls"></div>
+      <button id="startBtn" disabled>🚀 발사!</button>
+    </div>
+  </div>
+  <div id="ov"></div>
+</div>
+
+<!-- ===== 폰: 연결 ===== -->
+<div id="wait" class="view" hidden><h2 id="waitMsg">연결하는 중…</h2><button id="retryBtn" hidden>다시 연결</button></div>
+
+<!-- ===== 폰: 모둠 고르기 ===== -->
+<div id="pick" class="view" hidden>
+  <h2>우리는 몇 모둠?</h2>
+  <div class="grid" id="pickGrid"></div>
+</div>
+
+<!-- ===== 폰: 마이크 켜기 / 소리 맞추기 ===== -->
+<div id="mic" class="view" hidden>
+  <h2 id="micTitle">🎤 마이크를 켜요</h2>
+  <p id="micMsg">허용을 눌러 주세요</p>
+  <button id="micBtn">🎤 마이크 켜기</button>
+</div>
+
+<!-- ===== 폰: 게임 중 ===== -->
+<div id="go" class="view" hidden>
+  <div id="goNum"></div>
+  <h2 id="goMsg">소리를 내 봐요!</h2>
+  <div id="meter"><i></i></div>
+  <div id="goStars"></div>
+  <p class="small">폰을 입 가까이 대고 소리 내요</p>
+  <div id="sens"><span>🔉 둔하게</span><input type="range" id="sensIn" min="1" max="10" value="4"><span>민감하게 🔊</span></div>
+  <div class="row"><button class="sub" id="recalBtn">소리 다시 맞추기</button><button class="sub" id="regBtn">모둠 바꾸기</button></div>
+</div>
+
+<script src="../sled/lib/peerjs.min.js"></script>
+<script src="../sled/lib/qrcode.min.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const Q = new URLSearchParams(location.search);
+const ROOM = (Q.get('room') || '').replace(/\D/g, '');
+const LOCAL = Q.has('local');
+const PREFIX = 'sound-rocket-v1-';
+const GN = 6, COL = ['#ff6b6b', '#ffa94d', '#ffd43b', '#69db7c', '#4dabf7', '#b197fc'];
+// [기둥 수, 속도, 틈 크기] — 원래 소리 탐사선 에코와 같은 8단계
+const LV = [[5,.0036,.48],[6,.0042,.43],[7,.0048,.38],[8,.0054,.34],[9,.006,.30],[10,.0066,.27],[11,.0073,.24],[12,.008,.21]];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const now = () => performance.now();
+function show(id) { for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== id; }
+
+/* ---------- 연결: 인터넷(PeerJS) 또는 같은 컴퓨터 탭끼리(?local) ---------- */
+function hostNet(code, h) {
+  if (LOCAL || typeof Peer === 'undefined') {
+    const bc = new BroadcastChannel('rocket-' + code);
+    bc.onmessage = e => { const d = e.data; if (d.to !== 'host') return; d.bye ? h.leave(d.from) : h.msg(d.from, d.m); };
+    setTimeout(() => h.ready(LOCAL ? 'local' : 'none'), 30);
+    return {send(id, m) { bc.postMessage({to:id, m}); }};
+  }
+  const peer = new Peer(PREFIX + code, {debug:0});
+  const conns = new Map(); let n = 0;
+  peer.on('open', () => h.ready('peer'));
+  peer.on('error', e => h.error(e.type || 'error'));
+  peer.on('disconnected', () => { if (!peer.destroyed) setTimeout(() => { try { peer.reconnect(); } catch (_) {} }, 1500); });
+  peer.on('connection', c => {
+    const id = 'c' + (++n);
+    c.on('open', () => conns.set(id, c));
+    c.on('data', d => { conns.set(id, c); h.msg(id, d); });
+    c.on('close', () => { conns.delete(id); h.leave(id); });
+    c.on('error', () => {});
+  });
+  return {send(id, m) { const c = conns.get(id); if (c && c.open) try { c.send(m); } catch (_) {} }};
+}
+function padNet(code, h) {
+  if (LOCAL || typeof Peer === 'undefined') {
+    const bc = new BroadcastChannel('rocket-' + code);
+    const me = 'L' + Math.random().toString(36).slice(2, 8);
+    bc.onmessage = e => { if (e.data.to === me) h.msg(e.data.m); };
+    addEventListener('pagehide', () => bc.postMessage({to:'host', from:me, bye:1}));
+    setTimeout(() => h.open(), 30);
+    return {send(m) { bc.postMessage({to:'host', from:me, m}); }, close() { bc.postMessage({to:'host', from:me, bye:1}); bc.close(); }};
+  }
+  // 연결이 안 되면 알아서 몇 번 다시 시도해요
+  let peer = null, conn = null, opened = false, tries = 0, done = false, timer = 0;
+  function attempt() {
+    const id = ++tries; clearTimeout(timer);
+    try { if (peer) peer.destroy(); } catch (_) {}
+    peer = new Peer({debug:0});
+    const again = t => {
+      if (opened || done || id !== tries) return;
+      if (tries < 5) { clearTimeout(timer); setTimeout(attempt, 600 + tries * 900 + Math.random() * 1200); }
+      else { done = true; clearTimeout(timer); h.error(t); }
+    };
+    peer.on('open', () => {
+      conn = peer.connect(PREFIX + code, {serialization:'json', reliable:true});
+      conn.on('open', () => { if (opened) return; opened = true; clearTimeout(timer); h.open(); });
+      conn.on('data', d => h.msg(d));
+      conn.on('close', () => { if (opened) h.close(); else again('timeout'); });
+      conn.on('error', () => { if (opened) h.close(); else again('error'); });
+    });
+    peer.on('error', e => { if (opened) h.error(e.type || 'error'); else again(e.type || 'error'); });
+    timer = setTimeout(() => again('timeout'), 9000);
+  }
+  attempt();
+  return {send(m) { if (conn && conn.open) try { conn.send(m); } catch (_) {} }, close() { done = true; clearTimeout(timer); try { if (peer) peer.destroy(); } catch (_) {} }};
+}
+
+if (ROOM) startPad(); else startTV();
+
+/* =================== TV 화면 =================== */
+function startTV() {
+  show('tv');
+  const W = 1280, H = 720, cv = $('#cv'), x = cv.getContext('2d');
+  const sy = f => H * (.93 - .86 * f);
+  const code = String(Math.floor(1000 + Math.random() * 9000));
+  // 모둠마다 로켓 하나. 겹쳐도 보이게 앞뒤로 조금씩 비켜 세움
+  const R = Array.from({length:GN}, (_, i) => ({i, conn:null, n:0, at:0, y:.15 + i * .1, tilt:0, inv:0, stars:0, p:[], rx:.13 + i * .022}));
+  const conns = new Set();
+  let lv = 0, ph = 'lobby', g = null, cdT = 0;
+  const stars = Array.from({length:90}, () => ({x:Math.random() * W, y:Math.random() * H, r:Math.random() * 2 + .5, s:Math.random() * .6 + .2}));
+  const active = () => R.filter(r => r.conn);
+  const taken = () => R.filter(r => r.conn).map(r => r.i);
+
+  $('#bigCode').textContent = code;
+  const url = location.href.split('#')[0].split('?')[0] + '?room=' + code + (LOCAL ? '&local' : '');
+  $('#urlTxt').textContent = url;
+  try { new QRCode($('#qr'), {text:url, width:240, height:240, correctLevel:QRCode.CorrectLevel.M}); } catch (_) { $('#qr').textContent = 'QR을 만들 수 없어요'; }
+  const warn = m => { $('#warn').hidden = !m; $('#warn').textContent = m || ''; };
+  if (location.protocol === 'file:') warn('컴퓨터 파일로 열려 있어서 폰이 들어올 수 없어요. 인터넷 주소로 열어 주세요.');
+  const net = hostNet(code, {
+    ready(k) { if (k === 'none') warn('연결 기능을 불러오지 못했어요. 새로고침해 보세요.'); },
+    error(t) { if (t === 'unavailable-id') { location.reload(); return; } warn('연결 서버에 닿지 않아요. 잠시 후 새로고침해 보세요.'); },
+    msg(id, m) {
+      if (!m) return;
+      if (m.t === 'hello') { conns.add(id); net.send(id, {t:'taken', list:taken()}); }
+      else if (m.t === 'join' && m.g >= 0 && m.g < GN) {
+        for (const r of R) if (r.conn === id) r.conn = null;
+        const r = R[m.g];
+        if (r.conn && r.conn !== id) net.send(r.conn, {t:'kick'}); // 같은 모둠에 새 기기가 오면 새 기기로 바꿈
+        r.conn = id; r.n = 0; r.at = now();
+        renderSlots(); sendAll();
+      }
+      else if (m.t === 'lv') { const r = R.find(r => r.conn === id); if (r) { r.n = clamp(+m.v || 0, 0, 1); r.at = now(); } }
+    },
+    leave(id) { conns.delete(id); for (const r of R) if (r.conn === id) r.conn = null; renderSlots(); sendAll(); }
+  });
+  function sendTo(r) { if (r.conn) net.send(r.conn, {t:'st', ph, s:r.stars, rank:r.rank || 0}); }
+  function sendAll() { for (const id of conns) net.send(id, {t:'taken', list:taken()}); R.forEach(sendTo); }
+  setInterval(sendAll, 1000);
+
+  $('#slots').innerHTML = R.map(r => `<div class="slot" style="--c:${COL[r.i]}"><span>${r.i + 1}모둠</span><small>기다리는 중</small><div class="m"><i></i></div></div>`).join('');
+  function renderSlots() {
+    [...$('#slots').children].forEach((el, i) => { el.classList.toggle('on', !!R[i].conn); el.querySelector('small').textContent = R[i].conn ? '들어왔어요!' : '기다리는 중'; });
+    $('#startBtn').disabled = !active().length;
+  }
+  $('#lvls').innerHTML = LV.map((_, i) => `<button class="sub" data-i="${i}">${i + 1}단계</button>`).join('');
+  const markLv = () => [...$('#lvls').children].forEach((b, i) => b.classList.toggle('sel', i === lv));
+  $('#lvls').onclick = e => { const b = e.target.closest('button'); if (b) { lv = +b.dataset.i; markLv(); } };
+  markLv();
+  $('#startBtn').onclick = () => begin();
+
+  function begin() {
+    const [n, sp, gap] = LV[lv], gs = []; let prev = .5;
+    for (let i = 0; i < n; i++) {
+      const lo = gap / 2 + .04, hi = 1 - gap / 2 - .04;
+      let t = lo + Math.random() * (hi - lo); t = clamp(prev + clamp(t - prev, -.3, .3), lo, hi); prev = t;
+      // 기둥 틈 가운데 별 하나 + 기둥 사이에 보너스 별 하나
+      gs.push({x:1.1 + i * .34, c:t, hit:new Set(), got:new Set(), bx:1.1 + i * .34 + .17, by:clamp(t + (Math.random() - .5) * .4, .1, .9), bgot:new Set()});
+    }
+    g = {sp, gap, gs};
+    for (const r of R) { r.stars = 0; r.inv = 0; r.rank = 0; }
+    ph = 'count'; cdT = 3.2; $('#lobby').hidden = true; $('#ov').innerHTML = ''; sendAll();
+  }
+  function finish() {
+    ph = 'res';
+    const list = active().sort((a, b) => b.stars - a.stars);
+    list.forEach(r => r.rank = 1 + list.filter(o => o.stars > r.stars).length);
+    const medal = ['🥇', '🥈', '🥉'];
+    $('#ov').innerHTML = `<h1>🏆 결과 발표!</h1><div class="rank">${list.map(r => `<div style="--c:${COL[r.i]}">${medal[r.rank - 1] || r.rank + '등'} ${r.i + 1}모둠 · ⭐ ${r.stars}</div>`).join('')}</div>
+      <div class="row">${lv < LV.length - 1 ? `<button id="nextBtn">다음 단계 ▶</button>` : ''}<button class="sub" id="againBtn">같은 단계 다시</button><button class="sub" id="lobbyBtn">처음 화면</button></div>`;
+    const nb = $('#nextBtn'); if (nb) nb.onclick = () => { lv++; markLv(); begin(); };
+    $('#againBtn').onclick = () => begin();
+    $('#lobbyBtn').onclick = () => { ph = 'lobby'; g = null; $('#ov').innerHTML = ''; $('#lobby').hidden = false; sendAll(); };
+    sendAll();
+  }
+
+  function update(dt) {
+    const t = now();
+    for (const r of R) {
+      if (!r.conn) continue;
+      const n = t - r.at > 1200 ? 0 : r.n; // 폰 소리가 끊기면 천천히 내려감
+      const d = clamp((n - r.y) * .06 * dt, -.007 * dt, .011 * dt);
+      r.y += d; r.tilt = d;
+      r.p.push({x:r.rx * W - 24, y:sy(r.y) + 6, l:1});
+      r.p.forEach(q => { q.x -= 3 * dt; q.l -= .05 * dt; }); r.p = r.p.filter(q => q.l > 0);
+      if (r.inv > 0) r.inv -= dt;
+    }
+    if (ph === 'count') { cdT -= dt / 60; if (cdT <= 0) { ph = 'play'; sendAll(); } }
+    if (ph !== 'play') return;
+    for (const o of g.gs) {
+      o.x -= g.sp * dt; o.bx -= g.sp * dt;
+      for (const r of active()) {
+        if (Math.abs(o.x - r.rx) < .04 && Math.abs(r.y - o.c) > g.gap / 2 - .03 && !o.hit.has(r.i)) {
+          o.hit.add(r.i);
+          if (r.inv <= 0) { r.inv = 80; net.send(r.conn, {t:'hit'}); }
+        }
+        if (o.x < r.rx - .04 && !o.hit.has(r.i) && !o.got.has(r.i)) { o.got.add(r.i); r.stars++; sendTo(r); }
+        if (!o.bgot.has(r.i) && Math.abs(o.bx - r.rx) < .03 && Math.abs(r.y - o.by) < .08) { o.bgot.add(r.i); r.stars++; sendTo(r); }
+      }
+    }
+    if (g.gs[g.gs.length - 1].x < .02) finish();
+  }
+
+  function draw(dt) {
+    x.clearRect(0, 0, W, H);
+    const bg = x.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#1a1250'); bg.addColorStop(1, '#0e0b24'); x.fillStyle = bg; x.fillRect(0, 0, W, H);
+    x.fillStyle = '#fff';
+    for (const s of stars) { s.x -= s.s * dt * (g && ph !== 'lobby' ? g.sp * 300 : .6); if (s.x < 0) s.x = W; x.globalAlpha = .4 + s.r / 4; x.fillRect(s.x, s.y, s.r, s.r); }
+    x.globalAlpha = 1;
+    if (g && ph !== 'lobby') {
+      for (const o of g.gs) {
+        const px = o.x * W, top = sy(o.c + g.gap / 2), bot = sy(o.c - g.gap / 2), gr = x.createLinearGradient(px - 40, 0, px + 40, 0);
+        gr.addColorStop(0, '#ff4fa3'); gr.addColorStop(1, '#7a3cff'); x.fillStyle = gr;
+        x.beginPath(); x.roundRect(px - 40, -20, 80, top + 20, 14); x.fill();
+        x.beginPath(); x.roundRect(px - 40, bot, 80, H - bot + 20, 14); x.fill();
+        x.font = '40px serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+        x.globalAlpha = .9; x.fillText('⭐', px, sy(o.c)); x.fillText('✨', o.bx * W, sy(o.by)); x.globalAlpha = 1;
+      }
+    }
+    for (const r of active()) {
+      for (const q of r.p) { x.globalAlpha = q.l * .8; x.fillStyle = COL[r.i]; x.beginPath(); x.arc(q.x, q.y, 10 * q.l, 0, 7); x.fill(); }
+      x.globalAlpha = 1;
+      if (r.inv > 0 && Math.floor(r.inv / 6) % 2) continue;
+      const rx = r.rx * W, ry = sy(r.y);
+      x.save(); x.translate(rx, ry);
+      x.fillStyle = COL[r.i]; x.beginPath(); x.arc(0, 0, 34, 0, 7); x.fill();
+      x.save(); x.rotate(Math.PI / 4 - clamp(r.tilt * 18, -.5, .5)); x.font = '50px serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('🚀', 0, 2); x.restore();
+      x.font = '900 24px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 5; x.strokeStyle = '#16103a';
+      x.strokeText(r.i + 1, -30, -30); x.fillStyle = '#fff'; x.fillText(r.i + 1, -30, -30);
+      x.restore();
+    }
+    if (ph === 'count') {
+      x.font = '900 200px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#ffd84d';
+      x.fillText(cdT > .2 ? Math.ceil(cdT - .2) : '출발!', W / 2, H / 2);
+    }
+    if (ph === 'play' || ph === 'count') {
+      // 오른쪽 위 점수판 + 진행 막대
+      active().forEach((r, k) => {
+        x.fillStyle = COL[r.i]; x.beginPath(); x.roundRect(W - 190, 20 + k * 46, 170, 40, 12); x.fill();
+        x.fillStyle = '#16103a'; x.font = '900 24px sans-serif'; x.textAlign = 'left'; x.textBaseline = 'middle';
+        x.fillText(`${r.i + 1}모둠 ⭐ ${r.stars}`, W - 178, 41 + k * 46);
+      });
+      const tot = g.gs.length * .34, pr = clamp(1 - (g.gs[g.gs.length - 1].x - .02) / (tot + 1), 0, 1);
+      x.fillStyle = '#ffffff25'; x.beginPath(); x.roundRect(W / 2 - 200, 20, 400, 16, 8); x.fill();
+      x.fillStyle = '#ffd84d'; x.beginPath(); x.roundRect(W / 2 - 200, 20, Math.max(400 * pr, 4), 16, 8); x.fill();
+      x.fillStyle = '#fff'; x.font = '900 22px sans-serif'; x.textAlign = 'right'; x.fillText((lv + 1) + '단계', W / 2 - 215, 29);
+    }
+  }
+  let last = now();
+  const loop = () => {
+    const t = now(), dt = Math.min(3, (t - last) / 16.7); last = t;
+    update(dt); draw(dt);
+    [...$('#slots').children].forEach((el, i) => el.querySelector('i').style.width = (R[i].conn ? R[i].n * 100 : 0) + '%');
+    requestAnimationFrame(loop);
+  };
+  renderSlots(); requestAnimationFrame(loop);
+  if (LOCAL) window.__R = R;
+}
+
+/* =================== 모둠 폰 =================== */
+function startPad() {
+  let net = null, me = -1, ac = null, an = null, buf = null, floor = .01, peak = .2, sm = 0, sens = 4, cal = null, ph = 'lobby', lastSend = 0;
+  const rms = () => { an.getFloatTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i]; return Math.sqrt(s / buf.length); };
+  const pct = (a, p) => { const b = [...a].sort((m, n) => m - n); return b[Math.floor((b.length - 1) * p)] || 0; };
+  const norm = () => { const k = 2 - sens * .14, f = floor * 1.4 + .002; return clamp((sm - f) / Math.max((peak - f) * k, .01), 0, 1); };
+  $('#sensIn').oninput = e => sens = +e.target.value;
+
+  $('#pickGrid').innerHTML = COL.map((c, i) => `<button data-g="${i}" style="background:${c}">${i + 1}모둠</button>`).join('');
+  $('#pickGrid').onclick = e => { const b = e.target.closest('button'); if (!b) return; me = +b.dataset.g; net.send({t:'join', g:me}); toMic(); };
+  function toMic() {
+    show('mic');
+    if (an) return toGo();
+    $('#micTitle').textContent = '🎤 마이크를 켜요'; $('#micMsg').textContent = '버튼을 누르고 "허용"을 눌러 주세요'; $('#micBtn').hidden = false;
+  }
+  $('#micBtn').onclick = async () => {
+    try {
+      const st = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false, noiseSuppression:false, autoGainControl:false}});
+      ac = new (window.AudioContext || window.webkitAudioContext)(); await ac.resume();
+      an = ac.createAnalyser(); an.fftSize = 1024; buf = new Float32Array(an.fftSize);
+      ac.createMediaStreamSource(st).connect(an);
+      calib();
+    } catch (_) { $('#micMsg').textContent = '마이크를 켤 수 없어요. 주소창 옆에서 마이크를 "허용"으로 바꾸고 다시 눌러 주세요.'; }
+  };
+  function calib() {
+    show('mic'); $('#micBtn').hidden = true;
+    $('#micTitle').textContent = '🤫 쉿! 2초 동안 조용히'; $('#micMsg').textContent = '교실 소리를 재고 있어요';
+    cal = {ph:0, t0:now(), a:[], b:[]};
+  }
+  function calStep(raw, t) {
+    const e = (t - cal.t0) / 1000;
+    if (cal.ph === 0) { cal.a.push(raw); if (e > 2) { floor = pct(cal.a, .8); cal.ph = 1; cal.t0 = t; $('#micTitle').textContent = '📣 "아~~~" 크게!'; $('#micMsg').textContent = '3초 동안 가장 크게 소리 내요'; } }
+    else { cal.b.push(raw); if (e > 3) { peak = Math.max(pct(cal.b, .92), floor * 2.5 + .03); cal = null; toGo(); } }
+  }
+  function toGo() {
+    show('go'); $('#go').style.background = COL[me]; $('#go').style.color = '#16103a';
+    $('#goNum').textContent = (me + 1) + '모둠'; setMsg();
+    try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (_) {}
+  }
+  function setMsg(s, rank) {
+    $('#goMsg').textContent = ph === 'play' ? '소리 내서 별을 모아요!' : ph === 'count' ? '곧 출발해요!' : ph === 'res' ? (rank ? rank + '등! 🎉' : '끝!') : '소리 내서 연습해 봐요!';
+    $('#goStars').textContent = ph === 'lobby' ? '' : '⭐ ' + (s || 0);
+  }
+  $('#recalBtn').onclick = () => calib();
+  $('#regBtn').onclick = () => { show('pick'); net.send({t:'hello'}); };
+
+  const loop = () => {
+    const t = now();
+    if (an) {
+      const raw = rms(); sm += (raw - sm) * (raw > sm ? .3 : .07);
+      if (cal) calStep(raw, t);
+      else if (me >= 0) {
+        const n = norm(); $('#meter i').style.width = n * 100 + '%';
+        if (t - lastSend > 66) { lastSend = t; net.send({t:'lv', v:Math.round(n * 100) / 100}); }
+      }
+    }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+
+  function connect() {
+    show('wait'); $('#waitMsg').textContent = '연결하는 중…'; $('#retryBtn').hidden = true;
+    if (net) net.close();
+    net = padNet(ROOM, {
+      open() { net.send({t:'hello'}); if (me >= 0 && an) { net.send({t:'join', g:me}); toGo(); } },
+      msg(m) {
+        if (m.t === 'taken') {
+          if (!$('#wait').hidden && me < 0) show('pick'); [...$('#pickGrid').children].forEach((b, i) => b.disabled = m.list.includes(i) && i !== me);
+        } else if (m.t === 'st') { ph = m.ph; if (!$('#go').hidden) setMsg(m.s, m.rank); }
+        else if (m.t === 'hit') { document.body.classList.add('hit'); try { navigator.vibrate && navigator.vibrate(200); } catch (_) {} setTimeout(() => document.body.classList.remove('hit'), 400); }
+        else if (m.t === 'kick') { me = -1; lost('다른 기기가 같은 모둠으로 들어왔어요.'); }
+      },
+      close() { lost('연결이 끊겼어요.'); },
+      error(t) { lost(t === 'peer-unavailable' ? `방 번호 ${ROOM}을(를) 찾을 수 없어요. TV 화면이 켜져 있는지 확인해요.` : '연결에 문제가 생겼어요. 와이파이를 확인해요.'); }
+    });
+  }
+  function lost(msg) { show('wait'); $('#waitMsg').textContent = msg; $('#retryBtn').hidden = false; }
+  $('#retryBtn').onclick = connect;
+  connect();
+}
+}
+</script>
+</body>
+</html>
