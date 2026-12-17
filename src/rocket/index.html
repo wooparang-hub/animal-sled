@@ -125,8 +125,9 @@ const ROOM = (Q.get('room') || '').replace(/\D/g, '');
 const LOCAL = Q.has('local');
 const PREFIX = 'sound-rocket-v1-';
 const GN = 6, COL = ['#ff6b6b', '#ffa94d', '#ffd43b', '#69db7c', '#4dabf7', '#b197fc'];
-// [기둥 수, 속도, 틈 크기] — 원래 소리 탐사선 에코와 같은 8단계
-const LV = [[5,.0036,.48],[6,.0042,.43],[7,.0048,.38],[8,.0054,.34],[9,.006,.30],[10,.0066,.27],[11,.0073,.24],[12,.008,.21]];
+// [길 넓이, 삐뚤삐뚤한 정도] — 단계가 올라가도 속도는 같고, 길만 좁고 구불구불해져요
+const LV = [[.56,.10],[.50,.14],[.46,.18],[.42,.22],[.38,.25],[.35,.28],[.32,.31],[.29,.34]];
+const SP = .0026, DX = .01, LEN = 7; // 한 화면 지나는 데 약 6초, 한 판 약 45초
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const now = () => performance.now();
 function show(id) { for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== id; }
@@ -198,6 +199,7 @@ function startTV() {
   // 모둠마다 로켓 하나. 겹쳐도 보이게 앞뒤로 조금씩 비켜 세움
   const R = Array.from({length:GN}, (_, i) => ({i, conn:null, n:0, at:0, y:.15 + i * .1, tilt:0, inv:0, stars:0, p:[], rx:.13 + i * .022}));
   const conns = new Set();
+  let tt = 0;
   let gn = 6, lv = 0, ph = 'lobby', g = null, cdT = 0;
   const stars = Array.from({length:90}, () => ({x:Math.random() * W, y:Math.random() * H, r:Math.random() * 2 + .5, s:Math.random() * .6 + .2}));
   const active = () => R.filter(r => r.conn && r.i < gn);
@@ -251,15 +253,25 @@ function startTV() {
   $('#startBtn').onclick = () => begin();
 
   function begin() {
-    const [n, sp, gap] = LV[lv], gs = []; let prev = .5;
-    for (let i = 0; i < n; i++) {
-      const lo = gap / 2 + .04, hi = 1 - gap / 2 - .04;
-      let t = lo + Math.random() * (hi - lo); t = clamp(prev + clamp(t - prev, -.3, .3), lo, hi); prev = t;
-      // 기둥 틈 가운데 별 하나 + 기둥 사이에 보너스 별 하나
-      gs.push({x:1.1 + i * .34, c:t, hit:new Set(), got:new Set(), bx:1.1 + i * .34 + .17, by:clamp(t + (Math.random() - .5) * .4, .1, .9), bgot:new Set()});
+    const [gap, amp] = LV[lv], top = [], bot = [], items = [], p1 = Math.random() * 6, p2 = Math.random() * 6;
+    // 넓은 바다(기둥) ↔ 동굴이 번갈아 나와요
+    const segs = []; let sx = 1.2, cave = true;
+    while (sx < LEN) { const len = cave ? 1.2 + Math.random() * .6 : .9; segs.push([sx, Math.min(sx + len, LEN), cave]); sx += len; cave = !cave; }
+    const mid = xc => clamp(.5 + amp * (Math.sin(xc * 4 + p1) * .6 + Math.sin(xc * 7.5 + p2) * .4), gap / 2 + .05, 1 - gap / 2 - .05);
+    for (let i = 0; i * DX < LEN + 1.5; i++) {
+      const xc = i * DX, c = mid(xc);
+      let m = 0, pil = false;
+      for (const [a, b, cv] of segs) {
+        if (cv) m = Math.max(m, clamp(Math.min(xc - a, b - xc) / .25, 0, 1)); // 동굴 입구는 깔때기처럼 좁아짐
+        else for (let px = a + .3; px < b - .1; px += .35) if (Math.abs(xc - px) < .04) pil = true;
+      }
+      const h = pil ? gap / 2 : gap / 2 + (1 - m) * .7;
+      top.push(c + h); bot.push(c - h);
     }
-    g = {sp, gap, gs};
-    for (const r of R) { r.stars = 0; r.inv = 0; r.rank = 0; }
+    for (let xc = 1; xc < LEN; xc += .2) items.push({x:xc, y:mid(xc), b:false, got:new Set()});
+    for (let xc = 1.3; xc < LEN; xc += .6) items.push({x:xc, y:mid(xc) + (Math.random() < .5 ? -1 : 1) * gap * .3, b:true, got:new Set()});
+    g = {sp:SP, s:0, top, bot, items};
+    for (const r of R) { r.stars = 0; r.inv = 0; r.crash = 0; r.rank = 0; r.y = r.tn = .5; }
     ph = 'count'; cdT = 3.2; $('#lobby').hidden = true; $('#ov').innerHTML = ''; sendAll();
   }
   function finish() {
@@ -281,50 +293,64 @@ function startTV() {
     for (const r of R) {
       if (!r.conn) continue;
       const n = t - r.at > 1200 ? 0 : r.n; // 폰 소리가 끊기면 천천히 내려감
-      const d = clamp((n - r.y) * .06 * dt, -.007 * dt, .011 * dt);
-      r.y += d; r.tilt = d;
+      // 두 번 부드럽게: 목표 높이를 천천히 따라가고, 로켓도 천천히 따라감
+      if (r.crash > 0) { // 부딪힘: 빙글빙글 돌며 아래로 떨어짐
+        r.crash -= dt; r.vy += .0007 * dt; r.y = Math.max(-.15, r.y - r.vy * dt); r.tilt = 0;
+        if (r.crash <= 0 && g) { const i = Math.round((g.s + r.rx) / DX); r.y = r.tn = ((g.top[i] ?? 1) + (g.bot[i] ?? 0)) / 2; r.inv = 70; } // 길 가운데서 다시 출발
+      } else {
+        r.tn = (r.tn || 0) + (n - (r.tn || 0)) * Math.min(1, .1 * dt);
+        const d = clamp((r.tn - r.y) * .05 * dt, -.006 * dt, .006 * dt);
+        r.y += d; r.tilt = d;
+      }
       r.p.push({x:r.rx * W - 24, y:sy(r.y) + 6, l:1});
       r.p.forEach(q => { q.x -= 3 * dt; q.l -= .05 * dt; }); r.p = r.p.filter(q => q.l > 0);
       if (r.inv > 0) r.inv -= dt;
     }
     if (ph === 'count') { cdT -= dt / 60; if (cdT <= 0) { ph = 'play'; sendAll(); } }
     if (ph !== 'play') return;
-    for (const o of g.gs) {
-      o.x -= g.sp * dt; o.bx -= g.sp * dt;
-      for (const r of active()) {
-        if (Math.abs(o.x - r.rx) < .04 && Math.abs(r.y - o.c) > g.gap / 2 - .03 && !o.hit.has(r.i)) {
-          o.hit.add(r.i);
-          if (r.inv <= 0) { r.inv = 80; net.send(r.conn, {t:'hit'}); }
-        }
-        if (o.x < r.rx - .04 && !o.hit.has(r.i) && !o.got.has(r.i)) { o.got.add(r.i); r.stars++; sendTo(r); }
-        if (!o.bgot.has(r.i) && Math.abs(o.bx - r.rx) < .03 && Math.abs(r.y - o.by) < .08) { o.bgot.add(r.i); r.stars++; sendTo(r); }
+    g.s += g.sp * dt;
+    for (const r of active()) {
+      if (r.crash > 0) continue;
+      const xc = g.s + r.rx, i0 = Math.floor((xc - .02) / DX);
+      let tp = 9, bt = -9;
+      for (let i = i0; i <= i0 + 5; i++) { tp = Math.min(tp, g.top[i] ?? 9); bt = Math.max(bt, g.bot[i] ?? -9); }
+      if ((r.y > tp - .035 || r.y < bt + .035) && r.inv <= 0) { // 부딪히면 떨어지고 하나 잃어요
+        r.crash = 100; r.vy = 0; r.stars = Math.max(0, r.stars - 1); net.send(r.conn, {t:'hit'}); sendTo(r);
       }
+      for (const o of g.items) if (!o.got.has(r.i) && Math.abs(o.x - xc) < .03 && Math.abs(o.y - r.y) < .07) { o.got.add(r.i); r.stars += o.b ? 2 : 1; sendTo(r); }
     }
-    if (g.gs[g.gs.length - 1].x < .02) finish();
+    if (g.s > LEN + .3) finish();
   }
 
   function draw(dt) {
     x.clearRect(0, 0, W, H);
+    tt += dt / 60;
     const bg = x.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#1a1250'); bg.addColorStop(1, '#0e0b24'); x.fillStyle = bg; x.fillRect(0, 0, W, H);
     x.fillStyle = '#fff';
     for (const s of stars) { s.x -= s.s * dt * (g && ph !== 'lobby' ? g.sp * 300 : .6); if (s.x < 0) s.x = W; x.globalAlpha = .4 + s.r / 4; x.fillRect(s.x, s.y, s.r, s.r); }
     x.globalAlpha = 1;
     if (g && ph !== 'lobby') {
-      for (const o of g.gs) {
-        const px = o.x * W, top = sy(o.c + g.gap / 2), bot = sy(o.c - g.gap / 2), gr = x.createLinearGradient(px - 40, 0, px + 40, 0);
-        gr.addColorStop(0, '#ff4fa3'); gr.addColorStop(1, '#7a3cff'); x.fillStyle = gr;
-        x.beginPath(); x.roundRect(px - 40, -20, 80, top + 20, 14); x.fill();
-        x.beginPath(); x.roundRect(px - 40, bot, 80, H - bot + 20, 14); x.fill();
-        x.font = '40px serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-        x.globalAlpha = .9; x.fillText('⭐', px, sy(o.c)); x.fillText('✨', o.bx * W, sy(o.by)); x.globalAlpha = 1;
+      // 동굴 천장과 바닥
+      const i0 = Math.max(0, Math.floor(g.s / DX) - 1), i1 = Math.min(g.top.length - 1, Math.ceil((g.s + 1) / DX) + 1), X = i => (i * DX - g.s) * W;
+      for (const [arr, edgeY] of [[g.top, -20], [g.bot, H + 20]]) {
+        x.beginPath(); x.moveTo(X(i0), edgeY);
+        for (let i = i0; i <= i1; i++) x.lineTo(X(i), sy(arr[i]));
+        x.lineTo(X(i1), edgeY); x.closePath();
+        x.fillStyle = '#3a1d7a'; x.fill(); x.lineWidth = 6; x.strokeStyle = '#ff4fa3'; x.stroke();
+        x.fillStyle = '#ffd84d';
+        for (let i = i0 - i0 % 7; i <= i1; i += 7) { const yy = sy(arr[i]) + (edgeY < 0 ? -14 : 14); if (yy > -10 && yy < H + 10) { x.beginPath(); x.arc(X(i), yy, 6, 0, 7); x.fill(); } }
       }
+      x.font = '38px serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      for (const o of g.items) { const px = (o.x - g.s) * W; if (px < -40 || px > W + 40) continue; x.globalAlpha = o.got.size ? .45 : .95; x.fillText(o.b ? '✨' : '⭐', px, sy(o.y)); }
+      x.globalAlpha = 1;
     }
     for (const r of active()) {
       for (const q of r.p) { x.globalAlpha = q.l * .8; x.fillStyle = COL[r.i]; x.beginPath(); x.arc(q.x, q.y, 10 * q.l, 0, 7); x.fill(); }
       x.globalAlpha = 1;
-      if (r.inv > 0 && Math.floor(r.inv / 6) % 2) continue;
+      if (!r.crash && r.inv > 0 && Math.floor(r.inv / 6) % 2) continue;
+      const spin = r.crash > 0 ? tt * 12 : 0;
       const rx = r.rx * W, ry = sy(r.y);
-      x.save(); x.translate(rx, ry);
+      x.save(); x.translate(rx, ry); x.rotate(spin);
       x.fillStyle = COL[r.i]; x.beginPath(); x.arc(0, 0, 34, 0, 7); x.fill();
       x.save(); x.rotate(Math.PI / 4 - clamp(r.tilt * 18, -.5, .5)); x.font = '50px serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('🚀', 0, 2); x.restore();
       x.font = '900 24px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 5; x.strokeStyle = '#16103a';
@@ -342,7 +368,7 @@ function startTV() {
         x.fillStyle = '#16103a'; x.font = '900 24px sans-serif'; x.textAlign = 'left'; x.textBaseline = 'middle';
         x.fillText(`${r.i + 1}모둠 ⭐ ${r.stars}`, W - 178, 41 + k * 46);
       });
-      const tot = g.gs.length * .34, pr = clamp(1 - (g.gs[g.gs.length - 1].x - .02) / (tot + 1), 0, 1);
+      const pr = clamp(g.s / (LEN + .3), 0, 1);
       x.fillStyle = '#ffffff25'; x.beginPath(); x.roundRect(W / 2 - 200, 20, 400, 16, 8); x.fill();
       x.fillStyle = '#ffd84d'; x.beginPath(); x.roundRect(W / 2 - 200, 20, Math.max(400 * pr, 4), 16, 8); x.fill();
       x.fillStyle = '#fff'; x.font = '900 22px sans-serif'; x.textAlign = 'right'; x.fillText((lv + 1) + '단계', W / 2 - 215, 29);
@@ -361,7 +387,7 @@ function startTV() {
 
 /* =================== 모둠 폰 =================== */
 function startPad() {
-  let net = null, me = -1, lv = 0, ac = null, an = null, buf = null, floor = .01, peak = .2, sm = 0, sens = 7, cal = null, ph = 'lobby', lastSend = 0;
+  let crashUntil = 0, net = null, me = -1, lv = 0, ac = null, an = null, buf = null, floor = .01, peak = .2, sm = 0, sens = 7, cal = null, ph = 'lobby', lastSend = 0;
   const rms = () => { an.getFloatTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i]; return Math.sqrt(s / buf.length); };
   const pct = (a, p) => { const b = [...a].sort((m, n) => m - n); return b[Math.floor((b.length - 1) * p)] || 0; };
   const norm = () => { const k = 2 - sens * .14, f = floor * 1.4 + .002; return clamp((sm - f) / Math.max((peak - f) * k, .01), 0, 1); };
@@ -401,7 +427,7 @@ function startPad() {
   }
   function setMsg(s, rank) {
     $('#goLv').textContent = (lv + 1) + '단계';
-    $('#goMsg').textContent = ph === 'play' ? '소리 내서 별을 모아요!' : ph === 'count' ? '곧 출발해요!' : ph === 'res' ? (rank ? rank + '등! 🎉' : '끝!') : '소리 내서 연습해 봐요!';
+    if (now() >= crashUntil) $('#goMsg').textContent = ph === 'play' ? '소리 내서 별을 모아요!' : ph === 'count' ? '곧 출발해요!' : ph === 'res' ? (rank ? rank + '등! 🎉' : '끝!') : '소리 내서 연습해 봐요!';
     $('#goStars').textContent = ph === 'lobby' ? '' : '⭐ ' + (s || 0);
   }
   addEventListener('pointerdown', () => { if (ac && ac.state !== 'running') ac.resume(); });
@@ -411,7 +437,7 @@ function startPad() {
   const loop = () => {
     const t = now();
     if (an) {
-      const raw = rms(); sm += (raw - sm) * (raw > sm ? .3 : .07);
+      const raw = rms(); sm += (raw - sm) * (raw > sm ? .15 : .05);
       if (cal) calStep(raw, t);
       else if (me >= 0) {
         const n = norm(); $('#meter i').style.width = n * 100 + '%';
@@ -431,7 +457,7 @@ function startPad() {
         if (m.t === 'taken') {
           if (!$('#wait').hidden && me < 0) show('pick'); [...$('#pickGrid').children].forEach((b, i) => { b.hidden = i >= m.gn; b.disabled = m.list.includes(i) && i !== me; });
         } else if (m.t === 'st') { ph = m.ph; lv = m.lv; if (!$('#go').hidden) setMsg(m.s, m.rank); }
-        else if (m.t === 'hit') { document.body.classList.add('hit'); try { navigator.vibrate && navigator.vibrate(200); } catch (_) {} setTimeout(() => document.body.classList.remove('hit'), 400); }
+        else if (m.t === 'hit') { document.body.classList.add('hit'); try { navigator.vibrate && navigator.vibrate(200); } catch (_) {} crashUntil = now() + 1700; $('#goMsg').textContent = '💥 쾅! 떨어졌어요. 곧 다시 출발!'; setTimeout(() => document.body.classList.remove('hit'), 400); }
         else if (m.t === 'kick') { me = -1; lost(m.why || '다른 기기가 같은 모둠으로 들어왔어요.'); }
       },
       close() { lost('연결이 끊겼어요.'); },
