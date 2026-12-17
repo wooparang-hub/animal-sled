@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>무궁화 꽃이 피었습니다</title>
+<title>공포의 무궁화 꽃이 피었습니다</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Jua&display=swap" rel="stylesheet">
 <style>
@@ -24,15 +24,18 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--gold);outline-o
 .btn[disabled]{opacity:.45;pointer-events:none}
 .view{position:fixed;inset:0}
 .big{font-family:"Black Han Sans",Jua,sans-serif}
-/* 첫 화면 */
-#home{display:grid;place-items:center;padding:20px;overflow:auto;background:radial-gradient(ellipse at 50% 110%,#7a1410 0,#2a0c0a 55%,#0c0505 100%)}
-.homecard{width:min(560px,100%);text-align:center}
-.homecard .ghost{font-size:90px;line-height:1;animation:float 3s ease-in-out infinite}
+/* 첫 화면: 파스텔 공포 */
+#home{display:grid;place-items:center;padding:20px;overflow:auto;background:linear-gradient(160deg,#e6dcf7 0%,#f9d7e5 55%,#d4efe4 100%);color:#4a3560}
+.homecard{width:min(620px,100%);text-align:center}
+#homeArt{width:min(420px,90%);height:auto;display:block;margin:0 auto -6px}
+#homeArt .bob{animation:float 3s ease-in-out infinite}
 @keyframes float{50%{transform:translateY(-10px)}}
-.homecard h1{font-size:clamp(38px,9vw,66px);line-height:1.05;margin:8px 0 6px;color:#fff;-webkit-text-stroke:3px #5a0d08;paint-order:stroke fill;font-family:"Black Han Sans",Jua,sans-serif;font-weight:400}
-.homecard h1 span{color:var(--red)}
-.homecard p{margin:0 0 22px;font-size:19px;opacity:.9}
-.codein{display:flex;gap:8px;justify-content:center;margin-top:14px}
+.homecard h1{margin:0 0 8px;font-family:"Black Han Sans",Jua,sans-serif;font-weight:400;line-height:1.05}
+.homecard h1 small{display:inline-block;font-size:clamp(26px,5.5vw,40px);color:#fff;background:#c45a7a;border-radius:14px;padding:2px 16px 4px;letter-spacing:4px;transform:rotate(-3deg);margin-bottom:6px}
+.homecard h1 span{display:block;font-size:clamp(38px,8.6vw,64px);color:#6a3f8a;-webkit-text-stroke:3px #fff;paint-order:stroke fill;text-shadow:0 5px 0 rgba(106,63,138,.18)}
+.homecard p{margin:0 0 20px;font-size:19px}
+.homecard .btn{background:#fff;color:#4a3560;box-shadow:0 5px 0 #b9a4d6}
+.homecard .btn.red{background:#c45a7a;color:#fff;box-shadow:0 5px 0 #8a3a55}
 #codeBox,#nameIn{font:inherit;font-size:22px;padding:10px 14px;border-radius:14px;border:3px solid #5a0d08;background:#fff;color:var(--ink);width:100%;min-height:52px}
 #codeBox{width:150px;text-align:center;letter-spacing:4px}
 .small{font-size:14px;opacity:.8}
@@ -110,8 +113,22 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--gold);outline-o
 
 <section id="home" class="view">
   <div class="homecard">
-    <div class="ghost" aria-hidden="true">👻</div>
-    <h1>귀신이 술래인<br><span>무궁화 꽃이 피었습니다</span></h1>
+    <svg id="homeArt" viewBox="0 0 420 300" aria-hidden="true">
+      <defs><g id="hb"><g fill="#f4a6c4"><ellipse cx="0" cy="-20" rx="15" ry="21" transform="rotate(0)"/><ellipse cx="0" cy="-20" rx="15" ry="21" transform="rotate(72)"/><ellipse cx="0" cy="-20" rx="15" ry="21" transform="rotate(144)"/><ellipse cx="0" cy="-20" rx="15" ry="21" transform="rotate(216)"/><ellipse cx="0" cy="-20" rx="15" ry="21" transform="rotate(288)"/></g><circle r="11" fill="#b3204a"/><circle r="4" fill="#fff6c8"/></g></defs>
+      <use href="#hb" transform="translate(52 238) scale(1.2)"/><use href="#hb" transform="translate(110 270) scale(.8)"/><use href="#hb" transform="translate(360 222) scale(1.3)"/><use href="#hb" transform="translate(312 274) scale(.75)"/><use href="#hb" transform="translate(30 120) scale(.6)"/><use href="#hb" transform="translate(392 104) scale(.65)"/>
+      <ellipse cx="210" cy="284" rx="78" ry="10" fill="#6a3f8a" opacity=".15"/>
+      <g class="bob">
+        <path d="M150 140 C150 70 270 70 270 140 L270 250 Q258 270 246 250 Q234 270 222 250 Q210 270 198 250 Q186 270 174 250 Q162 270 150 250 Z" fill="#fff" stroke="#6a3f8a" stroke-width="5" stroke-linejoin="round"/>
+        <path d="M150 145 C146 80 274 80 270 145 L268 205 C262 170 256 150 244 128 C236 150 224 150 210 130 C196 150 184 150 176 128 C164 150 158 170 152 205 Z" fill="#2e2440"/>
+        <ellipse cx="188" cy="160" rx="9" ry="11" fill="#2e2440"/><ellipse cx="232" cy="160" rx="9" ry="11" fill="#2e2440"/>
+        <circle cx="191" cy="157" r="3.5" fill="#ff5a6e"/><circle cx="235" cy="157" r="3.5" fill="#ff5a6e"/>
+        <ellipse cx="176" cy="182" rx="10" ry="6" fill="#f7b8cf"/><ellipse cx="244" cy="182" rx="10" ry="6" fill="#f7b8cf"/>
+        <path d="M200 184 Q210 192 220 184" fill="none" stroke="#2e2440" stroke-width="4" stroke-linecap="round"/>
+        <path d="M150 200 Q126 196 120 176" fill="none" stroke="#6a3f8a" stroke-width="5" stroke-linecap="round"/><path d="M270 200 Q294 196 300 176" fill="none" stroke="#6a3f8a" stroke-width="5" stroke-linecap="round"/>
+      </g>
+      <text x="300" y="70" font-size="30" fill="#8a6aaa" font-family="Jua">쉿…</text>
+    </svg>
+    <h1><small>공포의</small><span>무궁화 꽃이 피었습니다</span></h1>
     <p>귀신이 노래할 때만 움직여! 돌아보면 얼음!<br>"멈춰!" 하면 귀신이 세 걸음… 닿으면 끝!</p>
     <button class="btn red" id="hostBtn">선생님 화면 열기</button>
     <div class="codein"><input id="codeBox" inputmode="numeric" maxlength="4" placeholder="방 번호" aria-label="방 번호"><button class="btn" id="codeGo">입장</button></div>
@@ -346,7 +363,7 @@ const STEP = 2.5, REACH = 1.7;
 const PHRASE = '무궁화 꽃이 피었습니다';
 
 function startHost() {
-  show('host'); initAudio();
+  show('host'); initAudio(); loadVoices();
   const code = String(Math.floor(1000 + Math.random() * 9000));
   H = {players:new Map(), byConn:new Map(), order:0, phase:'lobby', mode:'idle', timers:[], botN:0, code, chain:[], sung:0, look0:0, round:0, lastSync:0, gTarget:null, shake:0};
   $('#bigCode').textContent = code; $('#codeTag').textContent = code;
@@ -539,7 +556,7 @@ function sync(p, force) {
 }
 function syncAll(force) { if (H) for (const p of H.players.values()) sync(p, force); }
 function later(ms, fn) { H.timers.push(setTimeout(fn, ms)); }
-function clearTimers() { H.timers.forEach(clearTimeout); H.timers = []; }
+function clearTimers() { H.timers.forEach(clearTimeout); H.timers = []; if (H.voice) { try { H.voice.stop(); } catch (_) {} H.voice = null; } }
 function setMode(md) { H.mode = md; if (md !== 'look') humOff(); $('#vig').classList.toggle('on', md === 'look' || md === 'stop' || md === 'steps'); syncAll(true); }
 function big(txt, red) { const b = $('#bigTxt'); b.hidden = !txt; b.textContent = txt || ''; b.classList.toggle('red', !!red); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
 function cap(txt) { $('#cap').hidden = !txt; $('#cap').textContent = txt || ''; }
@@ -549,7 +566,7 @@ function banner(n) { const b = $('#banner'); if (n < 0) { b.hidden = true; retur
 
 /* ---------- 놀이 흐름 ---------- */
 function startGame() {
-  if (!H.players.size) return; initAudio(); clearTimers(); $('#rank').hidden = true;
+  if (!H.players.size) return; initAudio(); loadVoices(); clearTimers(); $('#rank').hidden = true;
   for (const p of H.players.values()) Object.assign(p, {cuts:0, caughtN:0, saves:0});
   H.round = 0; H.phase = 'play'; renderCtrl(); nextRound();
 }
@@ -560,9 +577,27 @@ function nextRound() {
   later(1800, () => { big(''); count(); });
 }
 // 귀신이 나무를 보고 노래함
+// 귀신 목소리 (말하는 빠르기 5가지). 시간: [앞말 끝, 뒷말 시작, 끝] 초
+const VOICE = {normal:[0.932, 1.052, 2.12], slow:[1.388, 1.508, 2.963], fast:[0.612, 0.732, 1.432], slowfast:[1.388, 1.508, 2.179], fastslow:[0.584, 0.704, 2.298]};
+const VOICE_SRC = {normal:'voice/v_normal.mp3', slow:'voice/v_slow.mp3', fast:'voice/v_fast.mp3', slowfast:'voice/v_slowfast.mp3', fastslow:'voice/v_fastslow.mp3'};
+const VBUF = {};
+function loadVoices() { if (!AX) return; for (const k in VOICE_SRC) if (!VBUF[k]) fetch(VOICE_SRC[k]).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => AX.decodeAudioData(b, ok, no))).then(buf => { VBUF[k] = buf; }).catch(() => {}); }
+// 귀신이 나무를 보고 "무궁화 꽃이 피었습니다" — 말이 끝나는 순간 돌아봄
 function count() {
   if (H.phase !== 'play') return;
-  H.gFaceT = Math.PI; H.sung = 0; banner(0); setMode('count'); cap('귀신이 노래할 때만 움직여!');
+  H.gFaceT = Math.PI; H.sung = 0; banner(0); setMode('count'); cap('귀신이 말할 때만 움직여!');
+  const ready = Object.keys(VBUF), k = ready.length ? pick(ready) : null;
+  if (k) {
+    later(450, () => {
+      if (H.phase !== 'play' || H.mode !== 'count') return;
+      const src = AX.createBufferSource(); src.buffer = VBUF[k]; src.connect(fx); src.start(); H.voice = src;
+      const [a, b, c] = VOICE[k], at = [0, 1, 2, 3, 4].map(i => i / 5 * a).concat([0, 1, 2, 3, 4].map(i => b + i / 5 * (c - b)));
+      at.forEach((t, i) => later(t * 1000, () => { if (H.mode === 'count') { H.sung = i + 1; banner(H.sung); } }));
+      later(c * 1000 + 80, look);
+    });
+    return;
+  }
+  // 목소리를 못 불러오면 오르골 가락으로
   const n = 10, style = pick(['보통', '느리게', '빠르게', '느빨', '빨느']);
   const gap = i => style === '보통' ? rnd(.28, .38) : style === '느리게' ? rnd(.5, .65) : style === '빠르게' ? rnd(.1, .15) : (style === '느빨') === (i < 5) ? rnd(.45, .6) : .11;
   let i = 0;

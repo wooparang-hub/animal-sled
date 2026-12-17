@@ -13,6 +13,11 @@ for k in ['female-a', 'female-b', 'female-c', 'female-d', 'female-e', 'female-f'
         kids[k] = 'data:model/gltf-binary;base64,' + base64.b64encode(open(f, 'rb').read()).decode()
 assert s.count('/*KID_DATA*/null') == 1
 s = s.replace('/*KID_DATA*/null', json.dumps(kids))
+# 귀신 목소리도 파일 안에 넣어요
+for k in ['normal', 'slow', 'fast', 'slowfast', 'fastslow']:
+    tag = f"'voice/v_{k}.mp3'"
+    assert s.count(tag) == 1, tag
+    s = s.replace(tag, "'data:audio/mpeg;base64," + base64.b64encode(open(f'voice/v_{k}.mp3', 'rb').read()).decode() + "'")
 os.makedirs('../../mugunghwa', exist_ok=True)
 open('../../mugunghwa/index.html', 'w', encoding='utf-8').write(s)
 print('ok', len(s) // 1024, 'KB, kids:', len(kids))
