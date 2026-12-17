@@ -205,6 +205,29 @@ function padNet(code, h) {
   return {send(m) { if (conn && conn.open) try { conn.send(m); } catch (_) {} }, close() { done = true; clearTimeout(timer); try { if (peer) peer.destroy(); } catch (_) {} }};
 }
 
+// 같은 번호(seed)면 TV와 폰이 똑같은 길을 만들어요
+const rng = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+function makeMap(seed, lv) {
+    const rnd = rng(seed), [gap, amp] = LV[lv], top = [], bot = [], items = [], p1 = rnd() * 6, p2 = rnd() * 6;
+    // 넓은 바다(기둥) ↔ 동굴이 번갈아 나와요
+    const segs = []; let sx = 1.2, cave = true;
+    while (sx < LEN) { const len = cave ? 1.2 + rnd() * .6 : .9; segs.push([sx, Math.min(sx + len, LEN), cave]); sx += len; cave = !cave; }
+    const mid = xc => clamp(.5 + amp * (Math.sin(xc * 4 + p1) * .6 + Math.sin(xc * 7.5 + p2) * .4), gap / 2 + .05, 1 - gap / 2 - .05);
+    for (let i = 0; i * DX < LEN + 1.5; i++) {
+      const xc = i * DX, c = mid(xc);
+      let m = 0, pil = false;
+      for (const [a, b, cv] of segs) {
+        if (cv) m = Math.max(m, clamp(Math.min(xc - a, b - xc) / .25, 0, 1)); // 동굴 입구는 깔때기처럼 좁아짐
+        else for (let px = a + .3; px < b - .1; px += .35) if (Math.abs(xc - px) < .04) pil = true;
+      }
+      const h = pil ? gap / 2 : gap / 2 + (1 - m) * .7;
+      top.push(c + h); bot.push(c - h);
+    }
+    for (let xc = 1; xc < LEN; xc += .2) items.push({x:xc, y:mid(xc), b:false, got:new Set()});
+    for (let xc = 1.3; xc < LEN; xc += .6) items.push({x:xc, y:mid(xc) + (rnd() < .5 ? -1 : 1) * gap * .3, b:true, got:new Set()});
+    return {top, bot, items};
+}
+
 if (ROOM) startPad(); else startTV();
 
 /* =================== TV 화면 =================== */
@@ -238,15 +261,14 @@ function startTV() {
         for (const r of R) if (r.conn === id) r.conn = null;
         const r = R[m.g];
         if (r.conn && r.conn !== id) net.send(r.conn, {t:'kick'}); // 같은 번호에 새 기기가 오면 새 기기로 바꿈
-        r.conn = id; r.n = 0; r.at = now(); if (g && ph !== 'lobby' && ph !== 'res') net.send(id, mapMsg());
+        r.conn = id; r.n = 0; r.at = now();
         renderSlots(); sendAll();
       }
       else if (m.t === 'lv') { const r = R.find(r => r.conn === id); if (r) { r.n = clamp(+m.v || 0, 0, 1); r.at = now(); } }
     },
     leave(id) { conns.delete(id); for (const r of R) if (r.conn === id) r.conn = null; renderSlots(); sendAll(); }
   });
-  const mapMsg = () => g && {t:'map', top:g.top.map(v => Math.round(v * 1000)), bot:g.bot.map(v => Math.round(v * 1000)), it:g.items.map(o => [Math.round(o.x * 1000), Math.round(o.y * 1000), o.b ? 1 : 0])};
-  function sendTo(r) { if (r.conn) net.send(r.conn, {t:'st', ph, lv, s:r.stars, rank:r.rank || 0, life:r.life, out:!!r.out}); }
+  function sendTo(r) { if (r.conn) net.send(r.conn, {t:'st', ph, lv, s:r.stars, rank:r.rank || 0, life:r.life, out:!!r.out, seed:g ? g.seed : 0}); }
   function sendAll() { for (const id of conns) net.send(id, {t:'taken', list:taken(), gn}); R.forEach(sendTo); }
   setInterval(sendAll, 1000);
 
@@ -262,28 +284,11 @@ function startTV() {
   $('#startBtn').onclick = () => begin();
 
   function begin() {
-    const [gap, amp] = LV[lv], top = [], bot = [], items = [], p1 = Math.random() * 6, p2 = Math.random() * 6;
-    // 넓은 바다(기둥) ↔ 동굴이 번갈아 나와요
-    const segs = []; let sx = 1.2, cave = true;
-    while (sx < LEN) { const len = cave ? 1.2 + Math.random() * .6 : .9; segs.push([sx, Math.min(sx + len, LEN), cave]); sx += len; cave = !cave; }
-    const mid = xc => clamp(.5 + amp * (Math.sin(xc * 4 + p1) * .6 + Math.sin(xc * 7.5 + p2) * .4), gap / 2 + .05, 1 - gap / 2 - .05);
-    for (let i = 0; i * DX < LEN + 1.5; i++) {
-      const xc = i * DX, c = mid(xc);
-      let m = 0, pil = false;
-      for (const [a, b, cv] of segs) {
-        if (cv) m = Math.max(m, clamp(Math.min(xc - a, b - xc) / .25, 0, 1)); // 동굴 입구는 깔때기처럼 좁아짐
-        else for (let px = a + .3; px < b - .1; px += .35) if (Math.abs(xc - px) < .04) pil = true;
-      }
-      const h = pil ? gap / 2 : gap / 2 + (1 - m) * .7;
-      top.push(c + h); bot.push(c - h);
-    }
-    for (let xc = 1; xc < LEN; xc += .2) items.push({x:xc, y:mid(xc), b:false, got:new Set()});
-    for (let xc = 1.3; xc < LEN; xc += .6) items.push({x:xc, y:mid(xc) + (Math.random() < .5 ? -1 : 1) * gap * .3, b:true, got:new Set()});
-    g = {sp:SP, s:0, top, bot, items};
+    const seed = 1 + Math.floor(Math.random() * 1e9);
+    g = {sp:SP, s:0, seed, ...makeMap(seed, lv)};
     for (const r of R) { r.stars = 0; r.inv = 0; r.crash = 0; r.rank = 0; r.y = r.tn = .5; r.life = LIFE; r.bank = 0; r.out = false; r.dist = 0; }
     fx = [];
-    const mm = mapMsg(); for (const r of active()) net.send(r.conn, mm);
-    ph = 'count'; cdT = 3.2; $('#lobby').hidden = true; $('#ov').innerHTML = ''; sendAll();
+    ph = 'count'; cdT = 3.2; g.t0 = now(); $('#lobby').hidden = true; $('#ov').innerHTML = ''; sendAll();
   }
   function finish() {
     ph = 'res';
@@ -319,7 +324,7 @@ function startTV() {
       if (r.inv > 0) r.inv -= dt;
     }
     if ((ph === 'count' || ph === 'play') && t - lastF > 100) { // 폰 화면용: 모든 로켓 위치
-      lastF = t; const f = {t:'f', s:Math.round(g.s * 10000), ph, cd:Math.ceil(cdT - .2), r:active().filter(r => !(r.out && r.crash <= 0)).map(r => [r.i, Math.round(r.y * 1000), r.crash > 0 ? 1 : 0])};
+      lastF = t; const f = {t:'f', seed:g.seed, lv, s:Math.round(g.s * 10000), ph, cd:Math.ceil(cdT - .2), r:active().filter(r => !(r.out && r.crash <= 0)).map(r => [r.i, Math.round(r.y * 1000), r.crash > 0 ? 1 : 0])};
       for (const r of active()) net.send(r.conn, f);
     }
     if (ph === 'count') { cdT -= dt / 60; if (cdT <= 0) { ph = 'play'; sendAll(); } }
@@ -474,6 +479,7 @@ function startPad() {
 
   const pc = $('#pcv'), px = pc.getContext('2d'), PW = 720, PH = 640, SPAN = .7, cx = x => (x - (fs + RX(me) - .13)) * PW / SPAN, psy = f => PH * (.93 - .86 * f);
   const pst = Array.from({length:60}, () => ({x:Math.random() * PW, y:Math.random() * PH, r:Math.random() * 2 + .5}));
+  const useMap = (seed, l) => { if (!seed || (map && map.seed === seed)) return; const mm = makeMap(seed, l); map = {seed, top:mm.top, bot:mm.bot, it:mm.items.map(o => ({x:o.x, y:o.y, b:o.b, got:false}))}; fs = 0; };
   let map = null, fs = 0, cd = 0, myY = .5, pLast = now(), ptt = 0; const others = new Map();
   function rocket(i, y, big, spin, alpha) {
     const rx = cx(fs + RX(i)), ry = psy(y), z = big ? 1.6 : 1;
@@ -500,8 +506,8 @@ function startPad() {
       px.font = '44px serif'; px.textAlign = 'center'; px.textBaseline = 'middle';
       for (const o of map.it) { const x = cx(o.x); if (o.got || x < -40 || x > PW + 40) continue; px.fillText(o.b ? '✨' : '⭐', x, psy(o.y)); }
       const t = now();
-      for (const [i, o] of others) { if (t - o.seen > 600) { others.delete(i); continue; } o.y += (o.ty - o.y) * Math.min(1, .25 * dt); if (i !== me) rocket(i, o.y, false, o.c ? ptt * 12 : 0, .35); }
-      const m = others.get(me); if (m) rocket(me, m.y, true, m.c ? ptt * 12 : 0, 1);
+      for (const [i, o] of others) { if (t - o.seen > 4000) { others.delete(i); continue; } o.y += (o.ty - o.y) * Math.min(1, .25 * dt); if (i !== me) rocket(i, o.y, false, o.c ? ptt * 12 : 0, .35); }
+      const m = others.get(me); rocket(me, m ? m.y : myY, true, m && m.c ? ptt * 12 : 0, 1);
       if (ph === 'count') { px.font = '900 160px sans-serif'; px.textAlign = 'center'; px.textBaseline = 'middle'; px.fillStyle = '#ffd84d'; px.fillText(cd > 0 ? cd : '출발!', PW / 2, PH / 2); }
     } else if (me >= 0) { myY += ((an && !cal ? norm() : 0) - myY) * Math.min(1, .08 * dt); rocket(me, myY, true, 0, 1); } // 기다릴 때는 내 소리로 연습
   }
@@ -528,10 +534,10 @@ function startPad() {
       msg(m) {
         if (m.t === 'taken') {
           if (!$('#wait').hidden && me < 0) show('pick'); [...$('#pickGrid').children].forEach((b, i) => { b.hidden = i >= m.gn; b.disabled = m.list.includes(i) && i !== me; });
-        } else if (m.t === 'map') { map = {top:m.top.map(v => v / 1000), bot:m.bot.map(v => v / 1000), it:m.it.map(([a, b, c]) => ({x:a / 1000, y:b / 1000, b:c, got:false}))}; fs = 0; others.clear(); }
+        }
         else if (m.t === 'got') { if (map && map.it[m.k]) map.it[m.k].got = true; }
-        else if (m.t === 'f') { ph = m.ph; cd = m.cd; const s = m.s / 10000; fs = Math.abs(s - fs) > .05 ? s : fs + (s - fs) * .3; for (const [i, y, c] of m.r) { const o = others.get(i) || {y:y / 1000}; o.ty = y / 1000; o.c = c; o.seen = now(); others.set(i, o); } }
-        else if (m.t === 'st') { ph = m.ph; lv = m.lv; life = m.life; out = m.out; if (!$('#go').hidden) setMsg(m.s, m.rank); }
+        else if (m.t === 'f') { ph = m.ph; cd = m.cd; useMap(m.seed, m.lv); const s = m.s / 10000; fs = Math.abs(s - fs) > .15 ? s : fs + (s - fs) * .04; /* 조금씩만 맞춰서 화면이 앞뒤로 튀지 않게 */ for (const [i, y, c] of m.r) { const o = others.get(i) || {y:y / 1000}; o.ty = y / 1000; o.c = c; o.seen = now(); others.set(i, o); } }
+        else if (m.t === 'st') { if (m.seed) useMap(m.seed, m.lv); ph = m.ph; lv = m.lv; life = m.life; out = m.out; if (!$('#go').hidden) setMsg(m.s, m.rank); }
         else if (m.t === 'hit') { document.body.classList.add('hit'); try { navigator.vibrate && navigator.vibrate(200); } catch (_) {} crashUntil = now() + 1700; $('#goMsg').textContent = out ? '💥 탈락! 친구들을 응원해요 📣' : '💥 쾅! 하트 하나 잃었어요. 곧 다시 출발!'; setTimeout(() => document.body.classList.remove('hit'), 400); }
         else if (m.t === 'kick') { me = -1; lost(m.why || '다른 기기가 같은 번호로 들어왔어요.'); }
       },
