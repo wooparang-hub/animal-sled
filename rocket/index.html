@@ -76,7 +76,7 @@ body.hit #go{background:#ff4fa3!important}
     </div>
     <div id="side">
       <h1>🚀 소리 로켓 모둠 대결</h1>
-      <p>폰에 바람을 후~ 불면 우리 모둠 로켓이 올라가요! (지금 연습해 봐요)</p>
+      <p>폰에 "아~" 소리를 내거나 박수 치면 우리 모둠 로켓이 올라가요! (지금 연습해 봐요)</p>
       <div class="pickrow">모둠 수 <div id="gns"></div></div>
       <div id="slots"></div>
       <div class="pickrow">단계</div>
@@ -107,11 +107,11 @@ body.hit #go{background:#ff4fa3!important}
 <div id="go" class="view" hidden>
   <div id="goNum"></div>
   <div id="goLv" style="font-size:28px"></div>
-  <h2 id="goMsg">바람을 불어 봐요!</h2>
+  <h2 id="goMsg">소리를 내 봐요!</h2>
   <div id="meter"><i></i></div>
   <div id="goStars"></div>
-  <p class="small">폰 아래쪽 마이크에 한 뼘 떨어져서 후~ 불어요</p>
-  <div id="sens"><span>🔉 둔하게</span><input type="range" id="sensIn" min="1" max="10" value="4"><span>민감하게 🔊</span></div>
+  <p class="small">"아~" 소리나 박수로 움직여요</p>
+  <div id="sens"><span>🔉 둔하게</span><input type="range" id="sensIn" min="1" max="10" value="7"><span>민감하게 🔊</span></div>
   <div class="row"><button class="sub" id="recalBtn">소리 다시 맞추기</button><button class="sub" id="regBtn">모둠 바꾸기</button></div>
 </div>
 
@@ -371,7 +371,7 @@ function startTV() {
 
 /* =================== 모둠 폰 =================== */
 function startPad() {
-  let net = null, me = -1, lv = 0, ac = null, an = null, buf = null, floor = .01, peak = .2, sm = 0, sens = 4, cal = null, ph = 'lobby', lastSend = 0;
+  let net = null, me = -1, lv = 0, ac = null, an = null, buf = null, floor = .01, peak = .2, sm = 0, sens = 7, cal = null, ph = 'lobby', lastSend = 0;
   const rms = () => { an.getFloatTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i]; return Math.sqrt(s / buf.length); };
   const pct = (a, p) => { const b = [...a].sort((m, n) => m - n); return b[Math.floor((b.length - 1) * p)] || 0; };
   const norm = () => { const k = 2 - sens * .14, f = floor * 1.4 + .002; return clamp((sm - f) / Math.max((peak - f) * k, .01), 0, 1); };
@@ -386,13 +386,12 @@ function startPad() {
   }
   $('#micBtn').onclick = async () => {
     try {
+      // 아이폰은 누른 바로 그 순간에 소리 장치를 켜야 해서 마이크 묻기 전에 먼저 만듦
+      if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); }
       const st = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false, noiseSuppression:false, autoGainControl:false}});
-      ac = new (window.AudioContext || window.webkitAudioContext)(); await ac.resume();
       an = ac.createAnalyser(); an.fftSize = 1024; buf = new Float32Array(an.fftSize);
-      // 바람 소리는 낮은 소리가 커서, 낮은 소리만 들으면 옆 모둠 말소리는 덜 들어가요
-      const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 200;
-      ac.createMediaStreamSource(st).connect(lp); lp.connect(an);
-      calib();
+      ac.createMediaStreamSource(st).connect(an);
+      ac.resume(); calib();
     } catch (_) { $('#micMsg').textContent = '마이크를 켤 수 없어요. 주소창 옆에서 마이크를 "허용"으로 바꾸고 다시 눌러 주세요.'; }
   };
   function calib() {
@@ -402,7 +401,7 @@ function startPad() {
   }
   function calStep(raw, t) {
     const e = (t - cal.t0) / 1000;
-    if (cal.ph === 0) { cal.a.push(raw); if (e > 2) { floor = pct(cal.a, .8); cal.ph = 1; cal.t0 = t; $('#micTitle').textContent = '🌬️ 후~ 바람을 세게!'; $('#micMsg').textContent = '3초 동안 마이크에 바람을 가장 세게 불어요'; } }
+    if (cal.ph === 0) { cal.a.push(raw); if (e > 2) { floor = pct(cal.a, .8); cal.ph = 1; cal.t0 = t; $('#micTitle').textContent = '📣 "아~~~" 크게!'; $('#micMsg').textContent = '3초 동안 크게 소리 내요 (박수도 좋아요)'; } }
     else { cal.b.push(raw); if (e > 3) { peak = Math.max(pct(cal.b, .92), floor * 2.5 + .03); cal = null; toGo(); } }
   }
   function toGo() {
@@ -412,9 +411,10 @@ function startPad() {
   }
   function setMsg(s, rank) {
     $('#goLv').textContent = (lv + 1) + '단계';
-    $('#goMsg').textContent = ph === 'play' ? '후~ 불어서 별을 모아요!' : ph === 'count' ? '곧 출발해요!' : ph === 'res' ? (rank ? rank + '등! 🎉' : '끝!') : '후~ 불어서 연습해 봐요!';
+    $('#goMsg').textContent = ph === 'play' ? '소리 내서 별을 모아요!' : ph === 'count' ? '곧 출발해요!' : ph === 'res' ? (rank ? rank + '등! 🎉' : '끝!') : '소리 내서 연습해 봐요!';
     $('#goStars').textContent = ph === 'lobby' ? '' : '⭐ ' + (s || 0);
   }
+  addEventListener('pointerdown', () => { if (ac && ac.state !== 'running') ac.resume(); });
   $('#recalBtn').onclick = () => calib();
   $('#regBtn').onclick = () => { show('pick'); net.send({t:'hello'}); };
 
