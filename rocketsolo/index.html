@@ -52,11 +52,15 @@ p{margin:0}
 #pick .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;width:min(420px,100%)}
 #pick .grid button{font-size:24px;padding:12px 0;color:#16103a}
 #go{transition:background .3s}
-#goNum{font-size:clamp(60px,20vw,120px);line-height:1}
+#go{gap:8px;padding:8px;justify-content:flex-start}
+#pcv{width:100%;max-width:960px;max-height:62vh;aspect-ratio:9/8;object-fit:contain;border-radius:14px;border:4px solid #fff;background:#0e0b24;flex:none}
+#goTop{display:flex;gap:16px;align-items:center;justify-content:center;flex-wrap:wrap}
+#goNum{font-size:clamp(30px,9vw,54px);line-height:1}
+#go h2{font-size:clamp(18px,5vw,30px)}
 #meter{width:min(360px,80%);height:30px;border-radius:15px;background:#0004;overflow:hidden}
 #meter i{display:block;height:100%;width:0;background:#fff}
-#goStars{font-size:36px}
-#goLife{font-size:48px;line-height:1.1}
+#goStars{font-size:30px}
+#goLife{font-size:34px;line-height:1.1}
 #sens{display:flex;align-items:center;gap:8px;font-size:15px}
 #sens input{width:min(200px,45vw)}
 .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
@@ -107,12 +111,10 @@ body.hit #go{background:#ff4fa3!important}
 
 <!-- ===== 폰: 게임 중 ===== -->
 <div id="go" class="view" hidden>
-  <div id="goNum"></div>
-  <div id="goLv" style="font-size:28px"></div>
+  <canvas id="pcv" width="720" height="640"></canvas>
+  <div id="goTop"><div id="goNum"></div><div id="goLife"></div><div id="goStars"></div><div id="goLv" style="font-size:22px"></div></div>
   <h2 id="goMsg">소리를 내 봐요!</h2>
   <div id="meter"><i></i></div>
-  <div id="goLife"></div>
-  <div id="goStars"></div>
   <p class="small">"아~" 소리나 박수로 움직여요</p>
   <div id="sens"><span>🔉 둔하게</span><input type="range" id="sensIn" min="1" max="10" value="7"><span>민감하게 🔊</span></div>
   <div class="row"><button class="sub" id="recalBtn">소리 다시 맞추기</button><button class="sub" id="regBtn">번호 바꾸기</button></div>
@@ -142,6 +144,7 @@ const GN = 30, COL = Array.from({length:GN}, (_, i) => `hsl(${i * 137 % 360},85%
 const LV = [[.56,.10],[.50,.14],[.46,.18],[.42,.22],[.38,.25],[.35,.28],[.32,.31],[.29,.34]];
 const LIFE = 3, MAXLIFE = 5, PER_LIFE = 10; // 목숨 3개, 10개 모으면 목숨 +1 (최대 5개)
 const SP = .0026, DX = .01, LEN = 7; // 한 화면 지나는 데 약 6초, 한 판 약 45초
+const RX = i => .06 + i * .013;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const now = () => performance.now();
 function show(id) { for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== id; }
@@ -211,9 +214,9 @@ function startTV() {
   const sy = f => H * (.93 - .86 * f);
   const code = String(Math.floor(1000 + Math.random() * 9000));
   // 모둠마다 로켓 하나. 겹쳐도 보이게 앞뒤로 조금씩 비켜 세움
-  const R = Array.from({length:GN}, (_, i) => ({i, conn:null, n:0, at:0, y:.15 + i % 10 * .07, tilt:0, inv:0, stars:0, p:[], rx:.06 + i * .013}));
+  const R = Array.from({length:GN}, (_, i) => ({i, conn:null, n:0, at:0, y:.15 + i % 10 * .07, tilt:0, inv:0, stars:0, p:[], rx:RX(i)}));
   const conns = new Set();
-  let tt = 0, fx = [];
+  let tt = 0, fx = [], lastF = 0;
   let gn = GN, lv = 0, ph = 'lobby', g = null, cdT = 0;
   const stars = Array.from({length:90}, () => ({x:Math.random() * W, y:Math.random() * H, r:Math.random() * 2 + .5, s:Math.random() * .6 + .2}));
   const active = () => R.filter(r => r.conn && r.i < gn);
@@ -235,13 +238,14 @@ function startTV() {
         for (const r of R) if (r.conn === id) r.conn = null;
         const r = R[m.g];
         if (r.conn && r.conn !== id) net.send(r.conn, {t:'kick'}); // 같은 번호에 새 기기가 오면 새 기기로 바꿈
-        r.conn = id; r.n = 0; r.at = now();
+        r.conn = id; r.n = 0; r.at = now(); if (g && ph !== 'lobby' && ph !== 'res') net.send(id, mapMsg());
         renderSlots(); sendAll();
       }
       else if (m.t === 'lv') { const r = R.find(r => r.conn === id); if (r) { r.n = clamp(+m.v || 0, 0, 1); r.at = now(); } }
     },
     leave(id) { conns.delete(id); for (const r of R) if (r.conn === id) r.conn = null; renderSlots(); sendAll(); }
   });
+  const mapMsg = () => g && {t:'map', top:g.top.map(v => Math.round(v * 1000)), bot:g.bot.map(v => Math.round(v * 1000)), it:g.items.map(o => [Math.round(o.x * 1000), Math.round(o.y * 1000), o.b ? 1 : 0])};
   function sendTo(r) { if (r.conn) net.send(r.conn, {t:'st', ph, lv, s:r.stars, rank:r.rank || 0, life:r.life, out:!!r.out}); }
   function sendAll() { for (const id of conns) net.send(id, {t:'taken', list:taken(), gn}); R.forEach(sendTo); }
   setInterval(sendAll, 1000);
@@ -278,6 +282,7 @@ function startTV() {
     g = {sp:SP, s:0, top, bot, items};
     for (const r of R) { r.stars = 0; r.inv = 0; r.crash = 0; r.rank = 0; r.y = r.tn = .5; r.life = LIFE; r.bank = 0; r.out = false; r.dist = 0; }
     fx = [];
+    const mm = mapMsg(); for (const r of active()) net.send(r.conn, mm);
     ph = 'count'; cdT = 3.2; $('#lobby').hidden = true; $('#ov').innerHTML = ''; sendAll();
   }
   function finish() {
@@ -313,6 +318,10 @@ function startTV() {
       r.p.forEach(q => { q.x -= 3 * dt; q.l -= .05 * dt; }); r.p = r.p.filter(q => q.l > 0);
       if (r.inv > 0) r.inv -= dt;
     }
+    if ((ph === 'count' || ph === 'play') && t - lastF > 100) { // 폰 화면용: 모든 로켓 위치
+      lastF = t; const f = {t:'f', s:Math.round(g.s * 10000), ph, cd:Math.ceil(cdT - .2), r:active().filter(r => !(r.out && r.crash <= 0)).map(r => [r.i, Math.round(r.y * 1000), r.crash > 0 ? 1 : 0])};
+      for (const r of active()) net.send(r.conn, f);
+    }
     if (ph === 'count') { cdT -= dt / 60; if (cdT <= 0) { ph = 'play'; sendAll(); } }
     if (ph !== 'play') return;
     g.s += g.sp * dt;
@@ -327,9 +336,9 @@ function startTV() {
         else fx.push({x:r.rx, y:r.y, t:'💔', c:'#fff', l:1});
         sendTo(r); net.send(r.conn, {t:'hit'});
       }
-      for (const o of g.items) if (!o.got.has(r.i) && Math.abs(o.x - xc) < .03 && Math.abs(o.y - r.y) < .07) { o.got.add(r.i); const v = o.b ? 2 : 1; r.stars += v; r.bank += v;
+      g.items.forEach((o, k) => { if (!o.got.has(r.i) && Math.abs(o.x - xc) < .03 && Math.abs(o.y - r.y) < .07) { o.got.add(r.i); net.send(r.conn, {t:'got', k}); const v = o.b ? 2 : 1; r.stars += v; r.bank += v;
         if (r.bank >= PER_LIFE) { r.bank -= PER_LIFE; if (r.life < MAXLIFE) { r.life++; fx.push({x:r.rx, y:r.y, t:'+❤️', c:'#ff5a8a', l:1}); } }
-        sendTo(r); }
+        sendTo(r); } });
     }
     if (g.s > LEN + .3 || active().every(r => r.out && r.crash <= 0)) finish();
   }
@@ -463,8 +472,42 @@ function startPad() {
   $('#recalBtn').onclick = () => calib();
   $('#regBtn').onclick = () => { show('pick'); net.send({t:'hello'}); };
 
+  const pc = $('#pcv'), px = pc.getContext('2d'), PW = 720, PH = 640, SPAN = .7, cx = x => (x - (fs + RX(me) - .13)) * PW / SPAN, psy = f => PH * (.93 - .86 * f);
+  const pst = Array.from({length:60}, () => ({x:Math.random() * PW, y:Math.random() * PH, r:Math.random() * 2 + .5}));
+  let map = null, fs = 0, cd = 0, myY = .5, pLast = now(), ptt = 0; const others = new Map();
+  function rocket(i, y, big, spin, alpha) {
+    const rx = cx(fs + RX(i)), ry = psy(y), z = big ? 1.6 : 1;
+    px.save(); px.globalAlpha = alpha; px.translate(rx, ry); px.rotate(spin);
+    if (big) { px.strokeStyle = '#fff'; px.lineWidth = 5; px.beginPath(); px.arc(0, 0, 21 * z + 5, 0, 7); px.stroke(); }
+    px.fillStyle = COL[i]; px.beginPath(); px.arc(0, 0, 20 * z, 0, 7); px.fill();
+    px.rotate(Math.PI / 4); px.font = 30 * z + 'px serif'; px.textAlign = 'center'; px.textBaseline = 'middle'; px.fillText('🚀', 0, 1);
+    px.restore();
+    if (big) { px.font = '900 26px sans-serif'; px.textAlign = 'center'; px.textBaseline = 'middle'; px.lineWidth = 5; px.strokeStyle = '#16103a';
+      px.strokeText('나', rx, ry - 52); px.fillStyle = '#ffd84d'; px.fillText('나', rx, ry - 52); }
+  }
+  function pdraw(dt) {
+    ptt += dt / 60;
+    const bg = px.createLinearGradient(0, 0, 0, PH); bg.addColorStop(0, '#1a1250'); bg.addColorStop(1, '#0e0b24'); px.fillStyle = bg; px.fillRect(0, 0, PW, PH);
+    const run = map && (ph === 'play' || ph === 'count');
+    if (run && ph === 'play') fs += SP * dt;
+    px.fillStyle = '#fff'; for (const s of pst) { s.x -= dt * (run && ph === 'play' ? 2 : .5) * s.r; if (s.x < 0) s.x = PW; px.globalAlpha = .5; px.fillRect(s.x, s.y, s.r, s.r); } px.globalAlpha = 1;
+    if (run) {
+      const i0 = Math.max(0, Math.floor((fs + RX(me) - .15) / DX)), i1 = Math.min(map.top.length - 1, Math.ceil((fs + RX(me) + .6) / DX) + 1), X = i => cx(i * DX);
+      for (const [arr, ey] of [[map.top, -20], [map.bot, PH + 20]]) {
+        px.beginPath(); px.moveTo(X(i0), ey); for (let i = i0; i <= i1; i++) px.lineTo(X(i), psy(arr[i])); px.lineTo(X(i1), ey); px.closePath();
+        px.fillStyle = '#3a1d7a'; px.fill(); px.lineWidth = 6; px.strokeStyle = '#ff4fa3'; px.stroke();
+      }
+      px.font = '44px serif'; px.textAlign = 'center'; px.textBaseline = 'middle';
+      for (const o of map.it) { const x = cx(o.x); if (o.got || x < -40 || x > PW + 40) continue; px.fillText(o.b ? '✨' : '⭐', x, psy(o.y)); }
+      const t = now();
+      for (const [i, o] of others) { if (t - o.seen > 600) { others.delete(i); continue; } o.y += (o.ty - o.y) * Math.min(1, .25 * dt); if (i !== me) rocket(i, o.y, false, o.c ? ptt * 12 : 0, .35); }
+      const m = others.get(me); if (m) rocket(me, m.y, true, m.c ? ptt * 12 : 0, 1);
+      if (ph === 'count') { px.font = '900 160px sans-serif'; px.textAlign = 'center'; px.textBaseline = 'middle'; px.fillStyle = '#ffd84d'; px.fillText(cd > 0 ? cd : '출발!', PW / 2, PH / 2); }
+    } else if (me >= 0) { myY += ((an && !cal ? norm() : 0) - myY) * Math.min(1, .08 * dt); rocket(me, myY, true, 0, 1); } // 기다릴 때는 내 소리로 연습
+  }
   const loop = () => {
     const t = now();
+    const pdt = Math.min(3, (t - pLast) / 16.7); pLast = t; if (!$('#go').hidden) pdraw(pdt);
     if (an) {
       const raw = rms(); sm += (raw - sm) * (raw > sm ? .15 : .05);
       if (cal) calStep(raw, t);
@@ -485,7 +528,10 @@ function startPad() {
       msg(m) {
         if (m.t === 'taken') {
           if (!$('#wait').hidden && me < 0) show('pick'); [...$('#pickGrid').children].forEach((b, i) => { b.hidden = i >= m.gn; b.disabled = m.list.includes(i) && i !== me; });
-        } else if (m.t === 'st') { ph = m.ph; lv = m.lv; life = m.life; out = m.out; if (!$('#go').hidden) setMsg(m.s, m.rank); }
+        } else if (m.t === 'map') { map = {top:m.top.map(v => v / 1000), bot:m.bot.map(v => v / 1000), it:m.it.map(([a, b, c]) => ({x:a / 1000, y:b / 1000, b:c, got:false}))}; fs = 0; others.clear(); }
+        else if (m.t === 'got') { if (map && map.it[m.k]) map.it[m.k].got = true; }
+        else if (m.t === 'f') { ph = m.ph; cd = m.cd; const s = m.s / 10000; fs = Math.abs(s - fs) > .05 ? s : fs + (s - fs) * .3; for (const [i, y, c] of m.r) { const o = others.get(i) || {y:y / 1000}; o.ty = y / 1000; o.c = c; o.seen = now(); others.set(i, o); } }
+        else if (m.t === 'st') { ph = m.ph; lv = m.lv; life = m.life; out = m.out; if (!$('#go').hidden) setMsg(m.s, m.rank); }
         else if (m.t === 'hit') { document.body.classList.add('hit'); try { navigator.vibrate && navigator.vibrate(200); } catch (_) {} crashUntil = now() + 1700; $('#goMsg').textContent = out ? '💥 탈락! 친구들을 응원해요 📣' : '💥 쾅! 하트 하나 잃었어요. 곧 다시 출발!'; setTimeout(() => document.body.classList.remove('hit'), 400); }
         else if (m.t === 'kick') { me = -1; lost(m.why || '다른 기기가 같은 번호로 들어왔어요.'); }
       },
