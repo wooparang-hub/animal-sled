@@ -228,6 +228,22 @@ function makeMap(seed, lv) {
     return {top, bot, items};
 }
 
+// 길쭉한 로켓 (오른쪽을 봄): 몸통은 내 색, 창문, 날개, 불꽃
+function drawRocket(c, col, z, ring) {
+  c.save(); c.scale(z, z); c.lineJoin = 'round';
+  const f = 10 + Math.random() * 8;
+  c.fillStyle = '#ffb02e'; c.beginPath(); c.moveTo(-22, -6); c.lineTo(-22 - f, 0); c.lineTo(-22, 6); c.fill();
+  c.fillStyle = '#fff36b'; c.beginPath(); c.moveTo(-22, -3); c.lineTo(-22 - f * .55, 0); c.lineTo(-22, 3); c.fill();
+  const body = () => { c.beginPath(); c.moveTo(-24, -9); c.lineTo(10, -9); c.quadraticCurveTo(26, -6, 32, 0); c.quadraticCurveTo(26, 6, 10, 9); c.lineTo(-24, 9); c.closePath(); };
+  const fins = () => { c.beginPath(); c.moveTo(-24, -9); c.lineTo(-30, -19); c.lineTo(-10, -9); c.closePath(); c.moveTo(-24, 9); c.lineTo(-30, 19); c.lineTo(-10, 9); c.closePath(); };
+  if (ring) { c.strokeStyle = '#fff'; c.lineWidth = 9; fins(); c.stroke(); body(); c.stroke(); }
+  c.strokeStyle = '#16103a'; c.lineWidth = 2.5;
+  c.fillStyle = '#ff5a6e'; fins(); c.fill(); c.stroke();
+  c.fillStyle = col; body(); c.fill(); c.stroke();
+  c.fillStyle = '#bff3ff'; c.beginPath(); c.arc(6, 0, 5, 0, 7); c.fill(); c.stroke();
+  c.restore();
+}
+
 if (ROOM) startPad(); else startTV();
 
 /* =================== TV 화면 =================== */
@@ -378,8 +394,7 @@ function startTV() {
       const spin = r.crash > 0 ? tt * 12 : 0;
       const rx = r.rx * W, ry = sy(r.y);
       x.save(); x.translate(rx, ry); x.rotate(spin);
-      x.fillStyle = COL[r.i]; x.beginPath(); x.arc(0, 0, 20, 0, 7); x.fill();
-      x.save(); x.rotate(Math.PI / 4 - clamp(r.tilt * 18, -.5, .5)); x.font = '30px serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('🚀', 0, 1); x.restore();
+      x.save(); x.rotate(-clamp(r.tilt * 18, -.5, .5)); drawRocket(x, COL[r.i], .85); x.restore();
       x.font = '900 18px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 4; x.strokeStyle = '#16103a';
       x.strokeText(r.i + 1, -18, -18); x.fillStyle = '#fff'; x.fillText(r.i + 1, -18, -18);
       x.restore();
@@ -484,9 +499,7 @@ function startPad() {
   function rocket(i, y, big, spin, alpha) {
     const rx = cx(fs + RX(i)), ry = psy(y), z = big ? 1.6 : 1;
     px.save(); px.globalAlpha = alpha; px.translate(rx, ry); px.rotate(spin);
-    if (big) { px.strokeStyle = '#fff'; px.lineWidth = 5; px.beginPath(); px.arc(0, 0, 21 * z + 5, 0, 7); px.stroke(); }
-    px.fillStyle = COL[i]; px.beginPath(); px.arc(0, 0, 20 * z, 0, 7); px.fill();
-    px.rotate(Math.PI / 4); px.font = 30 * z + 'px serif'; px.textAlign = 'center'; px.textBaseline = 'middle'; px.fillText('🚀', 0, 1);
+    drawRocket(px, COL[i], z, big);
     px.restore();
     if (big) { px.font = '900 26px sans-serif'; px.textAlign = 'center'; px.textBaseline = 'middle'; px.lineWidth = 5; px.strokeStyle = '#16103a';
       px.strokeText('나', rx, ry - 52); px.fillStyle = '#ffd84d'; px.fillText('나', rx, ry - 52); }
