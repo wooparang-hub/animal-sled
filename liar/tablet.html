@@ -124,6 +124,7 @@ function render(){
  put('me',g?`<b>${g}</b>모둠${mid||off?'':'<button class="swap">모둠 바꾸기</button>'}`:'과학 라이어 게임');$('pts').hidden=!g;
  if(off)return put('view',wait('📱','새 창에서 열렸어요','이 창은 닫아도 돼요'));
  if(!st)return put('view',wait('📡','연결하는 중…','선생님 화면이 켜져 있는지 확인해요'));
+ if(!st.busy)return put('view',wait('🔄','선생님 화면을 새로고침해 주세요','TV에 옛날 화면이 열려 있어요. 새로고침한 뒤 QR을 다시 찍어요'));
  if(!g)return put('view',`<div class="msg">우리는 <em>몇 모둠</em>인가요?</div><div class="pick">${Array.from({length:st.G},(_,k)=>{const u=st.busy.includes(k+1);return `<button data-join="${k+1}"${u?' disabled':''}>${k+1}모둠${u?'<small>사용 중</small>':''}</button>`}).join('')}</div>`);
  if(!ok)return put('view',wait('🚪',g+'모둠으로 들어가는 중…','잠깐만 기다려요'));
  const sc=st&&st.scores?st.scores[g]||0:0;$('pts').innerHTML=`우리 모둠 <b>${sc}</b>점`;
@@ -174,10 +175,10 @@ if(!room){$('view').innerHTML='<div class="wait"><div class="e">📱</div><h2>�
 else{
  NET.onError=()=>{$('conn').textContent='⚠️ 연결이 안 돼요. 와이파이를 확인해 주세요'};
  NET.on(`rooms/${room}/s`,v=>{st=v;
-  const o=g&&st.own[g];
+  const o=g&&st.own&&st.own[g];
   if(o===sid)ok=true;
   else if(g>st.G)join(0);
-  else if(o&&(ok||st.busy.includes(g))){toast(g+'모둠은 다른 태블릿이 쓰고 있어요');join(0)}
+  else if(o&&(ok||(st.busy||[]).includes(g))){toast(g+'모둠은 다른 태블릿이 쓰고 있어요');join(0)}
   if(ok&&st.phase==='play'&&st.games&&st.games[g]){if(!L||L.round!==st.round){L=loadL(st.round)||{round:st.round,seen:Array(st.games[g].n||st.n).fill(false),open:-1,rev:false,result:0,first:Math.floor(Math.random()*(st.games[g].n||st.n))};saveL();report()}}
   else L=null;
   render()});

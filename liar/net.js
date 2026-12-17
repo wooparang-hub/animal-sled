@@ -29,7 +29,7 @@ const NET = (() => {
     const others = new Set();
     const resend = c => Object.entries(last).forEach(([p, v]) => { try { c.send({ p, v }); } catch (_) {} });
     send = (p, v) => others.forEach(c => { if (c.open) try { c.send({ p, v }); } catch (_) {} });
-    let peer = null, retrying = false;
+    let peer = null, retrying = false, taken = 0;
     const retry = ms => {   // 끊기면 조금 있다 다시 붙어요
       api.connected = false;
       if (retrying) return; retrying = true;
@@ -38,7 +38,7 @@ const NET = (() => {
     const start = () => {
       if (host) {
         peer = new Peer(PREFIX + room, { debug: 0 });
-        peer.on('open', () => { api.connected = true; api.error = ''; });
+        peer.on('open', () => { api.connected = true; api.error = ''; taken = 0; });
         peer.on('connection', c => {
           c.on('open', () => { others.add(c); resend(c); });
           c.on('data', d => d && d.p && deliver(d.p, d.v));
@@ -47,7 +47,10 @@ const NET = (() => {
         });
         peer.on('disconnected', () => { if (!peer.destroyed) setTimeout(() => { try { peer.reconnect(); } catch (_) {} }, 1500); });
         peer.on('error', e => {
-          if (e.type === 'unavailable-id') return retry(3000);   // 새로고침 직후 예전 방이 아직 남아 있을 때
+          if (e.type === 'unavailable-id') {   // 새로고침 직후 예전 방이 아직 남아 있거나, 다른 창에 게임이 또 열려 있을 때
+            if (++taken > 1) fail('이 게임이 다른 창에도 열려 있어요. 그 창을 닫아 주세요');
+            return retry(3000);
+          }
           if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) { fail('인터넷 연결을 확인해 주세요'); retry(3000); }
         });
       } else {

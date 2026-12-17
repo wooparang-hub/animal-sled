@@ -82,6 +82,7 @@ function render() {
   if (!st || off) return;
   $('#swap').hidden = true;
   if (!st.names.length) return show('none', wait('📺', '선생님이 준비하고 있어요', '잠깐만 기다려요'));
+  if (!st.busy) return show('old', wait('🔄', '선생님 화면을 새로고침해 주세요', 'TV에 옛날 화면이 열려 있어요. 새로고침한 뒤 QR을 다시 찍어요'));
   const o = st.own[me];
   if (o === sid) ok = true;
   else if (me >= st.names.length) join(-1);

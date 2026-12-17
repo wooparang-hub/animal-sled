@@ -307,8 +307,9 @@ function publish() {
 }
 function netLabel() {
   const n = teams.filter(t => linked(t.i)).length;
-  const txt = NET.error ? '⚠️ 인터넷 연결을 확인해 주세요' : !NET.connected ? '📡 태블릿 통로 연결 중…' : `📱 태블릿 ${n}/${teams.length} 연결 · 방 ${room}${setup.bots !== false ? ' · 빈 모둠은 가짜 모둠' : ''}`;
+  const txt = NET.error ? '⚠️ ' + NET.error : !NET.connected ? '📡 태블릿 통로 연결 중…' : `📱 태블릿 ${n}/${teams.length} 연결 · 방 ${room}${setup.bots !== false ? ' · 빈 모둠은 가짜 모둠' : ''}`;
   if ($('#modeLabel').textContent !== txt) $('#modeLabel').textContent = txt;
+  const e = $('#lbErr'); if (e) e.textContent = NET.error ? '⚠️ ' + NET.error : NET.connected ? '' : '연결하는 중…';
 }
 
 // ---------- 소리 (파일 없이 만들어요) ----------
@@ -421,7 +422,7 @@ function showLobby() {
   running = false;
   const url = `${new URL('tablet.html', location.href).href}?room=${room}${NET.mode === 'local' ? '&local' : ''}`;
   overlay(`<div class="card"><h2>📱 모둠 태블릿 연결</h2>
-    <p>태블릿 카메라로 QR 코드를 찍고 <b>우리 모둠</b>을 눌러요 · 방 번호 <b>${room}</b></p>
+    <p>태블릿 카메라로 QR 코드를 찍고 <b>우리 모둠</b>을 눌러요 · 방 번호 <b>${room}</b></p><p><b id="lbErr" style="color:var(--track)"></b></p>
     <div class="join"><a href="${url}" target="_blank">${qrSvg(url)}</a><div class="lb">${teams.map(t => `<div class="lbc" style="--tc:${t.color}"><span class="lbh"><b>${t.i + 1}</b>${esc(t.name)}</span><em class="lbs" data-i="${t.i}"></em></div>`).join('')}</div></div>
     <button class="big-btn" id="lbGo">${S.phase === 'ready' ? '모두 준비됐어요 ▶' : '돌아가기 ▶'}</button></div>`);
   $('#lbGo').onclick = () => S.phase === 'ready' ? showIntro() : S.phase === 'done' ? showResults() : showPause();
