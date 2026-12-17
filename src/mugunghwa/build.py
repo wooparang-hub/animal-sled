@@ -1,12 +1,18 @@
-import base64
+import base64, json, os
 s = open('index.html', encoding='utf-8').read()
-for f in ['peerjs.min.js', 'qrcode.min.js']:
-    js = open('../sled/lib/' + f, encoding='utf-8').read().replace('</script', '<\\/script')
-    tag = f'<script src="../sled/lib/{f}"></script>'
-    assert s.count(tag) == 1, f
+for path in ['../sled/lib/three.min.js', 'lib/GLTFLoader.js', 'lib/SkeletonUtils.js', '../sled/lib/peerjs.min.js', '../sled/lib/qrcode.min.js']:
+    js = open(path, encoding='utf-8').read().replace('</script', '<\\/script')
+    tag = f'<script src="{path}"></script>'
+    assert s.count(tag) == 1, path
     s = s.replace(tag, '<script>' + js + '\n</script>')
-# 배경 그림도 파일 안에 넣어요 (인터넷 없이 파일 하나로)
-assert s.count("BG.src = 'bg.jpg'") == 1
-s = s.replace("BG.src = 'bg.jpg'", "BG.src = 'data:image/jpeg;base64," + base64.b64encode(open('bg.jpg', 'rb').read()).decode() + "'")
-import os; os.makedirs('../../mugunghwa', exist_ok=True)
+# 아이 모형(Kenney Mini Characters, CC0)도 파일 안에 넣어요 (인터넷 없이 파일 하나로)
+kids = {}
+for k in ['female-a', 'female-b', 'female-c', 'female-d', 'female-e', 'female-f', 'male-a', 'male-b', 'male-c', 'male-d', 'male-e', 'male-f']:
+    f = f'kenney/character-{k}.glb'
+    if os.path.exists(f):
+        kids[k] = 'data:model/gltf-binary;base64,' + base64.b64encode(open(f, 'rb').read()).decode()
+assert s.count('/*KID_DATA*/null') == 1
+s = s.replace('/*KID_DATA*/null', json.dumps(kids))
+os.makedirs('../../mugunghwa', exist_ok=True)
 open('../../mugunghwa/index.html', 'w', encoding='utf-8').write(s)
+print('ok', len(s) // 1024, 'KB, kids:', len(kids))
