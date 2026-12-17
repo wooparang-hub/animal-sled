@@ -30,6 +30,11 @@ main{padding:clamp(14px,3vw,32px) max(4vw,14px);max-width:1100px;margin:0 auto}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
 .me{font-family:"Black Han Sans";font-size:clamp(34px,5vw,48px)}
 .me b{font-weight:400;color:var(--pink)}
+.swap{background:#2e2a3e;border-radius:999px;padding:10px 20px;font:800 20px Pretendard,sans-serif;vertical-align:middle;margin-left:14px}
+.pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(40vw,210px),1fr));gap:18px}
+.pick button{background:var(--pink);color:#fff;border-radius:28px;min-height:150px;font-family:"Black Han Sans";font-size:clamp(34px,6vw,54px);box-shadow:0 8px 0 #b8325a}
+.pick button:disabled{background:#2e2a3e;color:var(--sub);box-shadow:none}
+.pick small{display:block;font:800 20px Pretendard,sans-serif}
 .pts{background:#2e2a3e;border-radius:999px;padding:8px 20px;font-weight:800;font-size:24px}
 .pts b{color:var(--yel)}
 .tag{display:inline-block;background:#2e2a3e;border-radius:999px;padding:8px 18px;font-weight:800;font-size:20px;margin-bottom:12px}
@@ -93,21 +98,38 @@ main{padding:clamp(14px,3vw,32px) max(4vw,14px);max-width:1100px;margin:0 auto}
 {
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const Q=new URLSearchParams(location.search),room=Q.get('room'),g=Q.get('g');
+const Q=new URLSearchParams(location.search),room=Q.get('room');
 let st=null,L=null,t0;
-const KEY='liar-tab-'+room+'-'+g;
+// 내 태블릿 번호와 고른 모둠을 기억해요 (새로고침하거나 QR을 다시 찍어도 5분 안이면 그대로)
+const store=NET.mode==='local'?sessionStorage:localStorage,ID='liar-me-'+room;   // ?local 시험 때는 탭마다 다른 태블릿
+let me={};try{me=JSON.parse(store.getItem(ID))||{}}catch(e){}
+const sid=me.sid||Math.random().toString(36).slice(2);
+let g=Date.now()-me.t<300000?me.g:0,ok=false,off=false;   // ok: TV가 자리를 줬어요, off: 같은 태블릿에서 새 창이 열렸어요
+const remember=()=>{try{store.setItem(ID,JSON.stringify({sid,g,t:Date.now()}))}catch(e){}};
+try{store.setItem(ID+'-tab',Math.random())}catch(e){}
+addEventListener('storage',e=>{if(e.key===ID+'-tab'){off=true;render()}});
+function join(n){g=n;ok=false;L=null;remember();report();render()}
+const KEY=()=>'liar-tab-'+room+'-'+g;
 function toast(t){$('toast').textContent=t;$('toast').classList.add('on');clearTimeout(t0);t0=setTimeout(()=>$('toast').classList.remove('on'),1600)}
-const loadL=r=>{try{const o=JSON.parse(sessionStorage.getItem(KEY)||'null');if(o&&o.round===r)return o}catch(e){}return null};
-const saveL=()=>{try{sessionStorage.setItem(KEY,JSON.stringify(L))}catch(e){}};
+const loadL=r=>{try{const o=JSON.parse(sessionStorage.getItem(KEY())||'null');if(o&&o.round===r)return o}catch(e){}return null};
+const saveL=()=>{try{sessionStorage.setItem(KEY(),JSON.stringify(L))}catch(e){}};
 function phase(){if(!L)return 'wait';if(L.result)return 'done';if(L.rev)return 'reveal';if(L.seen.every(Boolean))return 'talk';return 'peek'}
-function report(){NET.set(`rooms/${room}/k/${g}`,{round:st&&st.phase==='play'?st.round:0,seen:L?L.seen.filter(Boolean).length:0,phase:phase(),result:L?L.result:0})}
+function report(){if(!off)NET.set(`rooms/${room}/k/${sid}`,{g,at:Date.now(),round:st&&st.phase==='play'?st.round:0,seen:L?L.seen.filter(Boolean).length:0,phase:phase(),result:L?L.result:0})}
 
+const shown={};
+function put(id,h){if(shown[id]!==h){shown[id]=h;$(id).innerHTML=h}}   // 바뀐 때만 다시 그려요
+const wait=(e,h,p)=>`<div class="wait"><div class="e">${e}</div><h2>${h}</h2><p>${p}</p></div>`;
 function render(){
- $('me').innerHTML=`<b>${esc(g)}</b>모둠`;
+ const pk=L&&phase()==='peek'&&(L.open>=0||L.seen.some(Boolean)),mid=L&&(pk||['talk','reveal'].includes(phase()));   // 카드를 보기 시작하면 모둠을 못 바꿔요
+ put('me',g?`<b>${g}</b>모둠${mid||off?'':'<button class="swap">모둠 바꾸기</button>'}`:'과학 라이어 게임');$('pts').hidden=!g;
+ if(off)return put('view',wait('📱','새 창에서 열렸어요','이 창은 닫아도 돼요'));
+ if(!st)return put('view',wait('📡','연결하는 중…','선생님 화면이 켜져 있는지 확인해요'));
+ if(!g)return put('view',`<div class="msg">우리는 <em>몇 모둠</em>인가요?</div><div class="pick">${Array.from({length:st.G},(_,k)=>{const u=st.busy.includes(k+1);return `<button data-join="${k+1}"${u?' disabled':''}>${k+1}모둠${u?'<small>사용 중</small>':''}</button>`}).join('')}</div>`);
+ if(!ok)return put('view',wait('🚪',g+'모둠으로 들어가는 중…','잠깐만 기다려요'));
  const sc=st&&st.scores?st.scores[g]||0:0;$('pts').innerHTML=`우리 모둠 <b>${sc}</b>점`;
  if(!st||st.phase!=='play'||!st.games||!st.games[g]){
   const end=st&&st.phase==='end';
-  $('view').innerHTML=`<div class="wait"><div class="e">${end?'🏆':'🕵️'}</div><h2>${end?'게임이 끝났어요!':'들어왔어요!'}</h2><p>${end?'선생님 화면에서 시상식을 봐요':'선생님이 시작하면 카드가 나와요'}</p></div>`;return}
+  put('view',`<div class="wait"><div class="e">${end?'🏆':'🕵️'}</div><h2>${end?'게임이 끝났어요!':'들어왔어요!'}</h2><p>${end?'선생님 화면에서 시상식을 봐요':'선생님이 시작하면 카드가 나와요'}</p></div>`);return}
  const G=st.games[g],n=G.n||st.n,ph=phase(),rev=ph==='reveal'||ph==='done';
  let msg='';const k=L.seen.filter(Boolean).length;
  if(L.open>=0)msg=`<em>${L.open+1}번</em> 친구, 낱말을 외웠으면 카드를 눌러 덮어요`;
@@ -129,10 +151,12 @@ function render(){
   <div class="q">우리 모둠은 라이어를 찾았나요?</div>
   <div class="two"><button class="w1${L.result===1?' on':''}" data-w="1">🎉 찾았다!</button><button class="w2${L.result===2?' on':''}" data-w="2">😎 못 찾았다</button></div>
   <div class="sent">${L.result?'✓ 선생님 화면에 올렸어요! 다음 판을 기다려요':''}</div>`;
- $('view').innerHTML=`<div class="tag">📚 <b>${esc(G.u)}</b></div><div class="msg">${msg}</div><div class="grid" style="--c:${n===4?2:3}">${cards}</div>${bottom}`;
+ put('view',`<div class="tag">📚 <b>${esc(G.u)}</b></div><div class="msg">${msg}</div><div class="grid" style="--c:${n===4?2:3}">${cards}</div>${bottom}`);
 }
 
+$('me').onclick=e=>{if(e.target.closest('.swap'))join(0)};
 $('view').onclick=e=>{
+ const j=e.target.closest('[data-join]');if(j){join(+j.dataset.join);return}
  if(!L)return;
  const w=e.target.closest('[data-w]');if(w){L.result=+w.dataset.w;saveL();report();render();return}
  if(e.target.closest('#reveal')){countdown();return}
@@ -146,15 +170,20 @@ function countdown(){let c=3;$('count').classList.add('on');
  const tick=()=>{if(c>0){$('cn').textContent=c;$('cn').style.animation='none';void $('cn').offsetWidth;$('cn').style.animation='';c--;setTimeout(tick,800)}
   else{$('count').classList.remove('on');L.rev=true;saveL();report();render();window.scrollTo({top:0,behavior:'smooth'})}};tick()}
 
-if(!room||!g){$('view').innerHTML='<div class="wait"><div class="e">📱</div><h2>선생님 화면의 QR을 찍어 주세요</h2><p>우리 모둠 번호가 적힌 QR을 찍으면 들어와요</p></div>'}
+if(!room){$('view').innerHTML='<div class="wait"><div class="e">📱</div><h2>선생님 화면의 QR을 찍어 주세요</h2><p>QR을 찍고 우리 모둠을 고르면 들어와요</p></div>'}
 else{
  NET.onError=()=>{$('conn').textContent='⚠️ 연결이 안 돼요. 와이파이를 확인해 주세요'};
  NET.on(`rooms/${room}/s`,v=>{st=v;
-  if(st&&st.phase==='play'&&st.games&&st.games[g]){if(!L||L.round!==st.round){L=loadL(st.round)||{round:st.round,seen:Array(st.games[g].n||st.n).fill(false),open:-1,rev:false,result:0,first:Math.floor(Math.random()*(st.games[g].n||st.n))};saveL();report()}}
+  const o=g&&st.own[g];
+  if(o===sid)ok=true;
+  else if(g>st.G)join(0);
+  else if(o&&(ok||st.busy.includes(g))){toast(g+'모둠은 다른 태블릿이 쓰고 있어요');join(0)}
+  if(ok&&st.phase==='play'&&st.games&&st.games[g]){if(!L||L.round!==st.round){L=loadL(st.round)||{round:st.round,seen:Array(st.games[g].n||st.n).fill(false),open:-1,rev:false,result:0,first:Math.floor(Math.random()*(st.games[g].n||st.n))};saveL();report()}}
   else L=null;
   render()});
  NET.join(room,false);
  report();render();
+ setInterval(()=>{if(!off){remember();report()}},3000);   // 3초마다 "저 여기 있어요"
  setInterval(()=>{if(NET.connected&&!NET.error)$('conn').textContent=''},1500);
 }
 }

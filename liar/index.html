@@ -77,17 +77,20 @@ button:focus-visible{outline:4px solid var(--yel);outline-offset:3px}
 </section>
 
 <style>
-.qgrid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));margin-bottom:20px}
+.join{display:grid;gap:24px;grid-template-columns:minmax(0,min(38vw,56vh)) 1fr;align-items:center;margin-bottom:20px}
+@media(max-width:800px){.join{grid-template-columns:1fr}}
+.qr{background:#fff;border-radius:26px;padding:14px}
+.qr svg{width:100%;height:auto;display:block}
+.qgrid{display:grid;gap:14px;grid-template-columns:1fr 1fr}
 .qc{background:#fff;color:#15131c;border-radius:26px;padding:14px;text-align:center;border:5px solid transparent}
 .qc h3{font-family:"Black Han Sans";font-weight:400;font-size:40px;margin:0 0 4px}
-.qc svg{width:100%;height:auto;display:block}
 .qc .st{font-weight:800;font-size:22px;margin-top:6px;color:#888}
 .qc.in{border-color:var(--mint)}.qc.in .st{color:#0a9e78}
 </style>
 <section class="screen" id="lobby">
- <div class="bar"><h2>📱 모둠 태블릿으로 <em>우리 모둠 QR</em>을 찍어요</h2><div class="row"><span class="conn" id="conn1"></span><button class="small" id="backSetup">⚙️ 설정 바꾸기</button></div></div>
+ <div class="bar"><h2>📱 모둠 태블릿으로 <em>QR</em>을 찍고 우리 모둠을 눌러요</h2><div class="row"><span class="conn" id="conn1"></span><button class="small" id="backSetup">⚙️ 설정 바꾸기</button></div></div>
  <p style="margin:0 0 14px;color:var(--sub)">범위: <b id="rangeL" style="color:var(--mint)"></b> · <b id="sizeL"></b></p>
- <div class="qgrid" id="qgrid"></div>
+ <div class="join"><div class="qr" id="qr"></div><div class="qgrid" id="qgrid"></div></div>
  <button class="go" id="startBtn">1판 시작 ▶</button>
 </section>
 
@@ -145,7 +148,11 @@ let K={};
 const rangeLabel=()=>{const s=new Set(D.sel);if(s.size===U.length)return '1년 전체';
  for(const t of [1,2])if(U.every((u,i)=>(u.s===t)===s.has(i)))return t+'학기 전체';
  return D.sel.map(i=>U[i].n).join(', ')};
-function pub(){D.s.G=D.G;D.s.n=D.n;D.s.label=rangeLabel();D.s.scores=scores();NET.set(ROOM+'/s',D.s);save()}
+// 모둠 자리: 태블릿이 모둠을 고르면 TV가 자리를 정해 줘요. 소식이 10초 끊긴 자리는 다른 태블릿이 들어올 수 있어요
+const own={},dev={};   // own[모둠]=태블릿, dev[태블릿]=마지막 소식
+const live=g=>!!own[g]&&performance.now()-dev[own[g]].heard<10000;
+let pubLast='';
+function pub(){D.s.own={...own};D.s.busy=Object.keys(own).map(Number).filter(live);D.s.G=D.G;D.s.n=D.n;D.s.label=rangeLabel();D.s.scores=scores();const j=JSON.stringify(D.s);if(j!==pubLast){pubLast=j;NET.set(ROOM+'/s',JSON.parse(j))}save()}
 function scores(){const sc={};for(let g=1;g<=D.G;g++)sc[g]=0;Object.values(D.res).forEach(r=>Object.entries(r).forEach(([g,v])=>{if(v===1&&sc[g]!==undefined)sc[g]++}));return sc}
 
 // ---------- 설정 ----------
@@ -190,21 +197,28 @@ function newRound(){
 }
 
 // ---------- 태블릿 소식 받기 ----------
-NET.on(ROOM+'/k',all=>{K=all;const r=D.s.round;
- Object.entries(all).forEach(([g,v])=>{if(v&&v.round===r&&r>0&&v.result){(D.res[r]=D.res[r]||{})[g]=v.result}});
- if(D.s.phase==='play')pub();render()});
+NET.on(ROOM+'/k',all=>{const r=D.s.round;
+ for(const [sid,v] of Object.entries(all)){
+  if(dev[sid]&&v.at<=dev[sid].at)continue;   // 이미 본 소식
+  dev[sid]={...v,heard:performance.now()};
+  for(const g in own)if(own[g]===sid&&+g!==v.g)delete own[g];
+  if(v.g>=1&&v.g<=D.G&&(own[v.g]===sid||!live(v.g)))own[v.g]=sid;
+ }
+ K={};for(const g in own)K[g]=dev[own[g]];
+ Object.entries(K).forEach(([g,v])=>{if(v&&v.round===r&&r>0&&v.result){(D.res[r]=D.res[r]||{})[g]=v.result}});
+ pub();render()});
 NET.onError=()=>render();
 NET.join(room,true);
-setInterval(()=>{const t=NET.error?'⚠️ '+NET.error:NET.connected?'':'연결하는 중…';$('conn1').textContent=$('conn2').textContent=t},1000);
+setInterval(()=>{const t=NET.error?'⚠️ '+NET.error:NET.connected?'':'연결하는 중…';$('conn1').textContent=$('conn2').textContent=t;pub();if($('lobby').classList.contains('on'))render()},1000);
 
-const tabletUrl=g=>new URL('tablet.html',location.href).href.split('?')[0]+`?room=${room}&g=${g}${NET.mode==='local'?'&local':''}`;
+const tabletUrl=()=>new URL('tablet.html',location.href).href.split('?')[0]+`?room=${room}${NET.mode==='local'?'&local':''}`;
 function qrSvg(url){if(typeof qrcode==='undefined')return '<p>QR을 만들 수 없어요 (인터넷 확인)</p>';const q=qrcode(0,'M');q.addData(url);q.make();return q.createSvgTag({cellSize:6,margin:2,scalable:true})}
 let qrKey='';
 function render(){
  if($('lobby').classList.contains('on')){
-  const key=room+'|'+D.G+'|'+NET.mode+'|'+Array.from({length:D.G},(_,k)=>size(k+1)).join(',');
-  if(key!==qrKey){qrKey=key;$('qgrid').innerHTML=Array.from({length:D.G},(_,k)=>`<div class="qc" id="qc${k+1}"><h3>${k+1}모둠 <small style="font-size:24px;color:#888">${size(k+1)}명</small></h3>${qrSvg(tabletUrl(k+1))}<div class="st"></div></div>`).join('')}
-  for(let g=1;g<=D.G;g++){const c=$('qc'+g);if(!c)continue;const ok=!!K[g];c.classList.toggle('in',ok);c.querySelector('.st').textContent=ok?'✅ 들어왔어요':'기다리는 중…'}
+  const key=D.G+'|'+Array.from({length:D.G},(_,k)=>size(k+1)).join(',');
+  if(key!==qrKey){qrKey=key;$('qr').innerHTML=qrSvg(tabletUrl());$('qgrid').innerHTML=Array.from({length:D.G},(_,k)=>`<div class="qc" id="qc${k+1}"><h3>${k+1}모둠 <small style="font-size:24px;color:#888">${size(k+1)}명</small></h3><div class="st"></div></div>`).join('')}
+  for(let g=1;g<=D.G;g++){const c=$('qc'+g);if(!c)continue;const ok=live(g);c.classList.toggle('in',ok);c.querySelector('.st').textContent=ok?'✅ 들어왔어요':'기다리는 중…'}
   $('rangeL').textContent=rangeLabel();$('sizeL').textContent=Array.from({length:D.G},(_,k)=>size(k+1)).every(n=>n===D.n)?`모둠마다 ${D.n}명`:'인원은 모둠마다 달라요';
   $('startBtn').textContent=D.s.phase==='play'&&D.s.round>0?'점수판으로 돌아가기 ▶':'1판 시작 ▶';
  }

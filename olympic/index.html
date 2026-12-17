@@ -132,11 +132,12 @@ body.me #quiz{cursor:pointer}
 #live b{background:var(--track);color:#fff;padding:.1vw .6vw;border-radius:.3vw;font-size:1vw}
 pre.err{text-align:left;font-size:1.4vw;color:var(--track);white-space:pre-wrap}
 /* 태블릿 연결 대기실 */
-.lb{display:grid;grid-template-columns:repeat(3,1fr);gap:1.2vw;margin:1.2vw 0 .4vw}
-.lbc{display:flex;flex-direction:column;align-items:center;gap:.4vw;padding:.8vw;border:.35vw solid var(--tc);border-radius:1vw;color:var(--ink);text-decoration:none;box-shadow:0 .35vw 0 var(--tc)}
+.join{display:flex;align-items:center;gap:3vw;margin:1.2vw 0 .4vw}
+.join svg{width:27vw;height:27vw;display:block}
+.lb{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:1.2vw}
+.lbc{display:flex;flex-direction:column;align-items:center;gap:.4vw;padding:1vw 1.6vw;border:.35vw solid var(--tc);border-radius:1vw;box-shadow:0 .35vw 0 var(--tc)}
 .lbh{display:flex;align-items:center;gap:.5vw;font-weight:900;font-size:1.8vw}
 .lbh b{width:2.4vw;height:2.4vw;border-radius:50%;background:var(--tc);display:grid;place-items:center;font-size:1.4vw}
-.lbc svg{width:10vw;height:10vw;display:block}
 .lbs{font-style:normal;font-weight:800;font-size:1.4vw;color:var(--muted)}
 .lbs.ok{color:var(--grass)}
 .card p.warn{color:var(--track);font-weight:800;font-size:1.3vw}
@@ -260,24 +261,29 @@ function ranking() {
 }
 
 // ---------- 태블릿 연결 ----------
-// TV는 rooms/방번호/s 에 경기 상황을 올리고, 태블릿은 rooms/방번호/t/모둠 에 누른 횟수·답을 올려요.
+// TV는 rooms/방번호/s 에 경기 상황을 올리고, 태블릿은 rooms/방번호/t/태블릿번호 에 고른 모둠과 누른 횟수·답을 올려요.
 let room = localStorage.getItem('olympic-room');
 if (!room || room.length < 6) { room = String(100000 + Math.floor(Math.random() * 900000)); localStorage.setItem('olympic-room', room); }   // 공용 통로라 다른 반과 겹치지 않게 6자리
 const ROOM = 'rooms/' + room;
-const link = {};   // 모둠별 태블릿: { sid, taps, jump, ansK, seen }
-const linked = i => !!link[i] && performance.now() - link[i].seen < 9000;
+// 태블릿이 모둠을 고르면 TV가 자리를 정해 줘요. 소식이 9초 끊긴 자리는 다른 태블릿이 들어올 수 있어요.
+const own = {}, dev = {};   // own[모둠] = 태블릿, dev[태블릿] = { at, seen }
+const link = {};   // 모둠별 태블릿이 지금까지 누른 수: { pid, taps, jump, ansK }
+const linked = i => !!own[i] && performance.now() - dev[own[i]].seen < 9000;
 const human = i => (setup.me && i === 0) || linked(i);
 const isBot = i => setup.bots !== false && !human(i);
 const qKey = () => S ? `${evIdx}-${S.qNo}` : '';
 NET.on(ROOM + '/t', all => {
-  for (const [k, v] of Object.entries(all || {})) {
-    const i = +k, t = teams[i], L = link[i];
-    if (!v || !t) continue;
-    if (!L || L.sid !== v.sid) {   // 새로 들어온 태블릿: 예전 숫자는 다시 세지 않아요
-      link[i] = { sid: v.sid, taps: v.taps || 0, jump: v.jump || 0, ansK: v.ans && v.ans.k, seen: Math.abs(Date.now() - v.at) < 10000 ? performance.now() : 0 };
+  for (const [sid, v] of Object.entries(all || {})) {
+    if (!v || (dev[sid] && v.at <= dev[sid].at)) continue;   // 이미 본 소식
+    dev[sid] = { at: v.at, seen: performance.now() };
+    const i = v.team, t = teams[i], L = link[i];
+    for (const k in own) if (own[k] === sid && +k !== i) { delete own[k]; delete link[k]; }
+    if (!t || (setup.me && i === 0) || (own[i] !== sid && linked(i))) continue;
+    own[i] = sid;
+    if (!L || L.pid !== v.pid) {   // 새로 들어온 태블릿: 예전 숫자는 다시 세지 않아요
+      link[i] = { pid: v.pid, taps: v.taps || 0, jump: v.jump || 0, ansK: v.ans && v.ans.k };
       continue;
     }
-    L.seen = performance.now();
     const dTap = Math.min(20, (v.taps || 0) - L.taps); L.taps = v.taps || 0;
     for (let n = 0; n < dTap; n++) tap(i, t.lastSide === 'L' ? 'R' : 'L');   // 좌우 번갈아는 태블릿이 이미 확인했어요
     if ((v.jump || 0) > L.jump) tap(i);
@@ -289,7 +295,8 @@ NET.join(room, true);
 let pubCore = '', pubRank = '', pubAt = 0;
 function publish() {
   const q = S && S.q && ['question', 'reveal'].includes(S.phase) ? S.q : null;
-  const core = JSON.stringify({ names: teams.map(t => t.name), cols: teams.map(t => t.color), ev: evIdx,
+  const core = JSON.stringify({ names: teams.map(t => t.name), cols: teams.map(t => t.color),
+    own: teams.map(t => setup.me && t.i === 0 ? 'tv' : own[t.i] || ''), busy: teams.map(t => human(t.i)), ev: evIdx,
     title: S && S.data ? S.data.title : '', mode: S ? S.mode : '', phase: S ? S.phase : 'ready', run: running,
     qk: q ? qKey() : '', q: q ? q.text : '', c: q ? q.choices : [], a: q && S.phase === 'reveal' ? q.ans : -1, runner: (S && S.runner) || 0 });
   const rank = S && S.order && S.phase !== 'final' ? ranking().map(t => t.i).join() : '';
@@ -403,7 +410,7 @@ function showSetup(fromGame) {
     } else { makeTeams(); loadEvent(0); showLobby(); }
   };
 }
-// 모둠별 QR 코드: 태블릿 카메라로 찍으면 자기 모둠 화면이 열려요
+// QR 코드 하나: 태블릿 카메라로 찍고 들어와서 자기 모둠을 골라요
 function qrSvg(url) {
   if (typeof qrcode === 'undefined') return '<p class="note">QR을 만들 수 없어요 (인터넷 확인)</p>';
   const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
@@ -412,11 +419,10 @@ function qrSvg(url) {
 function showLobby() {
   if (!S || S.phase === 'final') return;
   running = false;
-  const base = new URL('tablet.html', location.href).href;
+  const url = `${new URL('tablet.html', location.href).href}?room=${room}${NET.mode === 'local' ? '&local' : ''}`;
   overlay(`<div class="card"><h2>📱 모둠 태블릿 연결</h2>
-    <p>모둠 태블릿 카메라로 <b>자기 모둠 색깔</b>의 QR 코드를 찍어요 · 방 번호 <b>${room}</b></p>
-    <div class="lb">${teams.map(t => { const url = `${base}?room=${room}&team=${t.i + 1}${NET.mode === 'local' ? '&local' : ''}`;
-      return `<a class="lbc" href="${url}" target="_blank" style="--tc:${t.color}"><span class="lbh"><b>${t.i + 1}</b>${esc(t.name)}</span>${qrSvg(url)}<em class="lbs" data-i="${t.i}"></em></a>`; }).join('')}</div>
+    <p>태블릿 카메라로 QR 코드를 찍고 <b>우리 모둠</b>을 눌러요 · 방 번호 <b>${room}</b></p>
+    <div class="join"><a href="${url}" target="_blank">${qrSvg(url)}</a><div class="lb">${teams.map(t => `<div class="lbc" style="--tc:${t.color}"><span class="lbh"><b>${t.i + 1}</b>${esc(t.name)}</span><em class="lbs" data-i="${t.i}"></em></div>`).join('')}</div></div>
     <button class="big-btn" id="lbGo">${S.phase === 'ready' ? '모두 준비됐어요 ▶' : '돌아가기 ▶'}</button></div>`);
   $('#lbGo').onclick = () => S.phase === 'ready' ? showIntro() : S.phase === 'done' ? showResults() : showPause();
   lobbyTick();
