@@ -76,7 +76,7 @@ body.hit #go{background:#ff4fa3!important}
     </div>
     <div id="side">
       <h1>🚀 소리 로켓 모둠 대결</h1>
-      <p>폰에 소리를 내면 우리 모둠 로켓이 올라가요! (지금 연습해 봐요)</p>
+      <p>폰에 바람을 후~ 불면 우리 모둠 로켓이 올라가요! (지금 연습해 봐요)</p>
       <div class="pickrow">모둠 수 <div id="gns"></div></div>
       <div id="slots"></div>
       <div class="pickrow">단계</div>
@@ -107,10 +107,10 @@ body.hit #go{background:#ff4fa3!important}
 <div id="go" class="view" hidden>
   <div id="goNum"></div>
   <div id="goLv" style="font-size:28px"></div>
-  <h2 id="goMsg">소리를 내 봐요!</h2>
+  <h2 id="goMsg">바람을 불어 봐요!</h2>
   <div id="meter"><i></i></div>
   <div id="goStars"></div>
-  <p class="small">폰을 입 가까이 대고 소리 내요</p>
+  <p class="small">폰 아래쪽 마이크에 한 뼘 떨어져서 후~ 불어요</p>
   <div id="sens"><span>🔉 둔하게</span><input type="range" id="sensIn" min="1" max="10" value="4"><span>민감하게 🔊</span></div>
   <div class="row"><button class="sub" id="recalBtn">소리 다시 맞추기</button><button class="sub" id="regBtn">모둠 바꾸기</button></div>
 </div>
@@ -389,7 +389,9 @@ function startPad() {
       const st = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false, noiseSuppression:false, autoGainControl:false}});
       ac = new (window.AudioContext || window.webkitAudioContext)(); await ac.resume();
       an = ac.createAnalyser(); an.fftSize = 1024; buf = new Float32Array(an.fftSize);
-      ac.createMediaStreamSource(st).connect(an);
+      // 바람 소리는 낮은 소리가 커서, 낮은 소리만 들으면 옆 모둠 말소리는 덜 들어가요
+      const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 200;
+      ac.createMediaStreamSource(st).connect(lp); lp.connect(an);
       calib();
     } catch (_) { $('#micMsg').textContent = '마이크를 켤 수 없어요. 주소창 옆에서 마이크를 "허용"으로 바꾸고 다시 눌러 주세요.'; }
   };
@@ -400,7 +402,7 @@ function startPad() {
   }
   function calStep(raw, t) {
     const e = (t - cal.t0) / 1000;
-    if (cal.ph === 0) { cal.a.push(raw); if (e > 2) { floor = pct(cal.a, .8); cal.ph = 1; cal.t0 = t; $('#micTitle').textContent = '📣 "아~~~" 크게!'; $('#micMsg').textContent = '3초 동안 가장 크게 소리 내요'; } }
+    if (cal.ph === 0) { cal.a.push(raw); if (e > 2) { floor = pct(cal.a, .8); cal.ph = 1; cal.t0 = t; $('#micTitle').textContent = '🌬️ 후~ 바람을 세게!'; $('#micMsg').textContent = '3초 동안 마이크에 바람을 가장 세게 불어요'; } }
     else { cal.b.push(raw); if (e > 3) { peak = Math.max(pct(cal.b, .92), floor * 2.5 + .03); cal = null; toGo(); } }
   }
   function toGo() {
@@ -410,7 +412,7 @@ function startPad() {
   }
   function setMsg(s, rank) {
     $('#goLv').textContent = (lv + 1) + '단계';
-    $('#goMsg').textContent = ph === 'play' ? '소리 내서 별을 모아요!' : ph === 'count' ? '곧 출발해요!' : ph === 'res' ? (rank ? rank + '등! 🎉' : '끝!') : '소리 내서 연습해 봐요!';
+    $('#goMsg').textContent = ph === 'play' ? '후~ 불어서 별을 모아요!' : ph === 'count' ? '곧 출발해요!' : ph === 'res' ? (rank ? rank + '등! 🎉' : '끝!') : '후~ 불어서 연습해 봐요!';
     $('#goStars').textContent = ph === 'lobby' ? '' : '⭐ ' + (s || 0);
   }
   $('#recalBtn').onclick = () => calib();
