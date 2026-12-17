@@ -18,6 +18,9 @@ for k in ['normal', 'slow', 'slowfast', 'quick', 'drag', 'stop', 's1', 's2', 's3
     tag = f"'voice/v_{k}.mp3'"
     assert s.count(tag) == 1, tag
     s = s.replace(tag, "'data:audio/mpeg;base64," + base64.b64encode(open(f'voice/v_{k}.mp3', 'rb').read()).decode() + "'")
+# 첫 화면 그림
+assert s.count('src="cover.jpg"') == 1
+s = s.replace('src="cover.jpg"', 'src="data:image/jpeg;base64,' + base64.b64encode(open('cover.jpg', 'rb').read()).decode() + '"')
 os.makedirs('../../mugunghwa', exist_ok=True)
 open('../../mugunghwa/index.html', 'w', encoding='utf-8').write(s)
 print('ok', len(s) // 1024, 'KB, kids:', len(kids))
