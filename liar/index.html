@@ -184,6 +184,17 @@ $('backBoard').onclick=()=>{D.s.phase='play';pub();show('board')};
 $('newGame').onclick=()=>{D.s={phase:'lobby',round:0};D.res={};D.used=[];pub();show('setup')};
 
 // ---------- 한 판 만들기: 모둠마다 다른 낱말 ----------
+// 라이어 번호는 '번호 주머니'에서 뽑아요: 모둠 인원만큼 번호를 섞어 넣고 하나씩 꺼내서,
+// 모든 번호가 한 번씩 라이어가 된 뒤에 다시 섞어요. 같은 번호가 두 판 연달아 나오지 않아요.
+function pickLiar(g,n){
+ D.bag=D.bag||{};let b=D.bag[g];
+ if(!b||b.n!==n||!b.left.length){
+  const left=[...Array(n).keys()];for(let k=n-1;k>0;k--){const r=rnd(k+1);[left[k],left[r]]=[left[r],left[k]]}
+  if(b&&n>1&&left[0]===b.last)[left[0],left[1]]=[left[1],left[0]];
+  b=D.bag[g]={n,left,last:b?b.last:-1};
+ }
+ const x=b.left.shift();b.last=x;return x;
+}
 function newRound(){
  let pool=[];D.sel.forEach(i=>U[i].p.forEach((p,j)=>{if(!D.used.includes(i+'-'+j))pool.push([i,j])}));
  if(pool.length<D.G){D.used=D.used.filter(k=>!D.sel.includes(+k.split('-')[0]));pool=[];D.sel.forEach(i=>U[i].p.forEach((p,j)=>pool.push([i,j])))}
@@ -191,7 +202,7 @@ function newRound(){
  for(let g=1;g<=D.G;g++){
   const [i,j]=pool.splice(rnd(pool.length),1)[0]||[D.sel[0],rnd(U[D.sel[0]].p.length)];
   D.used.push(i+'-'+j);const p=U[i].p[j],sw=Math.random()<.5;
-  const n=size(g);games[g]={u:U[i].n,n,a:sw?[p[2],p[3]]:[p[0],p[1]],b:sw?[p[0],p[1]]:[p[2],p[3]],liar:rnd(n)};
+  const n=size(g);games[g]={u:U[i].n,n,a:sw?[p[2],p[3]]:[p[0],p[1]],b:sw?[p[0],p[1]]:[p[2],p[3]],liar:pickLiar(g,n)};
  }
  D.s={phase:'play',round:(D.s.round||0)+1,games};pub();show('board');
 }
