@@ -46,7 +46,8 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--gold);outline-o
 #foot{position:absolute;left:0;right:0;top:20%;text-align:center;font-size:clamp(40px,6vw,80px);pointer-events:none;letter-spacing:6px}
 #foot i{font-style:normal;display:inline-block;filter:grayscale(1) brightness(1.6);transition:.2s}
 #foot i.on{filter:drop-shadow(0 0 12px #ff2010) hue-rotate(150deg) saturate(3);transform:scale(1.3)}
-#vig.on{box-shadow:inset 0 0 200px 70px rgba(200,20,10,.75)}
+#vig.on{box-shadow:inset 0 0 200px 70px rgba(200,20,10,.75);animation:beat 1s infinite}
+@keyframes beat{0%,100%{opacity:1}15%{opacity:.55}30%{opacity:1}45%{opacity:.7}}
 #banner{position:absolute;top:3%;left:0;right:0;text-align:center;font-size:clamp(34px,5.4vw,84px);line-height:1;letter-spacing:2px;pointer-events:none;color:#fff;-webkit-text-stroke:5px #1a0606;paint-order:stroke fill;text-shadow:0 6px 0 rgba(0,0,0,.45)}
 #banner i{font-style:normal;transition:color .08s,transform .08s;display:inline-block}
 #banner i.on{color:#ff4a3a;transform:translateY(-6px) scale(1.08)}
@@ -372,52 +373,66 @@ function padNet(code, h) {
 }
 
 /* ---------- 소리 (오르골 노래 + 효과음, 모두 즉석에서 만듦) ---------- */
-let AX = null, fx = null, hum = null;
-function initAudio() { if (AX) { if (AX.state === 'suspended') AX.resume(); return; } try { AX = new (window.AudioContext || window.webkitAudioContext)(); fx = AX.createGain(); fx.gain.value = .55; fx.connect(AX.destination); } catch (_) { AX = null; } }
+let AX = null, fx = null, rev = null, hum = null;
+function initAudio() { if (AX) { if (AX.state === 'suspended') AX.resume(); return; } try { AX = new (window.AudioContext || window.webkitAudioContext)(); fx = AX.createGain(); fx.gain.value = .55; fx.connect(AX.destination);
+    // 울림(리버브): 넓은 빈 마당에서 소리가 퍼지는 느낌
+    rev = AX.createConvolver(); const n = AX.sampleRate * 3.5, ir = AX.createBuffer(2, n, AX.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3); } rev.buffer = ir; const ro = AX.createGain(); ro.gain.value = .5; rev.connect(ro); ro.connect(fx); } catch (_) { AX = null; } }
 function osc(type, f, t, dur, vol, opt = {}) { const o = AX.createOscillator(), g = AX.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (opt.to) o.frequency.exponentialRampToValueAtTime(opt.to, t + (opt.toT || dur)); if (opt.det) o.detune.value = opt.det;
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + (opt.a || .005)); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g); g.connect(fx); o.start(t); o.stop(t + dur + .05); }
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + (opt.a || .005)); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g); g.connect(fx); if (opt.rev && rev) { const sg = AX.createGain(); sg.gain.value = opt.rev; g.connect(sg); sg.connect(rev); } o.start(t); o.stop(t + dur + .05); }
 function noise(t, dur, vol, freq, type) { const b = AX.createBuffer(1, Math.ceil(AX.sampleRate * dur), AX.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   const s = AX.createBufferSource(), f = AX.createBiquadFilter(), g = AX.createGain(); s.buffer = b; f.type = type || 'lowpass'; f.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur); s.connect(f); f.connect(g); g.connect(fx); s.start(t); }
 // 무궁화 꽃이 피었습니다 — 단조 오르골 가락
 const NOTES = [659, 659, 523, 659, 659, 587, 523, 494, 440, 330];
 const sfx = {
   note(i) { if (!AX) return; const t = AX.currentTime, f = NOTES[i % NOTES.length]; osc('sine', f, t, .9, .32); osc('sine', f * 2.01, t, .35, .08); osc('triangle', f / 2, t, .6, .06, {det:-8}); },
-  turn() { if (!AX) return; const t = AX.currentTime; noise(t, .5, .5, 900, 'bandpass'); osc('sawtooth', 70, t, 1.2, .35, {to:40}); osc('sine', 1300, t + .05, .6, .08, {to:900}); },
-  caught() { if (!AX) return; const t = AX.currentTime; osc('square', 520, t, .4, .14, {to:130}); noise(t, .2, .25, 2500); },
+  turn() { if (!AX) return; const t = AX.currentTime; osc('sine', 85, t, 1.6, .7, {to:30}); [311, 330, 466].forEach(f => osc('sawtooth', f, t, 1.8, .025, {a:.02, rev:2, det:rnd(-15, 15)})); osc('sine', 1245, t + .05, 1.4, .03, {to:1175, rev:2}); },
+  caught() { if (!AX) return; const t = AX.currentTime; osc('sine', 620, t, .5, .16, {to:140, rev:.8}); osc('sine', 70, t, .5, .4, {to:40}); },
   cut() { if (!AX) return; const t = AX.currentTime; noise(t, .12, .5, 4000, 'highpass'); osc('triangle', 900, t + .05, .15, .2, {to:1800}); },
-  step() { if (!AX) return; const t = AX.currentTime; osc('sine', 90, t, .5, .7, {to:35}); noise(t, .25, .35, 300); },
+  step() { if (!AX) return; const t = AX.currentTime; osc('sine', 75, t, .8, .9, {to:28}); osc('sine', 150, t, .25, .25, {to:50}); osc('triangle', 40, t, 1.2, .3, {rev:.6}); },
   laugh() { if (!AX) return; const t = AX.currentTime; for (let i = 0; i < 6; i++) osc('sine', 820 - i * 40, t + i * .13, .12, .12, {to:600 - i * 40, a:.02}); },
   stop() { if (!AX) return; const t = AX.currentTime; osc('square', 300, t, .25, .2); osc('square', 300, t + .3, .5, .2); },
   win() { if (!AX) return; const t = AX.currentTime; [523, 659, 784, 1047].forEach((f, i) => osc('triangle', f, t + i * .14, .5, .2)); },
   yawn() { if (!AX) return; const t = AX.currentTime; osc('sawtooth', 260, t, 1.4, .12, {to:120, a:.3}); },
-  snore() { if (!AX) return; const t = AX.currentTime; noise(t, .9, .18, 400); osc('sine', 90, t, .8, .15, {to:70, a:.3}); },
+  snore() { if (!AX) return; const t = AX.currentTime; osc('triangle', 120, t, 1, .12, {to:80, a:.35}); osc('sine', 60, t, 1, .12, {to:50, a:.35}); },
   spook() { if (!AX) return; const t = AX.currentTime; osc('sine', 400, t, .7, .15, {to:900, a:.05}); osc('sine', 410, t + .05, .7, .1, {to:300}); },
   box() { if (!AX) return; const t = AX.currentTime; [784, 988, 1175, 1568].forEach((f, i) => osc('triangle', f, t + i * .07, .3, .15)); },
   flower() { if (!AX) return; const t = AX.currentTime; osc('sine', 1319, t, .25, .14); osc('sine', 1760, t + .08, .3, .12); },
-  glare() { if (!AX) return; const t = AX.currentTime; osc('sawtooth', 55, t, 1.1, .35, {to:38, a:.02}); osc('square', 1760, t, .25, .05, {to:1200}); noise(t, .6, .4, 600, 'bandpass'); },
-  poof() { if (!AX) return; const t = AX.currentTime; osc('sawtooth', 110, t, .35, .25, {to:60, a:.01}); noise(t, .3, .3, 250); },
+  glare() { if (!AX) return; const t = AX.currentTime; osc('sine', 40, t, 2.2, .5, {a:.3}); osc('sine', 880, t, 2.4, .04, {to:830, a:.6, rev:2}); osc('sine', 932, t, 2.4, .035, {to:880, a:.6, rev:2}); },
+  poof() { if (!AX) return; const t = AX.currentTime; osc('sawtooth', 110, t, .35, .18, {to:60, a:.01}); osc('sine', 70, t, .3, .3, {to:45}); },
   heart() { if (!AX) return; const t = AX.currentTime; osc('sine', 60, t, .18, .6); osc('sine', 55, t + .16, .2, .45); }
 };
-// 으스스한 배경 음악: 낮게 웅웅거리는 소리 + 바람 + 가끔 딩~ 하는 오르골
+// 으스스한 배경 음악: 깊게 울리는 저음 + 멀리서 우는 귀신 합창 + 느린 단조 오르골 (지지직 소리 없이 깨끗한 소리만)
 let bgm = null;
 function bgmOn() {
   if (!AX || bgm) return;
-  const t = AX.currentTime, g = AX.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(.55, t, 1.5); g.connect(fx);
-  const lp = AX.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 300; lp.Q.value = 5; lp.connect(g);
-  for (const [f, v] of [[55, .05], [55.6, .05], [82.4, .03], [65.4, .025]]) { const o = AX.createOscillator(), og = AX.createGain(); o.type = 'sawtooth'; o.frequency.value = f; og.gain.value = v; o.connect(og); og.connect(lp); o.start(); }
-  const lfo = AX.createOscillator(), lg = AX.createGain(); lfo.frequency.value = .07; lg.gain.value = 170; lfo.connect(lg); lg.connect(lp.frequency); lfo.start();
-  const nb = AX.createBuffer(1, AX.sampleRate * 4, AX.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
-  const ns = AX.createBufferSource(), bp = AX.createBiquadFilter(), wg = AX.createGain(); ns.buffer = nb; ns.loop = true; bp.type = 'bandpass'; bp.frequency.value = 500; bp.Q.value = 1.4; wg.gain.value = .07; ns.connect(bp); bp.connect(wg); wg.connect(g); ns.start();
-  const wl = AX.createOscillator(), wlg = AX.createGain(); wl.frequency.value = .11; wlg.gain.value = 300; wl.connect(wlg); wlg.connect(bp.frequency); wl.start();
-  const SC = [659, 698, 784, 880, 988, 1047, 1175, 1319, 622];
-  const bell = () => { if (!bgm) return; const tt = AX.currentTime, f = pick(SC); for (const [m, v, d] of [[1, .05, 2.6], [2.01, .015, 1.2], [.5, .02, 3]]) { const o = AX.createOscillator(), og = AX.createGain(); o.type = 'sine'; o.frequency.value = f * m; o.detune.value = rnd(-12, 12); og.gain.setValueAtTime(0, tt); og.gain.linearRampToValueAtTime(v, tt + .01); og.gain.exponentialRampToValueAtTime(.0001, tt + d); o.connect(og); og.connect(g); o.start(tt); o.stop(tt + d + .1); }
-    bgm.timer = setTimeout(bell, rnd(1200, 3800)); };
-  bgm = {g}; bgm.timer = setTimeout(bell, 1500);
+  const t = AX.currentTime, g = AX.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(.6, t, 2); g.connect(fx);
+  const send = AX.createGain(); send.gain.value = 1; g.connect(send); if (rev) send.connect(rev);
+  // 깊은 저음이 천천히 숨 쉬듯 커졌다 작아졌다
+  const lp = AX.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420; const trem = AX.createGain(); trem.gain.value = .7; lp.connect(trem); trem.connect(g);
+  for (const [ty, f, v] of [['sine', 55, .09], ['sine', 55.35, .08], ['triangle', 82.4, .03], ['sine', 41.2, .07]]) { const o = AX.createOscillator(), og = AX.createGain(); o.type = ty; o.frequency.value = f; og.gain.value = v; o.connect(og); og.connect(lp); o.start(); }
+  const lfo = AX.createOscillator(), lg = AX.createGain(); lfo.frequency.value = .12; lg.gain.value = .3; lfo.connect(lg); lg.connect(trem.gain); lfo.start();
+  // 멀리서 "우우~" 우는 귀신 소리 (모음 '우' 소리를 흉내)
+  const wail = () => { if (!bgm) return; const tt = AX.currentTime, f = pick([196, 220, 233.1, 261.6]), dur = rnd(3.5, 5);
+    const env = AX.createGain(); env.gain.setValueAtTime(0, tt); env.gain.linearRampToValueAtTime(.05, tt + 1.4); env.gain.setValueAtTime(.05, tt + dur - 1.8); env.gain.linearRampToValueAtTime(0, tt + dur);
+    const f1 = AX.createBiquadFilter(), f2 = AX.createBiquadFilter(); f1.type = f2.type = 'bandpass'; f1.frequency.value = 330; f1.Q.value = 5; f2.frequency.value = 760; f2.Q.value = 7;
+    const mix = AX.createGain(); f1.connect(mix); f2.connect(mix); mix.connect(env); env.connect(g); if (rev) { const sg = AX.createGain(); sg.gain.value = 2.2; env.connect(sg); sg.connect(rev); }
+    const vib = AX.createOscillator(), vg = AX.createGain(); vib.frequency.value = rnd(4, 5.5); vg.gain.value = f * .012; vib.connect(vg); vib.start(tt); vib.stop(tt + dur + .1);
+    for (const d of [-9, 0, 8]) { const o = AX.createOscillator(); o.type = 'sawtooth'; o.detune.value = d; o.frequency.setValueAtTime(f, tt); o.frequency.setValueAtTime(f, tt + dur * .6); o.frequency.exponentialRampToValueAtTime(f * .89, tt + dur); vg.connect(o.frequency); o.connect(f1); o.connect(f2); o.start(tt); o.stop(tt + dur + .1); }
+    bgm.wt = setTimeout(wail, rnd(5000, 9000)); };
+  // 느리고 슬픈 단조 오르골 가락
+  const MEL = [440, 523.3, 659.3, 622.3, 587.3, 523.3, 493.9, 415.3, 440, 0, 329.6, 311.1, 329.6, 0, 0, 0];
+  let mi = 0;
+  const box = () => { if (!bgm) return; const f = MEL[mi++ % MEL.length], tt = AX.currentTime;
+    if (f) for (const [m, v, d] of [[1, .045, 2.2], [2.005, .012, 1], [3.01, .006, .6]]) osc('sine', f * m, tt, d, v, {rev:1.6});
+    bgm.bt = setTimeout(box, mi % MEL.length === 0 ? 5000 : 950); };
+  bgm = {g}; bgm.wt = setTimeout(wail, 2500); bgm.bt = setTimeout(box, 1500);
 }
 // 귀신이 말할 때는 배경 음악을 잠깐 줄여요
 function duck() { if (!bgm) return; const t = AX.currentTime, g = bgm.g.gain; g.cancelScheduledValues(t); g.setTargetAtTime(.15, t, .05); g.setTargetAtTime(.55, t + 2.2, .6); }
-function humOn() { if (!AX || hum) return; const o = AX.createOscillator(), g = AX.createGain(); o.type = 'sawtooth'; o.frequency.value = 55; g.gain.value = 0; g.gain.setTargetAtTime(.05, AX.currentTime, .1); o.connect(g); g.connect(fx); o.start(); hum = {o, g}; }
-function humOff() { if (!hum) return; try { hum.g.gain.setTargetAtTime(0, AX.currentTime, .05); hum.o.stop(AX.currentTime + .3); } catch (_) {} hum = null; }
+function humOn() { if (!AX || hum) return; const t = AX.currentTime, g = AX.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(1, t, .8); g.connect(fx); if (rev) { const sg = AX.createGain(); sg.gain.value = .8; g.connect(sg); sg.connect(rev); }
+  const os = [['sine', 466.2, .018], ['sine', 493.9, .018], ['sine', 987.8, .008], ['sine', 36.7, .12]].map(([ty, f, v]) => { const o = AX.createOscillator(), og = AX.createGain(); o.type = ty; o.frequency.value = f; og.gain.value = v; o.connect(og); og.connect(g); o.start(); return o; });
+  hum = {os, g}; } // 귀신이 볼 때: 높게 찡~ 하는 불협화음이 점점 커져요
+function humOff() { if (!hum) return; try { hum.g.gain.setTargetAtTime(0, AX.currentTime, .15); hum.os.forEach(o => o.stop(AX.currentTime + .8)); } catch (_) {} hum = null; }
 
 $('#hostBtn').onclick = () => startHost();
 $('#codeGo').onclick = () => { const v = $('#codeBox').value.replace(/\D/g, ''); if (v.length === 4) location.search = '?room=' + v + (LOCAL ? '&local' : ''); };
@@ -713,7 +728,7 @@ function nextRound() {
 // 귀신 목소리 (Supertonic 한국어 음성). 시간: [앞말 끝, 뒷말 시작, 끝] 초
 const VOICE = {normal:[0.905, 0.965, 1.732], slow:[1.067, 1.127, 1.921], slowfast:[1.067, 1.127, 1.904], quick:[0.905, 0.965, 1.742], drag:[0.905, 0.965, 1.759]};
 const VOICE_SRC = {};
-Object.assign(VOICE_SRC, {normal:'voice/v_normal.mp3', slow:'voice/v_slow.mp3', slowfast:'voice/v_slowfast.mp3', quick:'voice/v_quick.mp3', drag:'voice/v_drag.mp3', stop:'voice/v_stop.mp3', s1:'voice/v_s1.mp3', s2:'voice/v_s2.mp3', s3:'voice/v_s3.mp3', s4:'voice/v_s4.mp3', s5:'voice/v_s5.mp3', run:'voice/v_run.mp3', got:'voice/v_got.mp3', miss:'voice/v_miss.mp3', sit:'voice/v_sit.mp3', hands:'voice/v_hands.mp3', jump:'voice/v_jump.mp3', dance:'voice/v_dance.mp3', yawn:'voice/v_yawn.mp3', wake:'voice/v_wake.mp3', boss:'voice/v_boss.mp3'});
+Object.assign(VOICE_SRC, {normal:'voice/v_normal.mp3', slow:'voice/v_slow.mp3', slowfast:'voice/v_slowfast.mp3', quick:'voice/v_quick.mp3', drag:'voice/v_drag.mp3', stop:'voice/v_stop.mp3', s1:'voice/v_s1.mp3', s2:'voice/v_s2.mp3', s3:'voice/v_s3.mp3', s4:'voice/v_s4.mp3', s5:'voice/v_s5.mp3', w1:'voice/v_w1.mp3', w2:'voice/v_w2.mp3', w3:'voice/v_w3.mp3', run:'voice/v_run.mp3', got:'voice/v_got.mp3', miss:'voice/v_miss.mp3', sit:'voice/v_sit.mp3', hands:'voice/v_hands.mp3', jump:'voice/v_jump.mp3', dance:'voice/v_dance.mp3', yawn:'voice/v_yawn.mp3', wake:'voice/v_wake.mp3', boss:'voice/v_boss.mp3'});
 const VBUF = {};
 function loadVoices() { if (!AX) return; for (const k in VOICE_SRC) if (!VBUF[k]) fetch(VOICE_SRC[k]).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => AX.decodeAudioData(b, ok, no))).then(buf => { VBUF[k] = buf; }).catch(() => {}); }
 // 귀신 말: 버퍼의 일부(from~to초)를 틀어요
@@ -785,11 +800,12 @@ function command() {
   });
 }
 // 😠 째려보기: 화면이 귀신 얼굴로 확 다가가고, 눈이 번쩍!
-function glare() { H.glareT = now(); H.lookAtKid = null; sfx.glare(); const f = $('#flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }
+function glare() { H.glareT = now(); H.glitchT = now(); H.lookAtKid = null; sfx.glare(); const f = $('#flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }
 function look(extra) {
   if (H.phase !== 'play') return;
   H.gFaceT = 0; H.look0 = now() + (extra || 0); H.shake = .35; sfx.turn(); humOn(); banner(H.sung ? 10 : -1);
-  glare();
+  glare(); H.laughed = false;
+  if (!H.boss && Math.random() < .45) later(rnd(900, 1600), () => { if (H.mode === 'look') speak(pick(['w1', 'w2'])); }); // 속삭임: "누가 움직였지?"
   setMode('look'); cap(H.boss ? '빨간 눈빛에 닿은 채 움직이면 잡혀!' : '움직이면 잡혀!');
   later(H.boss ? rnd(4500, 6500) : rnd(2600, 4200), count);
 }
@@ -798,7 +814,7 @@ function caught(p, why) {
   if (p.chain >= 0 || p.out) return;
   if (p.shield) { p.shield = false; p.safeT = now() + 1500; pop(p, '🧥 망토 덕분에 살았다!', '#9be3ff'); sfx.cut(); sync(p, true); return; }
   p.chain = H.chain.length; H.chain.push(p.pid); p.caughtN++; p.v = 0; p.on = false; p.pose = '';
-  sfx.caught(); sfx.poof(); pop(p, (why || '딱 걸렸다!') + ' 뿡💨', '#ff5446'); sync(p, true);
+  sfx.caught(); sfx.poof(); if (H.mode === 'look' && !H.laughed && Math.random() < .6) { H.laughed = true; later(350, () => speak('w3')); } pop(p, (why || '딱 걸렸다!') + ' 뿡💨', '#ff5446'); sync(p, true);
   if (!free().length) { clearTimers(); setMode('stop'); banner(-1); big('모두 꼬마 귀신이 됐다!', true); sfx.laugh(); later(2600, () => { big(''); nextRound(); }); }
 }
 // 꼬마 귀신의 "우르르!": 앞서가는 친구 하나를 깜짝 놀라게 해서 뒤로 밀어요 (귀신이 말할 때만)
@@ -1032,8 +1048,11 @@ function render(dt, tn) {
     H.cam.lookAt(H.camLook.clone().lerp(hp, e)); H.cam.fov = lerp(H.baseFov, 5, e); H.cam.position.y += e * .4; H.cam.updateProjectionMatrix(); }
   else if (H.cam.fov !== H.baseFov) { H.cam.fov = H.baseFov; H.cam.updateProjectionMatrix(); }
   // 등불이 깜빡깜빡, 안개가 흘러가요
-  for (const l of H.lamps) l.intensity = .65 + Math.sin(t * 13 + l.position.z) * .08 + (Math.random() < .02 ? -.4 : 0);
-  H.halos.forEach((h, i) => { h.material.opacity = .7 + Math.sin(t * 9 + i * 1.7) * .15; });
+  const dim = 1 - (H.zoom || 0) * .8; // 귀신이 볼 때는 등불이 점점 꺼져 가요
+  for (const l of H.lamps) l.intensity = (.65 + Math.sin(t * 13 + l.position.z) * .08 + (Math.random() < .02 ? -.4 : 0)) * dim;
+  H.halos.forEach((h, i) => { h.material.opacity = (.7 + Math.sin(t * 9 + i * 1.7) * .15) * dim; });
+  // 돌아보는 순간 귀신이 지직… 깜빡여요
+  G.visible = !(H.glitchT && tn - H.glitchT < 420 && Math.floor((tn - H.glitchT) / 70) % 2 === 1);
   for (const pm of H.petals) { const u = pm.userData; pm.position.y -= u.s * dt; pm.position.x += Math.sin(t * .8 + u.w) * dt * .6; pm.rotation.set(t * u.s * 2 + u.w, t + u.w, 0); if (pm.position.y < .05) { pm.position.y = rnd(8, 11); pm.position.x = rnd(-22, 22); } }
   for (const m of H.mist) { m.position.x += m.userData.sp * dt; if (m.position.x > 28) m.position.x = -28; if (m.position.x < -28) m.position.x = 28; }
   // 반딧불이·불티
