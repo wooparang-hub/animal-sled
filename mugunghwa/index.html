@@ -4561,6 +4561,7 @@ const sfx = {
   glare() { if (!AX) return; const t = AX.currentTime; osc('sine', 40, t, 2.2, .5, {a:.3}); osc('sine', 880, t, 2.4, .04, {to:830, a:.6, rev:2}); osc('sine', 932, t, 2.4, .035, {to:880, a:.6, rev:2}); },
   laser() { if (!AX) return; const t = AX.currentTime; osc('sawtooth', 220, t, 1.2, .06, {to:880, a:.05, rev:1}); osc('square', 1760, t + .1, .6, .03, {to:1320}); },
   poof() { if (!AX) return; const t = AX.currentTime; osc('sawtooth', 110, t, .35, .18, {to:60, a:.01}); osc('sine', 70, t, .3, .3, {to:45}); },
+  thunder() { if (!AX) return; const t = AX.currentTime; noise(t, .25, .35, 2500, 'lowpass'); noise(t + .15, 2.6, .5, 220, 'lowpass'); osc('sine', 42, t + .1, 2.4, .5, {to:28}); },
   heart() { if (!AX) return; const t = AX.currentTime; osc('sine', 60, t, .18, .6); osc('sine', 55, t + .16, .2, .45); }
 };
 // 으스스한 배경 음악: 깊게 울리는 저음 + 멀리서 우는 귀신 합창 + 느린 단조 오르골 (지지직 소리 없이 깨끗한 소리만)
@@ -4637,16 +4638,17 @@ function buildWorld() {
   const R = new THREE.WebGLRenderer({canvas:cv, antialias:true});
   R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
   R.outputEncoding = THREE.sRGBEncoding; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.25;
-  const S = new THREE.Scene(); S.fog = new THREE.FogExp2(0x1a0808, .007);
+  const S = new THREE.Scene(); S.fog = new THREE.Fog(0x0c0306, 34, 105); // 가까운 마당은 또렷, 먼 곳은 어둠 속으로
   const cam = new THREE.PerspectiveCamera(50, 1, .1, 300);
   H.R = R; H.S = S; H.cam = cam;
   const mat = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({color:c, roughness:.9}, o));
   // 하늘: 위는 검정, 지평선은 핏빛
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(200, 32, 16), new THREE.ShaderMaterial({side:THREE.BackSide, depthWrite:false, fog:false,
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(200, 32, 16), new THREE.ShaderMaterial({side:THREE.BackSide, depthWrite:false, fog:false, uniforms:{flash:{value:0}},
     vertexShader:'varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:'varying vec3 v;void main(){float h=clamp(v.y*2.2,0.,1.);gl_FragColor=vec4(mix(vec3(.62,.08,.05),vec3(.03,.01,.02),pow(h,.6)),1.);}'}));
-  S.add(sky);
-  S.add(new THREE.HemisphereLight(0x6a3a4a, 0x0a1208, .35));
+    fragmentShader:'uniform float flash;varying vec3 v;void main(){float h=clamp(v.y*2.2,0.,1.);vec3 c=mix(vec3(.55,.06,.05),vec3(.02,.01,.03),pow(h,.6));gl_FragColor=vec4(c+flash*vec3(.55,.5,.75)*(.4+h),1.);}'}));
+  S.add(sky); H.sky = sky;
+  H.hemi = new THREE.HemisphereLight(0x6a5a8a, 0x0a1208, .38); S.add(H.hemi); // 번개 칠 때 번쩍 밝아져요
+  const coldRim = new THREE.DirectionalLight(0x7aa0ff, .45); coldRim.position.set(10, 14, -30); S.add(coldRim); // 뒤에서 비추는 차가운 달빛 (귀신 윤곽이 서늘하게)
   const moon = new THREE.DirectionalLight(0xff9a80, .55); moon.position.set(-12, 26, 18); moon.castShadow = true;
   moon.shadow.mapSize.set(2048, 2048); Object.assign(moon.shadow.camera, {left:-30, right:30, top:30, bottom:-30, near:1, far:80}); S.add(moon);
   const glowTex = (inner, outer) => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, inner); gr.addColorStop(1, outer); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); };
@@ -4719,6 +4721,30 @@ function buildWorld() {
     m.rotation.x = -Math.PI / 2; m.position.set(rnd(-24, 24), rnd(.25, .9), rnd(-6, 32)); m.userData.sp = rnd(.3, .8) * (Math.random() < .5 ? -1 : 1); S.add(m); H.mist.push(m); }
   // 멀리 서 있는 안개 벽 (마당 뒤쪽이 뿌옇게)
   for (let i = 0; i < 10; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({map:mistTex, transparent:true, opacity:rnd(.08, .15), depthWrite:false})); sp.scale.set(rnd(16, 24), rnd(5, 8), 1); sp.position.set(rnd(-26, 26), 2, rnd(-14, -4)); sp.userData.sp = rnd(.2, .5) * (Math.random() < .5 ? -1 : 1); S.add(sp); H.mist.push(sp); }
+  // 🔵 도깨비불: 파랗게 둥둥 떠다니는 불덩이
+  H.wisps = []; const wispTex = glowTex('rgba(170,230,255,1)', 'rgba(40,120,255,0)'), coreTex = glowTex('rgba(255,255,255,1)', 'rgba(150,220,255,0)');
+  for (let i = 0; i < 14; i++) { const w = new THREE.Group(); const o = new THREE.Sprite(new THREE.SpriteMaterial({map:wispTex, depthWrite:false, blending:THREE.AdditiveBlending, color:0x6ab8ff})); o.scale.set(1.6, 2, 1);
+    const c = new THREE.Sprite(new THREE.SpriteMaterial({map:coreTex, depthWrite:false, blending:THREE.AdditiveBlending})); c.scale.set(.45, .6, 1); w.add(o, c);
+    const side = i % 2 ? 1 : -1; w.userData = {x:side * rnd(13, 24), y:rnd(1.2, 4.5), z:rnd(-12, 26), ph:rnd(0, 9), sp:rnd(.4, .9), o, c}; S.add(w); H.wisps.push(w); }
+  // 장승 두 개 (귀신 양옆에서 노려봐요)
+  const jang = (x, red, txt) => { const g = new THREE.Group(), wood = mat(0x5a4030, {roughness:1}), paint = mat(red ? 0x8a1a10 : 0x1a2a3a, {roughness:.8});
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(.42, .5, 4.4, 10), wood); pole.position.y = 2.2; pole.castShadow = true; g.add(pole);
+    const hat = new THREE.Mesh(new THREE.CylinderGeometry(.35, .55, .9, 10), paint); hat.position.y = 4.8; g.add(hat);
+    const eyeW = new THREE.MeshBasicMaterial({color:0xf0e8d0}), eyeB = new THREE.MeshBasicMaterial({color:0x080000});
+    for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(.13, 10, 8), eyeW); e.position.set(sx * .17, 3.75, .4); e.scale.z = .5; g.add(e); const pu = new THREE.Mesh(new THREE.SphereGeometry(.06, 8, 6), eyeB); pu.position.set(sx * .17, 3.75, .46); g.add(pu); }
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(.12, .35, 6), wood); nose.position.set(0, 3.45, .45); nose.rotation.x = Math.PI / 2; g.add(nose);
+    const mouth = new THREE.Mesh(new THREE.BoxGeometry(.45, .1, .05), eyeB); mouth.position.set(0, 3.12, .42); g.add(mouth);
+    for (const sx of [-1, 1]) { const f = new THREE.Mesh(new THREE.ConeGeometry(.04, .14, 4), eyeW); f.position.set(sx * .14, 3.1, .45); f.rotation.x = Math.PI; g.add(f); } // 뻐드렁니
+    const c = document.createElement('canvas'); c.width = 64; c.height = 256; const xx = c.getContext('2d'); xx.fillStyle = '#d8c8a8'; xx.font = '44px serif'; xx.textAlign = 'center'; [...txt].forEach((ch, k) => xx.fillText(ch, 32, 50 + k * 50));
+    const tag = new THREE.Mesh(new THREE.PlaneGeometry(.38, 1.5), new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c), transparent:true})); tag.position.set(0, 2.1, .5); g.add(tag);
+    g.position.set(x, 0, -.5); g.rotation.y = -x * .02; S.add(g); };
+  jang(-11.5, true, '천하대장군'); jang(11.5, false, '지하여장군');
+  // 무덤 (집 뒤 어둠 속 봉긋한 무덤과 비석)
+  for (const [x, z] of [[-24, -16], [-30, -6], [26, -15], [31, -5], [-8, -30], [9, -31]]) { const m = new THREE.Mesh(new THREE.SphereGeometry(2.2, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x1e2a16)); m.scale.y = .55; m.position.set(x, 0, z); m.castShadow = m.receiveShadow = true; S.add(m);
+    const st = new THREE.Mesh(new THREE.BoxGeometry(.7, 1.3, .2), mat(0x6a6a66)); st.position.set(x, .65, z + 2.3); st.rotation.z = rnd(-.15, .15); S.add(st); }
+  // 나무에 매달린 낡은 부적과 새끼줄
+  for (let i = 0; i < 7; i++) { const a = -1.2 + i * .4, pc = document.createElement('canvas'); pc.width = 32; pc.height = 96; const px = pc.getContext('2d'); px.fillStyle = '#e8d070'; px.fillRect(0, 0, 32, 96); px.strokeStyle = '#a01010'; px.lineWidth = 3; px.beginPath(); for (let k = 0; k < 6; k++) { px.moveTo(6, 10 + k * 14); px.lineTo(26, 16 + k * 13); } px.stroke();
+    const tg = new THREE.Mesh(new THREE.PlaneGeometry(.22, .62), new THREE.MeshStandardMaterial({map:new THREE.CanvasTexture(pc), side:THREE.DoubleSide, emissive:0x302008})); tg.position.set(Math.sin(a) * 1.4, 1.05, -3.2 + Math.cos(a) * 1.4); tg.rotation.y = a; S.add(tg); }
   // 흩날리는 무궁화 꽃잎
   H.petals = []; const petM = new THREE.MeshBasicMaterial({color:0xf090b8, side:THREE.DoubleSide, transparent:true, opacity:.85, fog:true});
   for (let i = 0; i < 45; i++) { const pm = new THREE.Mesh(new THREE.CircleGeometry(.09, 6), petM); pm.scale.y = .6; pm.position.set(rnd(-22, 22), rnd(0, 10), rnd(-6, 30)); pm.userData = {s:rnd(.4, .9), w:rnd(0, 9)}; S.add(pm); H.petals.push(pm); }
@@ -4752,13 +4778,19 @@ function buildWorld() {
 const SLOT = [0, -3.4, 3.4, -6.8, 6.8]; // 기다리는 귀신 자리 (가까운 자리부터)
 const GHOST_LOOK = {maiden:[0xf4f2ea, 0xcfd4d0, 0x2a2a2a], mongdal:[0x1848d8, 0xc6ced2, 0x1a3a9a], saja:[0x0a0a0e, 0xe8eaee, 0x000000], gumiho:[0xff4a00, 0xf6e6dc, 0x902800], dokkaebi:[0x18a030, 0xd8301c, 0x146a20]};
 const GHOST_NAME = {maiden:['처녀귀신', '#ffffff'], mongdal:['몽달귀신', '#7fb0ff'], saja:['저승사자', '#c8c8d0'], gumiho:['구미호', '#ffa060'], dokkaebi:['도깨비 대왕', '#7fe08a']};
+// 귀신 윤곽이 으스스하게 빛나요 (가장자리일수록 밝게)
+function rimify(mat, col, k) { mat.onBeforeCompile = sh => { sh.uniforms.rimC = {value:new THREE.Color(col)}; sh.uniforms.rimK = {value:k};
+  sh.fragmentShader = 'uniform vec3 rimC;\nuniform float rimK;\n' + sh.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', 'float rimF = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.2);\noutgoingLight += rimC * rimF * rimK;\ngl_FragColor = vec4( outgoingLight, diffuseColor.a );'); };
+  mat.customProgramCacheKey = () => 'rim' + col + '_' + k; return mat; }
+const GHOST_EYE = {maiden:0xff2a1a, mongdal:0x40e0ff, saja:0xff1010, gumiho:0xffc020, dokkaebi:0xfff040};
+const GHOST_RIM = {maiden:0x9ab8ff, mongdal:0x40a0ff, saja:0xff2020, gumiho:0xff8020, dokkaebi:0x60ff70};
 function makeGhost(kind) {
   kind = kind || 'maiden'; const [robe, skinC, em] = GHOST_LOOK[kind];
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body); g.userData.kind = kind; g.userData.em = em;
   const lin = h => new THREE.Color(h).convertSRGBToLinear(); // 진한 색이 그대로 보이게
-  const white = new THREE.MeshStandardMaterial({color:lin(robe), roughness:.95, side:THREE.DoubleSide, emissive:lin(em)}); g.userData.em = lin(em).getHex();
+  const white = rimify(new THREE.MeshStandardMaterial({color:lin(robe), roughness:.95, side:THREE.DoubleSide, emissive:lin(em)}), GHOST_RIM[kind], 1.6); g.userData.em = lin(em).getHex();
   const black = new THREE.MeshStandardMaterial({color:0x050505, roughness:.6, side:THREE.DoubleSide});
-  const skin = new THREE.MeshStandardMaterial({color:skinC, roughness:.7, emissive:0x1a1a1a});
+  const skin = rimify(new THREE.MeshStandardMaterial({color:skinC, roughness:.55, emissive:0x1a1a1a}), GHOST_RIM[kind], 1.2);
   // 소복: 들쭉날쭉한 치마 두 겹
   for (const [r, h, y, s] of [[1.15, 1.9, 1.05, 0], [.95, 1.3, 1.65, .3]]) {
     const geo = new THREE.ConeGeometry(r, h, 14, 1, true), pos = geo.attributes.position;
@@ -4774,7 +4806,7 @@ function makeGhost(kind) {
   // 얼굴
   const head = new THREE.Group(); head.position.y = 2.95; body.add(head); g.userData.head = head;
   const face = new THREE.Mesh(new THREE.SphereGeometry(.36, 20, 16), skin); face.scale.set(1, 1.1, .95); head.add(face);
-  const eyeMat = new THREE.MeshBasicMaterial({color:0xff2a1a});
+  const eyeMat = new THREE.MeshBasicMaterial({color:GHOST_EYE[kind]});
   g.userData.eyes = [];
   for (const sx of [-1, 1]) { const ring = new THREE.Mesh(new THREE.CircleGeometry(.12, 16), new THREE.MeshBasicMaterial({color:0x050000})); ring.scale.y = 1.25; ring.position.set(sx * .13, .04, .335); ring.rotation.z = sx * .35; head.add(ring); // 움푹 꺼진 눈
     const e = new THREE.Mesh(new THREE.SphereGeometry(.032, 10, 8), eyeMat); e.position.set(sx * .13, .03, .35); head.add(e); g.userData.eyes.push(e);
@@ -4807,6 +4839,33 @@ function makeGhost(kind) {
     if (front && Math.abs(Math.sin(a)) < .62) continue; // 얼굴 가운데는 살짝 보이게
     const len = front ? rnd(.9, 1.4) : rnd(1.4, 2.1);
     const s = new THREE.Mesh(new THREE.BoxGeometry(rnd(.07, .12), len, .05), hairM); s.position.set(Math.sin(a) * .4, .1 - len / 2, Math.cos(a) * .4); s.rotation.y = a; s.rotation.x = Math.cos(a) * .08; s.castShadow = true; head.add(s); g.userData.hair.push(s); }
+  // 👻 아래쪽은 연기처럼 흐려지는 꼬리 (발이 없어요)
+  { const c = document.createElement('canvas'); c.width = 4; c.height = 64; const x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, '#fff'); gr.addColorStop(1, '#000'); x.fillStyle = gr; x.fillRect(0, 0, 4, 64);
+    const tm = new THREE.MeshStandardMaterial({color:lin(robe), emissive:lin(GHOST_RIM[kind]), emissiveIntensity:.35, transparent:true, opacity:.75, alphaMap:new THREE.CanvasTexture(c), side:THREE.DoubleSide, depthWrite:false});
+    const tail = new THREE.Mesh(new THREE.CylinderGeometry(1.1, .5, 1.1, 18, 1, true), tm); tail.position.y = -.35; body.add(tail); g.userData.tail = tail; }
+  body.position.y = .45; // 땅에서 둥둥 떠 있어요
+  // 너덜너덜 찢어진 천 조각 (소매와 치맛자락)
+  g.userData.rags = [];
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, rg = new THREE.Mesh(new THREE.PlaneGeometry(rnd(.12, .22), rnd(.5, .9)), white); rg.position.set(Math.sin(a) * 1.05, .05, Math.cos(a) * 1.05); rg.rotation.y = a; body.add(rg); g.userData.rags.push(rg); }
+  for (const arm of g.userData.arms) for (let i = 0; i < 3; i++) { const rg = new THREE.Mesh(new THREE.PlaneGeometry(.1, rnd(.4, .6)), white); rg.position.set((i - 1) * .12, -1.55, 0); arm.add(rg); g.userData.rags.push(rg); }
+  // 귀신마다 다른 얼굴과 물건
+  const red = new THREE.MeshBasicMaterial({color:0x7a0000}), bone = new THREE.MeshBasicMaterial({color:0xf4ecd8});
+  if (kind === 'maiden') { for (let i = 0; i < 5; i++) M(new THREE.CircleGeometry(rnd(.06, .14), 10), red, rnd(-.3, .3), rnd(1.3, 2.2), .52 + rnd(0, .1), body); // 소복의 핏자국
+    M(new THREE.BoxGeometry(.012, .2, .01), red, 0, -.27, .33); } // 입가의 피
+  if (kind === 'mongdal') { const drip = new THREE.MeshBasicMaterial({color:0x60c8ff, transparent:true, opacity:.8});
+    for (let i = 0; i < 6; i++) M(new THREE.SphereGeometry(.03, 6, 4), drip, rnd(-.3, .3), rnd(-.4, .1), .3); // 물에 젖어 뚝뚝
+    M(new THREE.BoxGeometry(.14, .02, .01), new THREE.MeshBasicMaterial({color:0x203a60}), 0, -.2, .345); } // 퍼런 입술
+  if (kind === 'saja') { M(new THREE.BoxGeometry(.13, .035, .01), new THREE.MeshBasicMaterial({color:0x000000}), 0, -.17, .345); // 검은 입술
+    const scroll = new THREE.Group(); const pap = new THREE.Mesh(new THREE.PlaneGeometry(.5, .7), new THREE.MeshStandardMaterial({color:0xe8dcb0, side:THREE.DoubleSide, emissive:0x2a2410}));
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .6, 6), new THREE.MeshStandardMaterial({color:0x2a1a10})); rod.rotation.z = Math.PI / 2; rod.position.y = .35; scroll.add(pap, rod);
+    const wc = document.createElement('canvas'); wc.width = 64; wc.height = 96; const wx = wc.getContext('2d'); wx.fillStyle = '#111'; for (let k = 0; k < 4; k++) for (let j = 0; j < 5; j++) wx.fillRect(8 + k * 14, 8 + j * 17, 8, 10);
+    pap.material.map = new THREE.CanvasTexture(wc); scroll.position.set(0, -1.6, .25); g.userData.arms[0].add(scroll); } // 저승 명부
+  if (kind === 'gumiho') { M(new THREE.ConeGeometry(.12, .3, 4), skin, 0, -.08, .38).rotation.x = Math.PI / 2; // 여우 주둥이
+    for (const sx of [-1, 1]) M(new THREE.ConeGeometry(.015, .1, 4), bone, sx * .04, -.24, .35).rotation.x = Math.PI; // 송곳니
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(.16, 14, 10), new THREE.MeshBasicMaterial({color:0xffe080})); orb.position.set(0, -1.65, .15); g.userData.arms[0].add(orb); // 여우 구슬
+    const og = new THREE.Sprite(new THREE.SpriteMaterial({map:(() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,220,120,1)'); gr.addColorStop(1, 'rgba(255,120,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })(), depthWrite:false, blending:THREE.AdditiveBlending})); og.scale.set(.9, .9, 1); orb.add(og); }
+  if (kind === 'dokkaebi') { for (const sx of [-1, 1]) M(new THREE.ConeGeometry(.04, .16, 5), bone, sx * .1, -.28, .34).rotation.x = Math.PI; // 큰 송곳니
+    M(new THREE.SphereGeometry(.07, 8, 6), new THREE.MeshStandardMaterial({color:0xa02010}), 0, -.02, .38); } // 주먹코
   if (kind === 'dokkaebi') body.scale.set(1.25, 1, 1.25);
   if (kind === 'saja') body.scale.set(.8, 1.15, .8);
   // 이름표: 누가 누군지 한눈에
@@ -5264,7 +5323,11 @@ function render(dt, tn) {
   G.userData.head.rotation.y = lerp(G.userData.head.rotation.y, hy, Math.min(1, dt * 3));
   const gl = H.glareT ? (tn - H.glareT) / 1000 : 9, es = H.mode === 'look' ? 1.2 + (H.zoom || 0) * .5 : angry ? 1.3 : 1; G.userData.eyes.forEach(e => e.scale.setScalar(lerp(e.scale.x, es, Math.min(1, dt * 12))));
   if (H.mode === 'look') G.userData.glow.intensity = 2.6 + (H.zoom || 0) * 4; G.userData.mouth.scale.y = lerp(G.userData.mouth.scale.y, H.mode === 'look' ? 1.35 + (H.zoom || 0) * .6 : 1.35, Math.min(1, dt * 4));
-  // 소복과 머리카락이 바람에 살랑
+  // 소복과 머리카락이 바람에 살랑 + 찢어진 천이 펄럭, 꼬리 연기가 일렁, 가끔 몸이 지지직 흐려져요
+  H.ghosts.forEach((g, gi) => { const u = g.userData; u.rags.forEach((rg, k) => { rg.rotation.x = Math.sin(t * 3 + k * 1.7 + gi) * .35; });
+    u.tail.scale.set(1 + Math.sin(t * 2.3 + gi) * .08, 1 + Math.sin(t * 1.7 + gi) * .15, 1 + Math.cos(t * 2.1 + gi) * .08);
+    if (!u.flickT || tn > u.flickT + 2500 + gi * 700) { if (Math.random() < .004) u.flickT = tn; }
+    const fk = u.flickT && tn - u.flickT < 350 ? (Math.floor((tn - u.flickT) / 50) % 2 ? .25 : .9) : 1; u.dress[0].opacity = fk; });
   G.userData.body.rotation.z = Math.sin(t * 1.1) * .03; G.userData.hair.forEach((h, i) => { h.rotation.z = Math.sin(t * 1.7 + i) * .06; });
   G.userData.head.rotation.x = lerp(G.userData.head.rotation.x, H.mode === 'sleep' ? .7 + Math.sin(t * 1.5) * .1 : 0, Math.min(1, dt * 4));
   H.beam.visible = false; H.beam.position.set(H.gPos.x, 3 * G.scale.x / 1.5 + G.position.y, H.gPos.z); H.beam.rotation.y = H.beamA; H.fan.visible = H.beam.visible; H.fan.position.x = H.gPos.x; H.fan.position.z = H.gPos.z; H.fan.rotation.y = H.beamA;
@@ -5329,6 +5392,13 @@ function render(dt, tn) {
     const to = q.pos.clone().setY(q.duck && fire ? 1.6 : .9), L = H.lasers[1], d = to.sub(e0), len = d.length();
     L.visible = fire || Math.sin(tn / 60) > -.3; L.position.copy(e0).addScaledVector(d, .5); L.scale.set(fire ? 5 : 2, len, fire ? 5 : 2); L.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); L.material.opacity = fire ? 1 : .7;
     if (q.ring) q.ring.material.color.setHex(Math.sin(tn / 70) > 0 ? 0xff2010 : 0xffe040); }
+  // ⚡ 가끔 먼 하늘에서 번개가 번쩍 (두 번 깜빡) → 천둥
+  if (!H.boltT) H.boltT = tn + rnd(9000, 16000);
+  if (tn > H.boltT) { H.boltT = tn + rnd(14000, 26000); H.bolt0 = tn; setTimeout(() => sfx.thunder(), 300); }
+  const bu = H.bolt0 ? tn - H.bolt0 : 9999, bolt = bu < 90 || (bu > 160 && bu < 260) ? 1 : 0;
+  H.hemi.intensity = .38 + bolt * 2.2; H.sky.material.uniforms.flash.value = bolt;
+  for (const w of H.wisps) { const u = w.userData, fl = .75 + Math.sin(t * 9 + u.ph) * .15 + Math.random() * .1;
+    w.position.set(u.x + Math.sin(t * u.sp + u.ph) * 2.2, u.y + Math.sin(t * 1.7 + u.ph) * .5, u.z + Math.cos(t * u.sp * .7 + u.ph) * 2.2); u.o.material.opacity = fl; u.c.material.opacity = fl; }
   // 등불이 깜빡깜빡, 안개가 흘러가요
   const dim = 1 - (H.zoom || 0) * .35; // 귀신이 볼 때는 등불이 점점 꺼져 가요
   for (const l of H.lamps) l.intensity = (.65 + Math.sin(t * 13 + l.position.z) * .08 + (Math.random() < .02 ? -.4 : 0)) * dim;
