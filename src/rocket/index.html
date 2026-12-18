@@ -128,7 +128,7 @@ const LOCAL = Q.has('local');
 const PREFIX = 'sound-rocket-v1-';
 const GN = 6, COL = ['#ff6b6b', '#ffa94d', '#ffd43b', '#69db7c', '#4dabf7', '#b197fc'];
 // [길 넓이, 삐뚤삐뚤한 정도] — 단계가 올라가도 속도는 같고, 길만 좁고 구불구불해져요
-const LV = [[.56,.10],[.50,.14],[.46,.18],[.42,.22],[.38,.25],[.35,.28],[.32,.31],[.29,.34]];
+const LV = [[.66,.08],[.60,.11],[.55,.14],[.50,.17],[.46,.20],[.42,.23],[.38,.26],[.35,.29]];
 const LIFE = 3, MAXLIFE = 5, PER_LIFE = 10; // 목숨 3개, 10개 모으면 목숨 +1 (최대 5개)
 const SP = .0026, DX = .01, LEN = 7; // 한 화면 지나는 데 약 6초, 한 판 약 45초
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -271,25 +271,27 @@ function startTV() {
       const h = pil ? gap / 2 : gap / 2 + (1 - m) * .7;
       top.push(c + h); bot.push(c - h);
     }
-    for (let xc = 1; xc < LEN; xc += .2) items.push({x:xc, y:mid(xc), b:false, got:new Set()});
-    for (let xc = 1.3; xc < LEN; xc += .6) items.push({x:xc, y:mid(xc) + (Math.random() < .5 ? -1 : 1) * gap * .3, b:true, got:new Set()});
+    for (let xc = 1; xc < LEN; xc += .15) items.push({x:xc, y:mid(xc), b:false, got:new Set()});
+    for (let xc = 1.3; xc < LEN; xc += .45) items.push({x:xc, y:mid(xc) + (Math.random() < .5 ? -1 : 1) * gap * .3, b:true, got:new Set()});
     g = {sp:SP, s:0, top, bot, items};
-    for (const r of R) { r.stars = 0; r.inv = 0; r.crash = 0; r.rank = 0; r.y = r.tn = .5; r.life = LIFE; r.bank = 0; r.out = false; r.dist = 0; }
+    for (const r of R) { r.stars = 0; r.inv = 0; r.crash = 0; r.rank = 0; r.y = r.tn = .5; r.life = LIFE; r.bank = 0; r.dist = 0; r.inRound = !r.elim; r.out = !!r.elim; }
     fx = [];
     ph = 'count'; cdT = 3.2; $('#lobby').hidden = true; $('#ov').innerHTML = ''; sendAll();
   }
   function finish() {
     ph = 'res';
     const key = r => r.out ? r.dist : 100 + r.stars;
-    const list = active().sort((a, b) => key(b) - key(a));
+    const list = active().filter(r => r.inRound).sort((a, b) => key(b) - key(a));
+    const alive = list.filter(r => !r.out).length;
+    if (alive) for (const r of list) if (r.out) r.elim = true; // 탈락한 모둠은 다음 단계에 못 들어감
     list.forEach(r => r.rank = 1 + list.filter(o => key(o) > key(r)).length);
     const medal = ['🥇', '🥈', '🥉'];
-    $('#ov').innerHTML = `<h1>🏆 결과 발표!</h1><div class="rank">${list.map(r => `<div style="--c:${COL[r.i]}">${medal[r.rank - 1] || r.rank + '등'} ${r.i + 1}모둠 · ${r.out ? '탈락 (' + Math.round(r.dist / LEN * 100) + '%까지)' : '⭐ ' + r.stars}</div>`).join('')}</div>
-      <p>몇 단계를 할까요?</p>
-      <div class="row" id="resLv">${LV.map((_, i) => `<button class="${i === lv ? '' : 'sub'}" data-i="${i}">${i + 1}단계</button>`).join('')}</div>
-      <button class="sub" id="lobbyBtn">처음 화면 (모둠 수 바꾸기)</button>`;
+    $('#ov').innerHTML = `<h1>${alive ? '🏆 결과 발표!' : '💥 모두 탈락! 제일 멀리 간 모둠이 우승!'}</h1><div class="rank">${list.map(r => `<div style="--c:${COL[r.i]}">${medal[r.rank - 1] || r.rank + '등'} ${r.i + 1}모둠 · ${r.out ? '탈락 (' + Math.round(r.dist / LEN * 100) + '%까지)' : '⭐ ' + r.stars}</div>`).join('')}</div>
+      ${alive ? `<p>살아남은 ${alive}모둠만 다음 단계로! 몇 단계를 할까요?</p>
+      <div class="row" id="resLv">${LV.map((_, i) => `<button class="${i === Math.min(lv + 1, LV.length - 1) ? '' : 'sub'}" data-i="${i}">${i + 1}단계</button>`).join('')}</div>` : '<div id="resLv"></div>'}
+      <button class="sub" id="lobbyBtn">🔄 새 대회 시작 (모두 다시, 모둠 수 바꾸기)</button>`;
     $('#resLv').onclick = e => { const b = e.target.closest('button'); if (b) { lv = +b.dataset.i; markLv(); begin(); } };
-    $('#lobbyBtn').onclick = () => { ph = 'lobby'; g = null; $('#ov').innerHTML = ''; $('#lobby').hidden = false; sendAll(); };
+    $('#lobbyBtn').onclick = () => { for (const r of R) { r.elim = false; r.out = false; } lv = 0; markLv(); ph = 'lobby'; g = null; $('#ov').innerHTML = ''; $('#lobby').hidden = false; sendAll(); };
     sendAll();
   }
 
@@ -301,7 +303,7 @@ function startTV() {
       // 두 번 부드럽게: 목표 높이를 천천히 따라가고, 로켓도 천천히 따라감
       if (r.crash > 0) { // 부딪힘: 빙글빙글 돌며 아래로 떨어짐
         r.crash -= dt; r.vy += .0007 * dt; r.y = Math.max(-.15, r.y - r.vy * dt); r.tilt = 0;
-        if (r.crash <= 0 && g && !r.out) { const i = Math.round((g.s + r.rx) / DX); r.y = r.tn = ((g.top[i] ?? 1) + (g.bot[i] ?? 0)) / 2; r.inv = 70; } // 길 가운데서 다시 출발
+        if (r.crash <= 0 && g && !r.out) { const i = Math.round((g.s + r.rx) / DX); r.y = r.tn = ((g.top[i] ?? 1) + (g.bot[i] ?? 0)) / 2; r.inv = 180; } // 길 가운데서 다시 출발, 3초 무적
       } else {
         r.tn = (r.tn || 0) + (n - (r.tn || 0)) * Math.min(1, .1 * dt);
         const d = clamp((r.tn - r.y) * .05 * dt, -.006 * dt, .006 * dt);
@@ -319,7 +321,7 @@ function startTV() {
       const xc = g.s + r.rx, i0 = Math.floor((xc - .02) / DX);
       let tp = 9, bt = -9;
       for (let i = i0; i <= i0 + 5; i++) { tp = Math.min(tp, g.top[i] ?? 9); bt = Math.max(bt, g.bot[i] ?? -9); }
-      if ((r.y > tp - .035 || r.y < bt + .035) && r.inv <= 0) { // 부딪히면 떨어지고 하나 잃어요
+      if ((r.y > tp - .015 || r.y < bt + .015) && r.inv <= 0) { // 부딪히면 떨어지고 하나 잃어요
         r.crash = 100; r.vy = 0; r.life--;
         if (r.life <= 0) { r.out = true; r.dist = g.s; r.crash = 140; fx.push({x:r.rx, y:r.y, t:'💥 펑! 탈락', c:'#ff5a4e', l:1}); }
         else fx.push({x:r.rx, y:r.y, t:'💔', c:'#fff', l:1});
@@ -448,7 +450,7 @@ function startPad() {
   }
   function setMsg(s, rank) {
     $('#goLv').textContent = (lv + 1) + '단계';
-    if (out && ph === 'play') $('#goMsg').textContent = '탈락! 친구들을 응원해요 📣';
+    if (out && (ph === 'play' || ph === 'count')) $('#goMsg').textContent = '탈락! 친구들을 응원해요 📣';
     else if (now() >= crashUntil) $('#goMsg').textContent = ph === 'play' ? '소리 내서 별을 모아요!' : ph === 'count' ? '곧 출발해요!' : ph === 'res' ? (rank ? rank + '등! 🎉' : '끝!') : '소리 내서 연습해 봐요!';
     $('#goLife').textContent = ph === 'lobby' ? '' : out ? '💔 탈락' : '❤️'.repeat(life || 0);
     $('#goStars').textContent = ph === 'lobby' ? '' : '⭐ ' + (s || 0);
