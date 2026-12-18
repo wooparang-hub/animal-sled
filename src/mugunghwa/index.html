@@ -115,6 +115,9 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--gold);outline-o
 #poseBox button{border-radius:30px;border:6px solid var(--ink);box-shadow:0 9px 0 var(--ink);background:#fff8ee;font-size:clamp(34px,10vw,56px);color:var(--ink);font-family:Jua,sans-serif;touch-action:manipulation}
 #poseBox button.on{background:#ffe08a;transform:translateY(7px);box-shadow:0 2px 0 var(--ink)}
 #poseBox button.dance{font-size:clamp(60px,18vw,100px);background:#ffb8e0}
+#duckBtn{flex:1;border-radius:40px;border:7px solid var(--ink);box-shadow:0 12px 0 var(--ink);background:#fff8ee;color:var(--ink);font-size:clamp(34px,10vw,52px);font-family:Jua,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none}
+#duckBtn b{font-size:clamp(80px,24vw,130px);line-height:1}
+#duckBtn.on{transform:translateY(10px) scaleY(.85);box-shadow:0 2px 0 var(--ink);background:#9be3ff}
 #spookBtn{flex:1;border-radius:40px;border:7px solid var(--ink);box-shadow:0 12px 0 var(--ink);font-size:clamp(46px,14vw,80px);color:var(--ink);background:#e8e0ff;font-family:Jua,sans-serif;touch-action:manipulation}
 #spookBtn:disabled{opacity:.45}
 #spookBtn:active{transform:translateY(8px);box-shadow:0 4px 0 var(--ink)}
@@ -187,6 +190,7 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--gold);outline-o
   <button id="cutBtn" hidden>✂️ 끊어!</button>
   <div id="poseBox" hidden></div>
   <button id="spookBtn" hidden>👻 우르르!</button>
+  <button id="duckBtn" hidden><b>🙇</b><span>꾹 눌러 앉기</span></button>
   <button class="btn" id="retryBtn" hidden>다시 연결하기</button>
 </section>
 
@@ -398,6 +402,7 @@ const sfx = {
   box() { if (!AX) return; const t = AX.currentTime; [784, 988, 1175, 1568].forEach((f, i) => osc('triangle', f, t + i * .07, .3, .15)); },
   flower() { if (!AX) return; const t = AX.currentTime; osc('sine', 1319, t, .25, .14); osc('sine', 1760, t + .08, .3, .12); },
   glare() { if (!AX) return; const t = AX.currentTime; osc('sine', 40, t, 2.2, .5, {a:.3}); osc('sine', 880, t, 2.4, .04, {to:830, a:.6, rev:2}); osc('sine', 932, t, 2.4, .035, {to:880, a:.6, rev:2}); },
+  laser() { if (!AX) return; const t = AX.currentTime; osc('sawtooth', 220, t, 1.2, .06, {to:880, a:.05, rev:1}); osc('square', 1760, t + .1, .6, .03, {to:1320}); },
   poof() { if (!AX) return; const t = AX.currentTime; osc('sawtooth', 110, t, .35, .18, {to:60, a:.01}); osc('sine', 70, t, .3, .3, {to:45}); },
   heart() { if (!AX) return; const t = AX.currentTime; osc('sine', 60, t, .18, .6); osc('sine', 55, t + .16, .2, .45); }
 };
@@ -570,6 +575,9 @@ function buildWorld() {
   // 대왕 귀신 눈빛 (빨간 부채꼴)
   H.lasers = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, 1, 8), new THREE.MeshBasicMaterial({color:0xff1a0a, transparent:true, opacity:.8, depthWrite:false, blending:THREE.AdditiveBlending})); m.visible = false; S.add(m); return m; });
   H.laserDot = new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex('rgba(255,60,30,1)', 'rgba(255,0,0,0)'), depthWrite:false, blending:THREE.AdditiveBlending})); H.laserDot.visible = false; S.add(H.laserDot);
+  // 앉아야 피하는 레이저 (허리 높이로 빙 훑어요)
+  H.sweep = new THREE.Group(); for (const [w, o] of [[.07, .9], [.35, .25]]) H.sweep.add(new THREE.Mesh(new THREE.BoxGeometry(w, w, 36), new THREE.MeshBasicMaterial({color:0xff1a0a, transparent:true, opacity:o, depthWrite:false, blending:THREE.AdditiveBlending})));
+  H.sweep.visible = false; S.add(H.sweep);
   H.beam = new THREE.Group(); const cone = new THREE.Mesh(new THREE.ConeGeometry(2.6, 30, 24, 1, true), new THREE.MeshBasicMaterial({color:0xff2010, transparent:true, opacity:.22, depthWrite:false, side:THREE.DoubleSide, blending:THREE.AdditiveBlending}));
   cone.rotation.x = -Math.PI / 2; cone.position.z = 15; H.beam.add(cone); const spot = new THREE.SpotLight(0xff2010, 3, 34, .14, .4); spot.position.set(0, 0, 0); spot.target.position.set(0, -3.5, 20); H.beam.add(spot, spot.target);
   const fan = new THREE.Mesh(new THREE.CircleGeometry(34, 20, -Math.PI / 2 - .16, .32), new THREE.MeshBasicMaterial({color:0xff2a10, transparent:true, opacity:.4, depthWrite:false, blending:THREE.AdditiveBlending}));
@@ -668,6 +676,7 @@ function onMsg(cid, m) {
   else if (m.t === 'cut') cut(p);
   else if (m.t === 'spook') spook(p);
   else if (m.t === 'pose') pose(p, String(m.k));
+  else if (m.t === 'duck') p.duck = !!m.on;
 }
 function onLeave(cid) {
   const p = H.players.get(H.byConn.get(cid)); H.byConn.delete(cid);
@@ -684,7 +693,7 @@ const playing = () => H.phase === 'play' && (H.mode === 'count' || H.mode === 'l
 const canCut = p => playing() && p.chain < 0 && !p.out && p.t >= .999 && H.chain.length > 0;
 function sync(p, force) {
   if (p.bot || !p.conn) return;
-  const m = {t:'s', ph:H.phase, md:H.mode, x:Math.round(clamp(p.t, 0, 1) * 100) / 100, ch:p.chain >= 0, out:p.out, cut:canCut(p), n:H.players.size, name:p.name, cuts:p.cuts, cn:p.caughtN, saves:p.saves, sn:H.chain.length, st:H.stage || 1, ck:H.cmd ? H.cmd.k : '', an:p.ans || '', sh:!!p.shield, ib:H.mode === 'look' && inBeam(p), sp:p.chain >= 0 && now() >= (p.spookT || 0), fl:p.stars || 0, stp:H.steps || 3};
+  const m = {t:'s', ph:H.phase, md:H.mode, x:Math.round(clamp(p.t, 0, 1) * 100) / 100, ch:p.chain >= 0, out:p.out, cut:canCut(p), n:H.players.size, name:p.name, cuts:p.cuts, cn:p.caughtN, saves:p.saves, sn:H.chain.length, st:H.stage || 1, ck:H.cmd ? H.cmd.k : '', an:p.ans || '', sh:!!p.shield, ib:H.mode === 'look' && inBeam(p), dk:!!H.duck && H.mode === 'look', nr:!!H.duck && H.mode === 'look' && laserNear(p) < .3, dn:!!p.duck, sp:p.chain >= 0 && now() >= (p.spookT || 0), fl:p.stars || 0, stp:H.steps || 3};
   const k = JSON.stringify(m); if (!force && k === p.last && now() - p.lastT < 1000) return;
   p.last = k; p.lastT = now(); H.net.send(p.conn, m);
 }
@@ -707,7 +716,7 @@ function banner(n) { const b = $('#banner'); if (n < 0) { b.hidden = true; retur
 /* ---------- 놀이 흐름 ---------- */
 // 판마다 새 장치가 하나씩: 1 기본 → 2 졸린 귀신 → 3 따라 하기 → 4 보물 상자 → 5 대왕 귀신 (그다음은 2~5를 돌아가며)
 const STAGE_TXT = ['', '1판 · 기본', '2판 · 🥱 졸린 귀신', '3판 · 💃 따라 하기', '4판 · 🎁 보물 상자', '5판 · 👹 대왕 귀신'];
-const STAGE_HINT = ['', '귀신이 말할 때만 움직여!', '귀신이 졸 때는 마음껏 달려! 그런데 갑자기 깨요!', '귀신이 시키는 대로 폰 버튼을 눌러요!', '길에 놓인 보물 상자를 열어 봐요!', '빨간 눈빛에 닿은 채 움직이면 잡혀요!'];
+const STAGE_HINT = ['', '귀신이 돌아보면 레이저! 폰에서 앉기 버튼을 꾹!', '귀신이 졸 때는 마음껏 달려! 그런데 갑자기 깨요!', '귀신이 시키는 대로 폰 버튼을 눌러요!', '길에 놓인 보물 상자를 열어 봐요!', '빨간 눈빛에 닿은 채 움직이면 잡혀요!'];
 const stageOf = r => r <= 5 ? r : 2 + (r - 6) % 4;
 // 판이 갈수록 귀신이 더 멀리 와요: 1~2판 3걸음, 3~4판 4걸음, 5판(대왕) 5걸음, 그다음은 4·5걸음
 const stepsOf = (r, st) => r <= 5 ? [3, 3, 3, 4, 4, 5][r] : st === 5 ? 5 : 4 + r % 2;
@@ -742,8 +751,9 @@ function count() {
   const st = H.stage, r = Math.random();
   if (!H.twist && st >= 2 && r < (st === 2 ? .5 : .25)) { H.twist = true; return sleepy(); }
   if (!H.twist && st >= 3 && r < (st === 3 ? .75 : .5)) { H.twist = true; return command(); }
-  H.twist = false;
-  H.gFaceT = Math.PI; H.sung = 0; banner(0); setMode('count'); cap(H.stage === 1 ? '귀신이 말할 때만 움직여!' : STAGE_HINT[H.stage]);
+  H.twist = false; H.duck = false;
+  H.duckNext = !H.boss; // 🔴 1판부터: 귀신이 돌아보면 레이저가 훑어요. 앉아야 피해요 (대왕 귀신 판은 넓은 눈빛)
+  H.gFaceT = Math.PI; H.sung = 0; banner(0); setMode('count'); cap(H.stage === 1 ? '귀신이 말할 때만 움직여! 돌아보면 앉기!' : STAGE_HINT[H.stage]);
   const ready = Object.keys(VOICE).filter(k => VBUF[k]), k = ready.length ? pick(ready) : null;
   if (k) {
     const [a, b, c] = VOICE[k], hold = Math.random() < .35 ? rnd(.6, 1.6) : rnd(0, .25); // 가끔 "무궁화 꽃이……" 하고 뜸 들이기
@@ -807,8 +817,11 @@ function look(extra) {
   if (H.phase !== 'play') return;
   H.gFaceT = 0; H.look0 = now() + (extra || 0); H.shake = .35; sfx.turn(); humOn(); banner(H.sung ? 10 : -1);
   glare(); H.laughed = false;
-  setMode('look'); cap(H.boss ? '빨간 눈빛에 닿은 채 움직이면 잡혀!' : '움직이면 잡혀!');
-  later(H.boss ? rnd(4500, 6500) : rnd(2600, 4200), count);
+  H.duck = !!H.duckNext; H.duckNext = false;
+  for (const p of H.players.values()) { if (p.bot) p.duck = false; p.duckSkill = Math.random() < .85; }
+  if (H.duck) { big('🔴 레이저! 앉아!', true); sfx.laser(); later(1300, () => { if (H.mode === 'look') big(''); }); }
+  setMode('look'); cap(H.boss ? '빨간 눈빛에 닿은 채 움직이면 잡혀!' : H.duck ? '폰에서 앉기 버튼을 꾹! 서 있다가 레이저에 닿으면 잡혀요' : '움직이면 잡혀!');
+  later(H.boss ? rnd(4500, 6500) : H.duck ? rnd(4800, 6000) : rnd(2600, 4200), count);
 }
 // 잡히면 꼬마 귀신으로 변신! (방귀 뿡~) 귀신 옆에서 "우르르!"로 친구들을 방해해요
 function caught(p, why) {
@@ -866,6 +879,7 @@ function setBoss(on) {
   H.ghost.userData.dress.forEach(m => m.color.setHex(on ? 0xffc8c0 : 0xf2f0ea));
   H.beam.visible = false;
 }
+const laserNear = p => { if (!p.pos) return 9; const a = Math.atan2(p.pos.x - H.gPos.x, p.pos.z - H.gPos.z); return Math.abs(a - (H.laserA || 0)); };
 const inBeam = p => { if (!H.boss || !p.pos) return false; const a = Math.atan2(p.pos.x - H.gPos.x, p.pos.z - H.gPos.z); return Math.abs(a - H.beamA) < .16; };
 // 마당 폭: 출발선은 넓고 귀신 앞은 좁아요
 const halfW = t => lerp(17, 4, clamp(t, 0, 1));
@@ -949,6 +963,8 @@ function worldOf(p) {
 function update(dt, tn) {
   const judge = H.mode === 'look' && tn - H.look0 > GRACE;
   if (H.boss) H.beamA = H.mode === 'look' ? Math.sin((tn - H.look0) / 1000 * 1.3) * .55 : 0;
+  if (H.duck && H.mode === 'look') { H.laserA = Math.sin((tn - H.look0) / 1000 * 1.25 - Math.PI / 2) * .62;
+    if (tn - H.look0 > 700) for (const p of free()) if (p.pos && !p.duck && tn > (p.safeT || 0) && laserNear(p) < .32 / Math.max(2, Math.hypot(p.pos.x - H.gPos.x, p.pos.z - H.gPos.z)) + .015) caught(p, '레이저에 맞았다!'); }
   for (const p of list()) {
     if (p.bot) botThink(p, tn);
     const t0 = p.t, x0 = p.x == null ? (p.x = laneX(p)) : p.x;
@@ -978,7 +994,7 @@ function botThink(p, tn) {
   p.runT = 0;
   if (canCut(p)) { if (!p.cutT) p.cutT = tn + rnd(500, 2000); if (tn > p.cutT) { p.cutT = 0; cut(p); } return; }
   if (H.mode === 'count') { p.reactT = 0; if (!p.nextT || tn > p.nextT) { p.on = Math.random() < .8; p.sx = Math.random() < .35 ? pick([-1, 1]) : 0; p.nextT = tn + rnd(200, 700); } }
-  else if (H.mode === 'look') { if (!p.reactT) p.reactT = tn + (Math.random() < .1 ? rnd(500, 800) : rnd(0, 150)); if (tn > p.reactT) { p.on = false; p.sx = 0; } }
+  else if (H.mode === 'look') { if (H.duck) p.duck = p.duckSkill ? laserNear(p) < .4 : laserNear(p) < .08; if (!p.reactT) p.reactT = tn + (Math.random() < .1 ? rnd(500, 800) : rnd(0, 150)); if (tn > p.reactT) { p.on = false; p.sx = 0; } }
   else p.on = false;
 }
 
@@ -1029,7 +1045,7 @@ function render(dt, tn) {
     // 꼬마 귀신, 망토 방울, 따라 하기 동작
     const mini = p.chain >= 0 || p.out; p.sheet.visible = mini; p.K.obj.children[0].visible = !mini; p.bubble.visible = !!p.shield;
     if (mini && p.hopT && tn - p.hopT < 600) o.position.y += Math.sin((tn - p.hopT) / 600 * Math.PI) * .8; else if (mini) o.position.y += .15 + Math.sin(t * 3 + p.ph) * .1;
-    o.scale.set(1, p.pose === 'sit' ? .6 : 1, 1);
+    o.scale.set(1, p.pose === 'sit' || (p.duck && H.duck && !mini) ? .55 : 1, 1);
     if (p.pose === 'jump') o.position.y += Math.abs(Math.sin(t * 8)) * .7;
     if (p.pose === 'dance') o.rotation.y += Math.sin(t * 14) * .6;
     if (p.pose === 'hands' && p.K.limbs) { p.K.limbs[2].rotation.x = p.K.limbs[3].rotation.x = Math.PI; }
@@ -1049,12 +1065,16 @@ function render(dt, tn) {
   // 🔴 레이저 눈: 귀신이 볼 때 두 눈에서 빨간 레이저가 나와 아이들 위를 왔다 갔다 훑어요. 걸린 아이가 있으면 그 아이를 콕 찍어요
   const lz = H.mode === 'look' && H.phase === 'play' && !H.boss && G.visible;
   H.lasers.forEach(l => l.visible = lz); H.laserDot.visible = lz;
-  if (lz) { const fs = free(); let zs = 0; fs.forEach(p => zs += p.pos ? p.pos.z : START); const z = fs.length ? zs / fs.length : 12, lt = (tn - H.look0) / 1000;
+  H.sweep.visible = lz && !!H.duck;
+  if (lz && H.duck) { const a = H.laserA || 0, dir = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
+    H.sweep.position.copy(H.gPos).addScaledVector(dir, 19.5).setY(.95); H.sweep.rotation.y = a; H.sweep.children.forEach((c, i) => c.material.opacity = (i ? .25 : .9) + Math.sin(tn / 40) * .08);
+    H.laserAt = H.gPos.clone().addScaledVector(dir, 1.6).setY(.95); H.laserLock = null; }
+  else if (lz) { const fs = free(); let zs = 0; fs.forEach(p => zs += p.pos ? p.pos.z : START); const z = fs.length ? zs / fs.length : 12, lt = (tn - H.look0) / 1000;
     const tgt = new THREE.Vector3(Math.sin(lt * 1.7) * halfW(clamp((START - z) / (START - CUT_Z), 0, 1)) * .6, .05, z + Math.sin(lt * 2.9) * 1.5);
     if (H.laserLock && tn - H.laserLockT < 900) tgt.copy(H.laserLock).setY(.6);
     H.laserAt = H.laserAt && tn - H.look0 > 60 ? H.laserAt.lerp(tgt, Math.min(1, dt * 9)) : tgt.clone();
     G.userData.eyes.forEach((e, i) => { const a = new THREE.Vector3(); e.getWorldPosition(a); const L = H.lasers[i], d = H.laserAt.clone().sub(a), len = d.length();
-      L.position.copy(a).addScaledVector(d, .5); L.scale.set(1, len, 1); L.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); L.material.opacity = .65 + Math.sin(tn / 30) * .2; });
+      if (!lz) return; L.position.copy(a).addScaledVector(d, .5); L.scale.set(1, len, 1); L.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); L.material.opacity = .65 + Math.sin(tn / 30) * .2; });
     H.laserDot.position.copy(H.laserAt); H.laserDot.scale.setScalar(2 + Math.sin(tn / 50) * .4); }
   // 등불이 깜빡깜빡, 안개가 흘러가요
   const dim = 1 - (H.zoom || 0) * .8; // 귀신이 볼 때는 등불이 점점 꺼져 가요
@@ -1126,7 +1146,7 @@ function connect() {
     error(type) { lost(type === 'peer-unavailable' ? `방 번호 ${ROOM}을(를) 찾을 수 없어요. 선생님 화면이 켜져 있는지 확인해요.` : type === 'timeout' ? '연결이 너무 오래 걸려요. 와이파이를 확인하고 다시 해 봐요.' : '연결에 문제가 생겼어요.'); }
   });
 }
-function lost(msg) { setStatus(msg, ''); $('#retryBtn').hidden = false; $('#play').className = 'view wait'; $('#walkBtn').hidden = true; $('#sideRow').hidden = true; $('#cutBtn').hidden = true; $('#poseBox').hidden = true; $('#spookBtn').hidden = true; }
+function lost(msg) { setStatus(msg, ''); $('#retryBtn').hidden = false; $('#play').className = 'view wait'; $('#walkBtn').hidden = true; $('#duckBtn').hidden = true; $('#sideRow').hidden = true; $('#cutBtn').hidden = true; $('#poseBox').hidden = true; $('#spookBtn').hidden = true; }
 $('#retryBtn').onclick = () => connect();
 function setStatus(a, b) { const s = $('#status'); s.textContent = a; if (b) { const sm = document.createElement('small'); sm.textContent = b; s.append(sm); } }
 let prevMd = '', prevCh = false, prevOut = false;
@@ -1146,7 +1166,9 @@ function onState(m) {
   const play = m.ph === 'play', md = m.md;
   const cls = !play ? (m.ph === 'win' ? 'done' : 'wait') : m.out ? 'out' : m.ch ? 'chain' : md === 'run' ? 'run' : md === 'sleep' ? 'sleep' : md === 'cmd' ? 'cmd' : md === 'look' && m.st === 5 && !m.ib ? 'safe' : md === 'look' || md === 'stop' || md === 'steps' ? 'look' : '';
   $('#play').className = 'view ' + cls;
-  const canWalk = play && !m.ch && !m.out && !m.cut && (md === 'count' || md === 'look' || md === 'run' || md === 'sleep');
+  const showDuck = play && m.dk && !m.ch && !m.out;
+  const canWalk = play && !m.ch && !m.out && !m.cut && !showDuck && (md === 'count' || md === 'look' || md === 'run' || md === 'sleep');
+  $('#duckBtn').hidden = !showDuck; if (!showDuck && P.duck) setDuck(false);
   showPoses(play && md === 'cmd' && !m.ch && !m.out ? m.ck : '', m.an);
   const sb = $('#spookBtn'); sb.hidden = !(play && m.ch && (md === 'count' || md === 'sleep')); sb.disabled = !m.sp;
   $('#walkBtn').hidden = !canWalk; $('#sideRow').hidden = !canWalk; $('#cutBtn').hidden = !(play && m.cut);
@@ -1161,6 +1183,7 @@ function onState(m) {
   else if (md === 'ready') setStatus(['', '1판', '2판 🥱 졸린 귀신', '3판 💃 따라 하기', '4판 🎁 보물 상자', '5판 👹 대왕 귀신'][m.st] || '준비~', '곧 시작해요');
   else if (md === 'sleep') setStatus('귀신이 졸아요! 🥱', '지금 꾹 눌러 마구 달려요!');
   else if (md === 'cmd') setStatus(m.an ? '눌렀어요!' : m.ck === 'dance' ? '춤춰요! 마구 눌러요!' : '귀신이 시킨 걸 눌러요!', '큰 화면을 봐요');
+  else if (showDuck) setStatus(P.duck ? '🙇 숙였어요! 버티기!' : m.nr ? '⚠️ 레이저가 온다! 앉아!' : '🔴 레이저! 앉기 버튼 꾹!', '손을 떼면 다시 일어나요');
   else if (md === 'look' && m.st === 5) setStatus(m.ib ? '빨간 눈빛 안이야! 멈춰!' : '눈빛 밖이야! 살금살금~', m.ib ? '절대 움직이지 마요!' : '빛이 오기 전에 움직여요');
   else if (md === 'run') setStatus('도망쳐!!', '버튼을 꾹 눌러요');
   else if (md === 'stop') setStatus('멈춰!', '이제 움직일 수 없어요');
@@ -1187,6 +1210,10 @@ wb.addEventListener('pointermove', e => { if (!P || !P.on) return; const dx = e.
 for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) wb.addEventListener(ev, () => { setOn(false); setSx(0); });
 wb.addEventListener('contextmenu', e => e.preventDefault());
 $('#cutBtn').onclick = () => { if (P && P.net) P.net.send({t:'cut'}); };
+// 레이저 피하기: 앉기 버튼을 꾹 누르고 있어요
+const setDuck = on => { if (!P || !!P.duck === on) return; P.duck = on; $('#duckBtn').classList.toggle('on', on); if (P.net) P.net.send({t:'duck', on}); };
+{ const db = $('#duckBtn'); db.addEventListener('pointerdown', e => { e.preventDefault(); try { db.setPointerCapture(e.pointerId); } catch (_) {} setDuck(true); });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) db.addEventListener(ev, () => setDuck(false)); db.addEventListener('contextmenu', e => e.preventDefault()); }
 $('#spookBtn').onclick = () => { if (P && P.net) { P.net.send({t:'spook'}); $('#spookBtn').disabled = true; } };
 // 따라 하기 버튼: 매번 순서를 섞어요
 let poseK = null;
