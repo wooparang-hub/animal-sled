@@ -1013,11 +1013,11 @@ function makeMission(kind) {
   for (const f of H.items || []) H.S.remove(f.mesh);
   H.items = []; H.mission = kind; H.mDone = false; $('#mission').hidden = true; $('#mission').classList.remove('done');
   if (!kind) return;
-  const n = Math.min(12, 6 + Math.round(list().length / 3));
+  const n = Math.min(6, 3 + Math.round(list().length / 8)); // 부적은 조금만 (3~6장), 마당 가장자리에 흩어져요
   H.mGoal = n; H.mGot = 0; // 다 주우면 귀신 걸음이 1걸음까지 줄어요
   const paper = new THREE.MeshStandardMaterial({color:0xffd84a, emissive:0x806010, side:THREE.DoubleSide}), ink = new THREE.MeshBasicMaterial({color:0xc0201a, side:THREE.DoubleSide});
   for (let i = 0; i < n; i++) {
-    const t = rnd(.1, .88), w = new THREE.Group(); w.position.set(rnd(-.85, .85) * halfW(t), 0, lerp(START, CUT_Z, t));
+    const t = rnd(.25, .9), w = new THREE.Group(); w.position.set((Math.random() < .5 ? -1 : 1) * rnd(.45, .95) * halfW(t), 0, lerp(START, CUT_Z, t));
     { // 노란 부적
       const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.PlaneGeometry(.5, .9), paper));
       for (const [y, h] of [[.25, .06], [0, .3], [-.28, .06]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(.08, h), ink); m.position.set(0, y, .01); g.add(m); }
