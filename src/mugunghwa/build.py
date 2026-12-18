@@ -14,7 +14,7 @@ for k in ['female-a', 'female-b', 'female-c', 'female-d', 'female-e', 'female-f'
 assert s.count('/*KID_DATA*/null') == 1
 s = s.replace('/*KID_DATA*/null', json.dumps(kids))
 # 귀신 목소리도 파일 안에 넣어요
-for k in ['normal', 'slow', 'slowfast', 'quick', 'drag', 'stop', 's1', 's2', 's3', 's4', 'run', 'got', 'miss', 'sit', 'hands', 'jump', 'dance', 'yawn', 'wake', 'boss']:
+for k in ['normal', 'slow', 'slowfast', 'quick', 'drag', 'stop', 's1', 's2', 's3', 's4', 's5', 'run', 'got', 'miss', 'sit', 'hands', 'jump', 'dance', 'yawn', 'wake', 'boss']:
     tag = f"'voice/v_{k}.mp3'"
     assert s.count(tag) == 1, tag
     s = s.replace(tag, "'data:audio/mpeg;base64," + base64.b64encode(open(f'voice/v_{k}.mp3', 'rb').read()).decode() + "'")
