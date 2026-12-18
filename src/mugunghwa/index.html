@@ -536,7 +536,16 @@ function startHost() {
   renderCtrl(); renderLobby();
   loadKids().then(() => { for (const p of H.players.values()) rebuildKid(p); });
   let last = now();
-  const loop = () => { const tn = now(), dt = Math.min(.05, (tn - last) / 1000); last = tn; update(dt, tn); render(dt, tn); requestAnimationFrame(loop); };
+  // ⚙ 화면이 버벅이면 저절로 그래픽을 낮춰요 (느린 교실 컴퓨터에서도 입장·앉기가 바로 되게)
+  let fN = 0, fT = now(), q = 3;
+  const lower = () => { q--; const R = H.R;
+    if (q === 2) { H.moon.castShadow = false; R.setPixelRatio(1); }
+    if (q === 1) { (H.heavy || []).forEach(o => { o.visible = false; }); R.setPixelRatio(.8); }
+    if (q === 0) R.setPixelRatio(.6);
+    dispatchEvent(new Event('resize')); };
+  const loop = () => { const tn = now(), dt = Math.min(.05, (tn - last) / 1000); last = tn; update(dt, tn); render(dt, tn);
+    fN++; if (tn - fT > 2500) { const f = fN * 1000 / (tn - fT); fN = 0; fT = tn; if (f < 40 && q > 0 && !document.hidden) lower(); }
+    requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
 }
 
@@ -544,7 +553,7 @@ function startHost() {
 function buildWorld() {
   const cv = $('#cv');
   const R = new THREE.WebGLRenderer({canvas:cv, antialias:true});
-  R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+  R.setPixelRatio(Math.min(1.25, devicePixelRatio || 1)); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
   R.outputEncoding = THREE.sRGBEncoding; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.25;
   const S = new THREE.Scene(); S.fog = new THREE.Fog(0x0c0306, 34, 105); // 가까운 마당은 또렷, 먼 곳은 어둠 속으로
   const cam = new THREE.PerspectiveCamera(50, 1, .1, 300);
@@ -558,7 +567,7 @@ function buildWorld() {
   H.hemi = new THREE.HemisphereLight(0x6a5a8a, 0x0a1208, .38); S.add(H.hemi); // 번개 칠 때 번쩍 밝아져요
   const coldRim = new THREE.DirectionalLight(0x7aa0ff, .45); coldRim.position.set(10, 14, -30); S.add(coldRim); // 뒤에서 비추는 차가운 달빛 (귀신 윤곽이 서늘하게)
   const moon = new THREE.DirectionalLight(0xff9a80, .55); moon.position.set(-12, 26, 18); moon.castShadow = true;
-  moon.shadow.mapSize.set(2048, 2048); Object.assign(moon.shadow.camera, {left:-30, right:30, top:30, bottom:-30, near:1, far:80}); S.add(moon);
+  H.moon = moon; moon.shadow.mapSize.set(1024, 1024); Object.assign(moon.shadow.camera, {left:-30, right:30, top:30, bottom:-30, near:1, far:80}); S.add(moon);
   const glowTex = (inner, outer) => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, inner); gr.addColorStop(1, outer); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); };
   // 흙바닥 무늬 (자갈·얼룩)
   const dirtTex = (base, dots, n, rep) => { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = base; x.fillRect(0, 0, 256, 256);
@@ -591,19 +600,18 @@ function buildWorld() {
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals(); return geo; });
   const leafM = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.9, flatShading:true});
   // 🏔 진짜 같은 산맥 두 겹 (뒤는 높고 흐릿, 앞은 낮고 숲이 덮인 능선)
+  const rangeH = (x, z, d, hMax, seed) => { const back = (d / 2 - z) / d, env = Math.pow(Math.min(1, back * 1.6), 1.3) * (.55 + .45 * fbm(x * .012 + seed, seed, 3)); return hMax * env * (.25 + .75 * ridge(x * .018 + seed, z * .025 + seed)); };
   const range = (z0, w, d, hMax, cTop, cLow, seed, segX) => { const geo = new THREE.PlaneGeometry(w, d, segX, 40); geo.rotateX(-Math.PI / 2); const ps = geo.attributes.position, col = [], ct = new THREE.Color(cTop), cl = new THREE.Color(cLow), cc = new THREE.Color();
     for (let i = 0; i < ps.count; i++) { const x = ps.getX(i), z = ps.getZ(i), back = (d / 2 - z) / d; // 0=앞 가장자리, 1=뒤
-      const env = Math.pow(Math.min(1, back * 1.6), 1.3) * (.55 + .45 * fbm(x * .012 + seed, seed, 3));
-      const h = hMax * env * (.25 + .75 * ridge(x * .018 + seed, z * .025 + seed)); ps.setY(i, h);
+      const h = rangeH(x, z, d, hMax, seed); ps.setY(i, h);
       const k = Math.min(1, h / hMax * 1.4); cc.copy(cl).lerp(ct, k).multiplyScalar(.85 + hsh(x * 3, z * 3) * .3); col.push(cc.r, cc.g, cc.b); }
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
     const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({vertexColors:true, roughness:1, flatShading:true, fog:false})); m.position.set(0, -.5, z0); S.add(m); return m; };
   range(-150, 520, 70, 62, 0x3a1822, 0x10060a, 3.1, 220); // 먼 산 (붉은 하늘빛을 받아 보랏빛)
   const nearR = range(-95, 420, 50, 26, 0x1a2418, 0x0a0c08, 9.7, 200); // 가까운 산 (어두운 숲빛)
   // 가까운 산등성이를 덮은 소나무 실루엣
-  { const pc = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 3, 6), new THREE.MeshStandardMaterial({color:0x0c140c, roughness:1, fog:false}), 900), d = new THREE.Object3D(), rc = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0); let n = 0;
-    nearR.updateMatrixWorld();
-    for (let i = 0; i < 2400 && n < 900; i++) { const x = rnd(-200, 200), z = rnd(-118, -82); rc.set(new THREE.Vector3(x, 200, z), dn); const hit = rc.intersectObject(nearR)[0]; if (!hit || hit.point.y < 1.5) continue;
+  { const pc = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 3, 6), new THREE.MeshStandardMaterial({color:0x0c140c, roughness:1, fog:false}), 900), d = new THREE.Object3D(); let n = 0;
+    for (let i = 0; i < 2400 && n < 900; i++) { const x = rnd(-200, 200), z = rnd(-118, -82), hy = rangeH(x, z + 95, 50, 26, 9.7) - .5; if (hy < 1.5) continue; const hit = {point:{y:hy}};
       const sc = rnd(.8, 1.6); d.position.set(x, hit.point.y + 1.2 * sc, z); d.scale.set(sc * .9, sc, sc * .9); d.rotation.y = rnd(0, 3); d.updateMatrix(); pc.setMatrixAt(n++, d.matrix); }
     pc.count = n; S.add(pc); }
   // 🌲 마당 밖 숲: 소나무와 활엽수 (안개 속으로 어둑하게)
@@ -612,11 +620,13 @@ function buildWorld() {
     const pines = spots.filter((_, i) => i % 3), broad = spots.filter((_, i) => !(i % 3));
     const trM = mat(0x2a1a12, {roughness:1}), tierM = new THREE.MeshStandardMaterial({color:0x14241a, roughness:.95, flatShading:true});
     const tierGeo = (() => { const g = new THREE.ConeGeometry(1, 1.4, 9, 2), ps = g.attributes.position; for (let i = 0; i < ps.count; i++) { const y = ps.getY(i); if (y < 0) { const a = Math.atan2(ps.getZ(i), ps.getX(i)); const k = 1 + Math.sin(a * 9) * .12; ps.setX(i, ps.getX(i) * k); ps.setZ(i, ps.getZ(i) * k); ps.setY(i, y - .15 * hsh(a, 1)); } } g.computeVertexNormals(); return g; })();
+    const leafI = leafGeo.map(gg => { const L = new THREE.InstancedMesh(gg, leafM, broad.length + 2); L.count = 0; return L; });
     const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(.18, .32, 1, 7), trM, spots.length), tiers = new THREE.InstancedMesh(tierGeo, tierM, pines.length * 5), d = new THREE.Object3D(); let ti = 0;
     spots.forEach(([x, z], i) => { const hgt = rnd(7, 13), pine = i % 3; d.position.set(x, hgt * (pine ? .2 : .35), z); d.rotation.set(0, rnd(0, 3), 0); d.scale.set(1.3, hgt * (pine ? .4 : .7), 1.3); d.updateMatrix(); trunks.setMatrixAt(i, d.matrix);
       if (pine) for (let k = 0; k < 5; k++) { const w = (1 - k / 6) * hgt * .28; d.position.set(x, hgt * (.25 + k * .15), z); d.rotation.set(rnd(-.05, .05), rnd(0, 3), rnd(-.05, .05)); d.scale.set(w, hgt * .17, w); d.updateMatrix(); tiers.setMatrixAt(ti++, d.matrix); }
-      else for (let k = 0; k < 5; k++) { const c = new THREE.Mesh(leafGeo[(i + k) % 5], leafM), sc = hgt * rnd(.2, .3); c.scale.setScalar(sc); c.position.set(x + rnd(-1.5, 1.5) * hgt / 9, hgt * rnd(.62, .9), z + rnd(-1.5, 1.5) * hgt / 9); c.rotation.y = rnd(0, 6); S.add(c); } });
-    trunks.castShadow = tiers.castShadow = true; S.add(trunks, tiers); }
+      else for (let k = 0; k < 5; k++) { const sc = hgt * rnd(.2, .3); d.scale.setScalar(sc); d.position.set(x + rnd(-1.5, 1.5) * hgt / 9, hgt * rnd(.62, .9), z + rnd(-1.5, 1.5) * hgt / 9); d.rotation.set(0, rnd(0, 6), 0); d.updateMatrix(); const L = leafI[k]; L.setMatrixAt(L.count++, d.matrix); } });
+    leafI.forEach(L => { L.instanceMatrix.needsUpdate = true; S.add(L); }); H.heavy = (H.heavy || []).concat(leafI);
+    S.add(trunks, tiers); }
   // 기와집 두 채
   const house = (x, z, ry) => { const g = new THREE.Group();
     const wall = new THREE.Mesh(new THREE.BoxGeometry(12, 3.4, 5), mat(0x3a2a22)); wall.position.y = 1.7; wall.castShadow = wall.receiveShadow = true; g.add(wall);
@@ -720,7 +730,7 @@ function buildWorld() {
   // 귀신
   // 👻 귀신 5명: 처녀귀신 · 몽달귀신 · 저승사자 · 구미호 · 도깨비 대왕. 다 같이 "무궁화 꽃이…" 하고 돌아봐요. 봉인하면 하나씩 사라져요
   H.ghosts = ['maiden', 'mongdal', 'saja', 'gumiho', 'dokkaebi'].map((k, i) => { const g = makeGhost(k); g.scale.setScalar(i ? 1.3 : 1.5); g.position.set(SLOT[i] || 0, .25, i ? -1 : 0); S.add(g); return g; });
-  H.cur = 0; H.ghost = H.ghosts[0];
+  H.cur = 0; H.ghost = H.ghosts[0]; H.heavy = (H.heavy || []).concat(...H.ghosts.map(g => g.userData.heavy || []));
   H.gPos = new THREE.Vector3(); H.gFace = Math.PI; H.gFaceT = Math.PI;
   // 네 걸음 손 닿는 범위 (빨간 원)
   H.reachRing = new THREE.Mesh(new THREE.RingGeometry(REACH - .12, REACH, 48), new THREE.MeshBasicMaterial({color:0xff3020, transparent:true, opacity:.8, side:THREE.DoubleSide}));
@@ -761,7 +771,7 @@ const ghostFireMat = (col, mode, seed, op) => new THREE.ShaderMaterial({transpar
   fragmentShader:`uniform float t,mode,seed,op;uniform vec3 col;varying vec2 vUv;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-float fb(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*n(p);p*=2.07;a*=.5;}return s;}
+float fb(vec2 p){float s=0.,a=.5;for(int i=0;i<3;i++){s+=a*n(p);p*=2.07;a*=.5;}return s;}
 void main(){vec2 uv=vUv;float tt=t+seed*7.;float a;float hot;
  if(mode<.5){ // 몸을 감싼 혼불
   float x=(uv.x-.5)*2.,y=uv.y;float q=fb(vec2(uv.x*3.+seed,y*2.2-tt*.9));float r=fb(vec2(uv.x*6.-seed,y*4.5-tt*1.9));
@@ -882,7 +892,7 @@ function makeGhost(kind) {
     for (let i = 0; i < 64; i++) { const a = i / 64 * Math.PI * 2 + rnd(-.04, .04), front = Math.cos(a) > .5, mid = front && Math.abs(Math.sin(a)) < .28;
       const len = front ? (mid ? rnd(.5, .9) : rnd(1.1, 1.7)) : rnd(1.8, 2.6), r0 = .37, pts = [];
       for (let k = 0; k <= 6; k++) { const u = k / 6, rr = r0 + .02 + u * (front ? 0 : .1) + Math.sin(u * 5 + i) * .025; pts.push(new THREE.Vector3(Math.sin(a) * rr + Math.sin(u * 7 + i * .7) * .04, .3 - u * (len + .3) + (k === 0 ? .1 : 0), Math.cos(a) * rr * (front ? 1.02 : 1))); }
-      const st = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, rnd(.018, .032), 4), hm); st.castShadow = true;
+      const st = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 6, rnd(.018, .032), 3), hm);
       const piv = new THREE.Group(); piv.position.y = .3; st.position.y = -.3; piv.add(st); head.add(piv); g.userData.hair.push(piv); } }
   // 👻 아래쪽은 연기처럼 흐려지는 꼬리 (발이 없어요)
   { const c = document.createElement('canvas'); c.width = 4; c.height = 64; const x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, '#fff'); gr.addColorStop(1, '#000'); x.fillStyle = gr; x.fillRect(0, 0, 4, 64);
@@ -922,7 +932,7 @@ function makeGhost(kind) {
   const fc = GHOST_FIRE_COL[kind], fop = kind === 'saja' ? .7 : kind === 'maiden' ? .35 : .45, aura = new THREE.Group(); aura.position.y = 1.7;
   for (let i = 0; i < 3; i++) { const f = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 5.6), ghostFireMat(fc, 0, i * 1.7 + kind.length, fop)); f.rotation.y = i * Math.PI / 3; aura.add(f); }
   // 몸에서 피어올라 흩어지는 혼의 실
-  for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, st = new THREE.Mesh(new THREE.PlaneGeometry(.7, rnd(3, 4.5)), ghostFireMat(fc, 1, i * 3.1 + kind.length, fop * 1.3)); st.position.set(Math.sin(a) * rnd(.7, 1.1), rnd(1.6, 2.4), Math.cos(a) * rnd(.6, 1)); st.rotation.y = a; aura.add(st); }
+  for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2, st = new THREE.Mesh(new THREE.PlaneGeometry(.7, rnd(3, 4.5)), ghostFireMat(fc, 1, i * 3.1 + kind.length, fop * 1.3)); st.position.set(Math.sin(a) * rnd(.7, 1.1), rnd(1.6, 2.4), Math.cos(a) * rnd(.6, 1)); st.rotation.y = a; aura.add(st); (g.userData.heavy = g.userData.heavy || []).push(st); }
   g.add(aura); g.userData.aura = aura;
   // 눈에서 번뜩이는 빛 (가로로 길게 번지는 안광)
   const flareTex = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 32; const x = c.getContext('2d'), gr = x.createRadialGradient(64, 16, 0, 64, 16, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.12, 'rgba(255,255,255,.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 32); return new THREE.CanvasTexture(c); })();
