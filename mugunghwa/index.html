@@ -4884,7 +4884,8 @@ const playing = () => H.phase === 'play' && (H.mode === 'count' || H.mode === 'l
 const canCut = p => playing() && p.chain < 0 && !p.out && p.t >= .999 && H.chain.length > 0;
 function sync(p, force) {
   if (p.bot || !p.conn) return;
-  const m = {t:'s', ph:H.phase, md:H.mode, x:Math.round(clamp(p.t, 0, 1) * 100) / 100, ch:p.chain >= 0, out:p.out, cut:canCut(p), n:H.players.size, name:p.name, cuts:p.cuts, cn:p.caughtN, saves:p.saves, sn:H.chain.length, st:H.stage || 1, ck:H.cmd ? H.cmd.k : '', an:p.ans || '', sh:!!p.shield, ib:H.mode === 'look' && inBeam(p), dk:!!H.duck && H.mode === 'look', nr:!!H.duck && H.mode === 'look' && laserNear(p) < .3, dn:!!p.duck, sp:p.chain >= 0 && now() >= (p.spookT || 0), fl:p.stars || 0, ms:H.mission || '', mg:(H.mGot || 0) + '/' + (H.mGoal || 0), md2:!!H.mDone, stp:H.steps || 3, pk:!!H.peek};
+  const pkMe = !!H.peek && H.peek.tgt === p && H.mode === 'count';
+  const m = {t:'s', ph:H.phase, md:H.mode, x:Math.round(clamp(p.t, 0, 1) * 100) / 100, ch:p.chain >= 0, out:p.out, cut:canCut(p), n:H.players.size, name:p.name, cuts:p.cuts, cn:p.caughtN, saves:p.saves, sn:H.chain.length, st:H.stage || 1, ck:H.cmd ? H.cmd.k : '', an:p.ans || '', sh:!!p.shield, ib:H.mode === 'look' && inBeam(p), dk:(!!H.duck && H.mode === 'look') || pkMe, nr:!!H.duck && H.mode === 'look' && laserNear(p) < .3, dn:!!p.duck, sp:p.chain >= 0 && now() >= (p.spookT || 0), fl:p.stars || 0, ms:H.mission || '', mg:(H.mGot || 0) + '/' + (H.mGoal || 0), md2:!!H.mDone, stp:H.steps || 3, pk:pkMe};
   const k = JSON.stringify(m); if (!force && k === p.last && now() - p.lastT < 1000) return;
   p.last = k; p.lastT = now(); H.net.send(p.conn, m);
 }
@@ -4974,11 +4975,13 @@ function count() {
   };
   later(450, step);
 }
-// 👀 기다리던 귀신이 몰래 돌아봐요. 처음 잠깐은 봐주고, 그다음 움직이면 잡혀요
-const PEEK_MS = 1700;
+// 👀 기다리던 귀신이 몰래 돌아봐서 아이 한 명을 레이저로 겨눠요. 그 아이는 폰에서 앉기!
+const PEEK_MS = 2200, PEEK_FIRE = 1300; // 겨누기 1.3초 → 발사 (그때 앉아 있어야 살아요)
 function peek(i) {
   if (H.phase !== 'play' || H.mode !== 'count') return;
-  H.peek = {i, t0:now()}; H.shake = .25; sfx.turn(); big('👀 ' + (n => n + ((n.charCodeAt(n.length - 1) - 0xac00) % 28 ? '이' : '가'))(GHOST_NAME[H.ghosts[i].userData.kind][0]) + ' 몰래 봤다! 멈춰!', true); syncAll(true);
+  const fs = free().filter(p => !canCut(p)); if (!fs.length) return; const tgt = pick(fs); tgt.duck = false;
+  H.peek = {i, t0:now(), tgt}; H.shake = .25; sfx.turn(); later(PEEK_FIRE, () => { if (H.peek && H.peek.tgt === tgt) sfx.laser(); });
+  big('👀 ' + tgt.name + ' 앉아!', true); cap('뒤 귀신이 몰래 ' + tgt.name + ((tgt.name.charCodeAt(tgt.name.length - 1) - 0xac00) % 28 > 0 ? '을' : '를') + ' 노려요! 레이저 전에 앉기 버튼!'); syncAll(true);
   later(PEEK_MS, () => { if (H.peek && H.peek.i === i) { H.peek = null; big(''); syncAll(true); } });
 }
 // 🥱 졸린 귀신: 졸 때는 빨리 달릴 수 있어요. 그러다 "앗! 깼다!"
@@ -5206,9 +5209,9 @@ function update(dt, tn) {
     if (p.chain < 0 && !p.out && H.phase === 'play' && (playing() || H.mode === 'run') && p.sx) p.x += p.sx * (H.mode === 'sleep' || H.mode === 'run' ? 7 : 5) * dt;
     if (p.chain < 0) { const hw = halfW(p.t); p.x = clamp(p.x, -hw, hw); }
     p.mv = (Math.abs(p.t - t0) + Math.abs(p.x - x0) / 21) / Math.max(dt, .001);
-    if (H.peek && tn - H.peek.t0 > GRACE + 100 && p.chain < 0 && !p.out && p.mv > MOVED && tn > (p.safeT || 0)) caught(p, '몰래 보는 귀신한테 걸렸다!');
     if (judge && p.chain < 0 && !p.out && p.mv > MOVED && tn > (p.safeT || 0) && (!H.boss || inBeam(p))) caught(p, H.boss ? '눈빛에 걸렸다!' : '');
   }
+  if (H.peek && tn - H.peek.t0 > PEEK_FIRE) { const q = H.peek.tgt; if (q.chain < 0 && !q.out && !q.duck && tn > (q.safeT || 0)) { H.peek.hit = true; caught(q, '레이저에 맞았다!'); } }
   if (H.phase === 'play') for (const p of free()) { if (!p.pos) continue;
     for (const b of H.boxes) if (!b.open && Math.hypot(p.pos.x - b.mesh.position.x, p.pos.z - b.mesh.position.z) < 1.1) openBox(b, p);
     if (H.mode !== 'stop' && H.mode !== 'steps') for (const f of H.items) if (!f.got && Math.hypot(p.pos.x - f.mesh.position.x, p.pos.z - f.mesh.position.z) < 1.1) missionItem(f, p); }
@@ -5223,7 +5226,8 @@ function botThink(p, tn) {
   if (H.mode === 'run') { if (!p.runT) p.runT = tn + rnd(0, 900); p.on = tn > p.runT && Math.random() < .97; return; }
   p.runT = 0;
   if (canCut(p)) { if (!p.cutT) p.cutT = tn + rnd(500, 2000); if (tn > p.cutT) { p.cutT = 0; cut(p); } return; }
-  if (H.mode === 'count' && H.peek) { if (!p.reactT) p.reactT = tn + (Math.random() < .15 ? rnd(500, 800) : rnd(0, 200)); if (tn > p.reactT) { p.on = false; p.sx = 0; } return; }
+  if (H.mode === 'count' && H.peek && H.peek.tgt === p) { p.on = false; p.sx = 0; if (!p.peekT) { p.peekT = tn + rnd(300, 900); p.peekOk = Math.random() < .8; } if (tn > p.peekT && p.peekOk) p.duck = true; return; }
+  if (p.peekT && (!H.peek || H.peek.tgt !== p)) { p.peekT = 0; p.duck = false; }
   if (H.mode === 'count') { p.reactT = 0; if (!p.nextT || tn > p.nextT) { p.on = Math.random() < .8; p.sx = Math.random() < .35 ? pick([-1, 1]) : 0; p.nextT = tn + rnd(200, 700); } }
   else if (H.mode === 'look') { if (H.duck) p.duck = p.duckSkill ? laserNear(p) < .4 : laserNear(p) < .08; if (!p.reactT) p.reactT = tn + (Math.random() < .1 ? rnd(500, 800) : rnd(0, 150)); if (tn > p.reactT) { p.on = false; p.sx = 0; } }
   else p.on = false;
@@ -5309,6 +5313,12 @@ function render(dt, tn) {
     H.laserAt = H.gPos.clone().addScaledVector(dir, 1.5).setY(.95); H.laserLock = null;
     const e0 = new THREE.Vector3(), e1 = new THREE.Vector3(); G.userData.eyes[0].getWorldPosition(e0); G.userData.eyes[1].getWorldPosition(e1); e0.add(e1).multiplyScalar(.5);
     const L = H.lasers[0], d = H.laserAt.clone().sub(e0), len = d.length(); L.position.copy(e0).addScaledVector(d, .5); L.scale.set(1, len, 1); L.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); L.material.opacity = .9; }
+  // 👀 몰래 보는 귀신의 레이저: 겨눌 때는 가늘게 깜빡, 발사하면 굵게!
+  if (H.peek && H.peek.tgt.pos && H.mode === 'count') { const pg = H.ghosts[H.peek.i], q = H.peek.tgt, fire = tn - H.peek.t0 > PEEK_FIRE;
+    const e0 = new THREE.Vector3(), e1 = new THREE.Vector3(); pg.userData.eyes[0].getWorldPosition(e0); pg.userData.eyes[1].getWorldPosition(e1); e0.add(e1).multiplyScalar(.5);
+    const to = q.pos.clone().setY(q.duck && fire ? 1.6 : .9), L = H.lasers[1], d = to.sub(e0), len = d.length();
+    L.visible = fire || Math.sin(tn / 60) > -.3; L.position.copy(e0).addScaledVector(d, .5); L.scale.set(fire ? 5 : 2, len, fire ? 5 : 2); L.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); L.material.opacity = fire ? 1 : .7;
+    if (q.ring) q.ring.material.color.setHex(Math.sin(tn / 70) > 0 ? 0xff2010 : 0xffe040); }
   // 등불이 깜빡깜빡, 안개가 흘러가요
   const dim = (1 - (H.zoom || 0) * .8) * 1; // 귀신이 볼 때는 등불이 점점 꺼져 가요
   for (const l of H.lamps) l.intensity = (.65 + Math.sin(t * 13 + l.position.z) * .08 + (Math.random() < .02 ? -.4 : 0)) * dim;
@@ -5417,6 +5427,7 @@ function onState(m) {
   else if (md === 'ready') setStatus(['', '1판', '2판 🥱 졸린 귀신', '3판 💃 따라 하기', '4판 🎁 보물 상자', '5판 👹 대왕 귀신'][m.st] || '준비~', '곧 시작해요');
   else if (md === 'sleep') setStatus('귀신이 졸아요! 🥱', '지금 꾹 눌러 마구 달려요!');
   else if (md === 'cmd') setStatus(m.an ? '눌렀어요!' : m.ck === 'dance' ? '춤춰요! 마구 눌러요!' : '귀신이 시킨 걸 눌러요!', '큰 화면을 봐요');
+  else if (showDuck && m.pk) setStatus(P.duck ? '🙇 숙였어요! 버티기!' : '⚠️ 너를 노린다! 앉아!', '앉기 버튼을 꾹 눌러요');
   else if (showDuck) setStatus(P.duck ? '🙇 숙였어요! 버티기!' : m.nr ? '⚠️ 레이저가 온다! 앉아!' : '🔴 레이저! 앉기 버튼 꾹!', '손을 떼면 다시 일어나요');
   else if (md === 'look' && m.st === 5) setStatus(m.ib ? '빨간 눈빛 안이야! 멈춰!' : '눈빛 밖이야! 살금살금~', m.ib ? '절대 움직이지 마요!' : '빛이 오기 전에 움직여요');
   else if (md === 'run') setStatus('도망쳐!!', '버튼을 꾹 눌러요');
@@ -5424,7 +5435,6 @@ function onState(m) {
   else if (md === 'stop') setStatus('멈춰!', '이제 움직일 수 없어요');
   else if (md === 'steps') setStatus('귀신이 다가와요…', `${m.stp}걸음 안에 닿으면 끝!`);
   else if (md === 'look') setStatus('귀신이 보고 있어!', '절대 움직이지 마요!');
-  else if (md === 'count' && m.pk) setStatus('👀 뒤 귀신이 몰래 봐요!', '멈춰요! 손을 떼요!');
   else if (m.sh && md === 'count') setStatus('🧥 투명 망토가 있어요!', '한 번은 안 잡혀요');
   else if (m.x >= .999) setStatus('귀신 바로 앞!', '붙잡힌 친구가 생기면 끊을 수 있어요');
   else setStatus('지금이에요!', m.md2 ? '🎉 우리 반 미션 성공!' : m.ms === 'charm' ? `🔥 부적을 주워 귀신을 봉인해요 (반 전체 ${m.mg})` : '꾹 누르고 걸어요');
