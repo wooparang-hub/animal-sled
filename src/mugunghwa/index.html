@@ -576,9 +576,9 @@ function buildWorld() {
   for (let i = 0; i < 45; i++) { const pm = new THREE.Mesh(new THREE.CircleGeometry(.09, 6), petM); pm.scale.y = .6; pm.position.set(rnd(-22, 22), rnd(0, 10), rnd(-6, 30)); pm.userData = {s:rnd(.4, .9), w:rnd(0, 9)}; S.add(pm); H.petals.push(pm); }
   H.flies = mk(70, 0xbff0ff, .22); H.embers = mk(60, 0xff3020, .16);
   // 귀신
-  H.ghost = makeGhost(); H.ghost.scale.setScalar(1.5); H.ghost.position.set(0, 0, 0); S.add(H.ghost);
-  // 👻 기다리는 귀신 4명: 다 같이 "무궁화 꽃이…" 하고 돌아봐요. 하나 봉인할 때마다 하나씩 사라져요
-  H.extras = [-3.4, 3.4, -6.8, 6.8].map(x => { const g = makeGhost(); g.scale.setScalar(1.3); g.position.set(x, .25, -1); S.add(g); return g; }); H.shown = 4;
+  // 👻 귀신 5명: 처녀귀신 · 몽달귀신 · 저승사자 · 구미호 · 도깨비 대왕. 다 같이 "무궁화 꽃이…" 하고 돌아봐요. 봉인하면 하나씩 사라져요
+  H.ghosts = ['maiden', 'mongdal', 'saja', 'gumiho', 'dokkaebi'].map((k, i) => { const g = makeGhost(k); g.scale.setScalar(i ? 1.3 : 1.5); g.position.set(SLOT[i] || 0, .25, i ? -1 : 0); S.add(g); return g; });
+  H.cur = 0; H.ghost = H.ghosts[0];
   H.gPos = new THREE.Vector3(); H.gFace = Math.PI; H.gFaceT = Math.PI;
   // 네 걸음 손 닿는 범위 (빨간 원)
   H.reachRing = new THREE.Mesh(new THREE.RingGeometry(REACH - .12, REACH, 48), new THREE.MeshBasicMaterial({color:0xff3020, transparent:true, opacity:.8, side:THREE.DoubleSide}));
@@ -599,11 +599,14 @@ function buildWorld() {
   const rs = () => { const w = cv.clientWidth, h = cv.clientHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.fov = H.baseFov = w / h < 1.3 ? 62 : 50; cam.updateProjectionMatrix(); };
   rs(); addEventListener('resize', rs);
 }
-function makeGhost() {
-  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const white = new THREE.MeshStandardMaterial({color:0xf2f0ea, roughness:.95, side:THREE.DoubleSide, emissive:0x202020});
+const SLOT = [0, -3.4, 3.4, -6.8, 6.8]; // 기다리는 귀신 자리 (가까운 자리부터)
+const GHOST_LOOK = {maiden:[0xf2f0ea, 0xcfd4d0, 0x202020], mongdal:[0x4f80c0, 0xc6ced2, 0x0a1220], saja:[0x08080c, 0xe4e6ea, 0x000000], gumiho:[0xfff0e0, 0xf2e2da, 0x302010], dokkaebi:[0xc0560f, 0xc23a26, 0x200800]};
+function makeGhost(kind) {
+  kind = kind || 'maiden'; const [robe, skinC, em] = GHOST_LOOK[kind];
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); g.userData.kind = kind; g.userData.em = em;
+  const white = new THREE.MeshStandardMaterial({color:robe, roughness:.95, side:THREE.DoubleSide, emissive:em});
   const black = new THREE.MeshStandardMaterial({color:0x050505, roughness:.6, side:THREE.DoubleSide});
-  const skin = new THREE.MeshStandardMaterial({color:0xcfd4d0, roughness:.7, emissive:0x1a1a1a});
+  const skin = new THREE.MeshStandardMaterial({color:skinC, roughness:.7, emissive:0x1a1a1a});
   // 소복: 들쭉날쭉한 치마 두 겹
   for (const [r, h, y, s] of [[1.15, 1.9, 1.05, 0], [.95, 1.3, 1.65, .3]]) {
     const geo = new THREE.ConeGeometry(r, h, 14, 1, true), pos = geo.attributes.position;
@@ -625,14 +628,33 @@ function makeGhost() {
     const e = new THREE.Mesh(new THREE.SphereGeometry(.032, 10, 8), eyeMat); e.position.set(sx * .13, .03, .35); head.add(e); g.userData.eyes.push(e);
     const brow = new THREE.Mesh(new THREE.BoxGeometry(.13, .025, .02), black); brow.position.set(sx * .12, .15, .345); brow.rotation.z = sx * .45; head.add(brow); } // 화난 눈썹
   const mouth = new THREE.Mesh(new THREE.CircleGeometry(.065, 16), new THREE.MeshBasicMaterial({color:0x080000})); mouth.scale.set(.75, 1.35, 1); mouth.position.set(0, -.15, .335); head.add(mouth); g.userData.mouth = mouth; // 벌어진 검은 입
-  for (const sx of [-1, 1]) { const tr = new THREE.Mesh(new THREE.BoxGeometry(.012, .12, .01), new THREE.MeshBasicMaterial({color:0x6a0000})); tr.position.set(sx * .13, -.06, .345); head.add(tr); } // 핏빛 눈물 자국
-  g.userData.eyeMat = eyeMat; g.userData.dress = [white]; g.userData.gScale = 1.5;
-  // 긴 검은 머리
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(.39, 20, 12, 0, Math.PI * 2, 0, 1.7), black); cap.position.y = .04; head.add(cap);
-  for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2, front = Math.cos(a) > .55;
+  if (kind === 'maiden') for (const sx of [-1, 1]) { const tr = new THREE.Mesh(new THREE.BoxGeometry(.012, .12, .01), new THREE.MeshBasicMaterial({color:0x6a0000})); tr.position.set(sx * .13, -.06, .345); head.add(tr); } // 핏빛 눈물 자국
+  g.userData.eyeMat = eyeMat; g.userData.dress = [white]; g.userData.gScale = 1.5; g.userData.hair = [];
+  const M = (geo, mat, x, y, z, par) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); (par || head).add(m); return m; };
+  const hairM = kind === 'gumiho' ? new THREE.MeshStandardMaterial({color:0xe8e6f0, roughness:.6, side:THREE.DoubleSide}) : black;
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(.39, 20, 12, 0, Math.PI * 2, 0, kind === 'dokkaebi' ? 1.2 : 1.7), hairM); cap.position.y = .04; head.add(cap);
+  if (kind === 'mongdal') { M(new THREE.SphereGeometry(.13, 12, 10), black, 0, .42, -.02); M(new THREE.CylinderGeometry(.02, .02, .3, 6), new THREE.MeshStandardMaterial({color:0xd8c070}), 0, .44, -.02).rotation.z = Math.PI / 2; // 상투와 동곳
+    const nc = M(new THREE.ConeGeometry(.3, .7, 12), new THREE.MeshStandardMaterial({color:0x2a4a90}), .05, .5, -.05); nc.rotation.z = -.5; M(new THREE.SphereGeometry(.07, 8, 6), white, .32, .72, -.05); } // 잠꾸러기 수면 모자
+  if (kind === 'saja') { const gm = new THREE.MeshStandardMaterial({color:0x08080a, roughness:.4, transparent:true, opacity:.9, side:THREE.DoubleSide});
+    M(new THREE.CylinderGeometry(.85, .85, .03, 28), gm, 0, .28, 0); M(new THREE.CylinderGeometry(.24, .28, .42, 18), gm, 0, .5, 0); // 검은 갓
+    for (const sx of [-1, 1]) M(new THREE.BoxGeometry(.015, .55, .015), black, sx * .3, -.05, .1); }
+  if (kind === 'gumiho') { const fur = new THREE.MeshStandardMaterial({color:0xc8500f, roughness:.8}), tip = new THREE.MeshStandardMaterial({color:0xfff8f0, roughness:.8});
+    for (const sx of [-1, 1]) { const e = M(new THREE.ConeGeometry(.12, .32, 4), fur, sx * .22, .4, 0); e.rotation.z = -sx * .35; }
+    for (let i = 0; i < 9; i++) { const a = (i - 4) * .3, tl = new THREE.Group(); tl.position.set(0, 1.1, -.6); tl.rotation.set(-.9 + Math.abs(i - 4) * .05, 0, a); // 꼬리 아홉 개
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(.12, .05, 1.5, 8), fur); c.position.y = .75; tl.add(c); const tp = new THREE.Mesh(new THREE.SphereGeometry(.13, 8, 6), tip); tp.position.y = 1.5; tl.add(tp); body.add(tl); } }
+  if (kind === 'dokkaebi') { const horn = new THREE.MeshStandardMaterial({color:0xf0e0b0, roughness:.5});
+    for (const sx of [-1, 1]) { const h = M(new THREE.ConeGeometry(.08, .4, 10), horn, sx * .2, .45, 0); h.rotation.z = -sx * .3; } // 뿔 두 개
+    for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; M(new THREE.SphereGeometry(.11, 8, 6), black, Math.sin(a) * .3, .26, Math.cos(a) * .3 - .05); } // 곱슬머리
+    for (let i = 0; i < 4; i++) M(new THREE.BoxGeometry(.03, .045, .01), new THREE.MeshBasicMaterial({color:0xfff6e0}), (i - 1.5) * .035, -.1, .35); // 이빨
+    const club = new THREE.Group(); club.position.y = -1.5; const cm = new THREE.MeshStandardMaterial({color:0x6a3a1a, roughness:.8}); // 도깨비 방망이
+    const c1 = new THREE.Mesh(new THREE.CylinderGeometry(.16, .06, 1.1, 10), cm); c1.position.y = -.4; club.add(c1);
+    for (let i = 0; i < 6; i++) { const st = new THREE.Mesh(new THREE.SphereGeometry(.05, 6, 4), horn); st.position.set(Math.sin(i) * .14, -.7 + i % 3 * .12, Math.cos(i) * .14); club.add(st); }
+    club.rotation.x = .3; g.userData.arms[1].add(club);
+    const stripe = new THREE.MeshStandardMaterial({color:0x1a1008, side:THREE.DoubleSide}); for (const y of [.5, .9, 1.3]) M(new THREE.CylinderGeometry(1.2 - y * .32, 1.24 - y * .32, .08, 14, 1, true), stripe, 0, y, 0, body); } // 호랑이 가죽 줄무늬
+  if (kind === 'maiden' || kind === 'gumiho') for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2, front = Math.cos(a) > .55;
     if (front && Math.abs(Math.sin(a)) < .62) continue; // 얼굴 가운데는 살짝 보이게
     const len = front ? rnd(.9, 1.4) : rnd(1.4, 2.1);
-    const s = new THREE.Mesh(new THREE.BoxGeometry(rnd(.07, .12), len, .05), black); s.position.set(Math.sin(a) * .4, .1 - len / 2, Math.cos(a) * .4); s.rotation.y = a; s.rotation.x = Math.cos(a) * .08; s.castShadow = true; head.add(s); (g.userData.hair = g.userData.hair || []).push(s); }
+    const s = new THREE.Mesh(new THREE.BoxGeometry(rnd(.07, .12), len, .05), hairM); s.position.set(Math.sin(a) * .4, .1 - len / 2, Math.cos(a) * .4); s.rotation.y = a; s.rotation.x = Math.cos(a) * .08; s.castShadow = true; head.add(s); g.userData.hair.push(s); }
   // 눈빛
   const aura = new THREE.Sprite(new THREE.SpriteMaterial({map:(() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(220,230,255,.35)'); gr.addColorStop(1, 'rgba(220,230,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })(), depthWrite:false, blending:THREE.AdditiveBlending})); aura.scale.set(4.5, 5.5, 1); aura.position.y = 1.8; g.add(aura);
   g.userData.body = body;
@@ -726,7 +748,7 @@ function banner(n) { const b = $('#banner'); if (n < 0) { b.hidden = true; retur
 
 /* ---------- 놀이 흐름 ---------- */
 // 👻 귀신 5명을 차례로 봉인해요: 1 기본 → 2 졸린 귀신 → 3 따라 하기 → 4 보물 상자 → 5 대왕 귀신
-const STAGE_TXT = ['', '1번 귀신 · 기본', '2번 귀신 · 🥱 졸린 귀신', '3번 귀신 · 💃 따라 하기', '4번 귀신 · 🎁 보물 상자', '5번 귀신 · 👹 대왕 귀신'];
+const STAGE_TXT = ['', '1번 · 👻 처녀귀신', '2번 · 🥱 몽달귀신', '3번 · 💃 저승사자', '4번 · 🦊 구미호', '5번 · 👹 도깨비 대왕'];
 const STAGE_HINT = ['', '귀신이 돌아보면 레이저! 폰에서 앉기 버튼을 꾹!', '귀신이 졸 때는 마음껏 달려! 그런데 갑자기 깨요!', '귀신이 시키는 대로 폰 버튼을 눌러요!', '길에 놓인 보물 상자를 열어 봐요!', '빨간 눈빛에 닿은 채 움직이면 잡혀요!'];
 // 뒤 귀신일수록 더 멀리 와요
 const STEPS = [0, 3, 3, 4, 4, 5];
@@ -740,8 +762,9 @@ function startGame() {
 function resetPlayers() { for (const p of H.players.values()) Object.assign(p, {t:0, v:0, chain:-1, out:false, shield:false, safeT:0, pose:'', ans:'', taps:0, x:null, sx:0, on:p.bot ? false : p.on}); H.chain = []; }
 function nextRound() {
   if (H.round && !H.won) H.fails++; H.won = false; // 봉인 못 하면 같은 귀신이 다시 와요
-  clearTimers(); H.round++; H.stage = H.gi + 1; resetPlayers(); H.gTarget = null; H.gPos.set(0, 0, 0); H.reachRing.visible = false; H.cmd = null; H.twist = false;
-  H.steps = STEPS[H.stage]; H.sealT = 0; H.shown = 4 - H.gi; foot(H.steps, 0);
+  clearTimers(); H.round++; H.stage = H.gi + 1; resetPlayers(); H.gTarget = null; H.reachRing.visible = false; H.cmd = null; H.twist = false;
+  if (H.cur !== H.gi) { H.cur = H.gi; H.ghost = H.ghosts[H.cur]; H.gPos.copy(H.ghost.position).setY(0); } else H.gPos.set(0, 0, 0); // 다음 귀신이 가운데로 걸어 나와요
+  H.steps = STEPS[H.stage]; H.sealT = 0; foot(H.steps, 0);
   H.boss = H.stage === 5; setBoss(H.boss); for (const p of H.players.values()) p.x = laneX(p); makeBoxes(H.stage === 4); makeMission('charm');
   H.gFaceT = 0; setMode('ready'); banner(-1); cap((H.fails >= 2 ? '부적이 조금만 있어도 봉인돼요! ' : '') + `이번 귀신은 ${H.steps}걸음! ` + STAGE_HINT[H.stage]); big(STAGE_TXT[H.stage]); $('#score').textContent = STAGE_TXT[H.stage];
   if (H.boss) later(900, () => { speak('boss') || sfx.laugh(); H.shake = .6; });
@@ -886,7 +909,6 @@ function ghostStep(k, tgt) {
 // 👹 대왕 귀신: 크고 빨갛고, 눈빛이 좌우로 훑어요
 function setBoss(on) {
   H.ghost.userData.gScale = on ? 2.5 : 1.5;
-  H.ghost.userData.dress.forEach(m => m.color.setHex(on ? 0xffc8c0 : 0xf2f0ea));
   H.beam.visible = false;
 }
 const laserNear = p => { if (!p.pos) return 9; const a = Math.atan2(p.pos.x - H.gPos.x, p.pos.z - H.gPos.z); return Math.abs(a - (H.laserA || 0)); };
@@ -963,7 +985,7 @@ function endGame() {
 }
 function backToLobby() { clearTimers(); foot(0); humOff(); H.phase = 'lobby'; setMode('idle'); banner(-1); big(''); cap(''); $('#rank').hidden = true;
   for (const p of [...H.players.values()]) if (!p.online && !p.bot) removePlayer(p.pid);
-  resetPlayers(); H.cmd = null; H.boss = false; setBoss(false); makeBoxes(false); makeMission(null); H.sealT = 0; H.shown = 4; H.gPos.set(0, 0, 0); H.gFaceT = 0; H.reachRing.visible = false; renderCtrl(); renderLobby(); syncAll(true); }
+  resetPlayers(); H.cmd = null; H.boss = false; setBoss(false); makeBoxes(false); makeMission(null); H.sealT = 0; H.gi = 0; H.cur = 0; H.ghost = H.ghosts[0]; H.gPos.set(0, 0, 0); H.gFaceT = 0; H.reachRing.visible = false; renderCtrl(); renderLobby(); syncAll(true); }
 function addBots(k) {
   const names = ['하은', '도윤', '서아', '시우', '지호', '하린', '준우', '수아', '은우', '예린'];
   for (let i = 0; i < k && H.players.size < MAXP; i++) { const n = H.botN++; addPlayer({pid:'bot' + n, bot:true, name:names[n % names.length], ch:Math.floor(Math.random() * NCH)}); }
@@ -1067,9 +1089,10 @@ function render(dt, tn) {
     if (u.spin) { u.spin.rotation.y = t * 2 + f.mesh.position.x; u.spin.position.y = f.got ? 1 + (tn - f.got) / 250 : 1 + Math.sin(t * 3 + f.mesh.position.z) * .15; f.mesh.visible = !f.got || tn - f.got < 700; }
   }
   // 봉인되면 귀신이 부들부들 떨며 노랗게 굳어요
-  H.extras.forEach((g, i) => { g.visible = i < H.shown; g.rotation.y = G.rotation.y; g.position.y = .25 + Math.sin(t * 2 + i * 1.3) * .08; g.userData.glow.intensity = G.userData.glow.intensity; });
+  H.ghosts.forEach((g, i) => { g.visible = i >= H.cur; if (g === G || i < H.cur) return; g.rotation.y = G.rotation.y; g.position.y = .25 + Math.sin(t * 2 + i * 1.3) * .08; g.userData.glow.intensity = G.userData.glow.intensity;
+    g.position.x = lerp(g.position.x, SLOT[i - H.cur], Math.min(1, dt * 2)); g.position.z = lerp(g.position.z, -1, Math.min(1, dt * 2)); g.scale.setScalar(lerp(g.scale.x, 1.3, Math.min(1, dt * 2))); });
   if (H.sealT) { const k = Math.min(1, (tn - H.sealT) / 1200); G.scale.setScalar(G.userData.gScale * (1 - clamp((tn - H.sealT - 1500) / 500, 0, 1))); G.position.x += Math.sin(tn / 25) * .06 * (1 - k * .5); G.userData.dress.forEach(m => m.emissive.setRGB(.5 * k, .4 * k, .05 * k)); G.userData.glow.intensity = .2; }
-  else G.userData.dress.forEach(m => m.emissive.setHex(0x202020));
+  else G.userData.dress.forEach(m => m.emissive.setHex(G.userData.em));
   const grab = H.grab && tn - H.grab < 1500; G.userData.arms.forEach((a, i) => { a.rotation.x = grab ? -1.6 + Math.sin(t * 18) * .2 : angry ? -1.1 : -.1 + Math.sin(t * 1.5 + i) * .08; });
   H.reachRing.position.x = H.gPos.x; H.reachRing.position.z = H.gPos.z; H.reachRing.material.opacity = .5 + Math.sin(t * 8) * .3;
   H.cutLine.material.color.setHex(H.chain.length ? (Math.sin(t * 6) > 0 ? 0xff3020 : 0x902010) : 0x6a1a12);
