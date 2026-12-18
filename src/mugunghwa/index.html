@@ -589,6 +589,8 @@ function buildWorld() {
   // 앉아야 피하는 레이저 (허리 높이로 빙 훑어요)
   H.sweep = new THREE.Group(); for (const [w, o] of [[.07, .9], [.35, .25]]) H.sweep.add(new THREE.Mesh(new THREE.BoxGeometry(w, w, 36), new THREE.MeshBasicMaterial({color:0xff1a0a, transparent:true, opacity:o, depthWrite:false, blending:THREE.AdditiveBlending})));
   H.sweep.visible = false; S.add(H.sweep);
+  // 👻 귀신마다 레이저 하나씩: 돌아보면 남은 귀신 모두가 사방으로 휘둘러요
+  H.zap = [0, 1, 2, 3, 4].map(() => { const beam = H.lasers[0].clone(); beam.material = H.lasers[0].material; S.add(beam); const sw = H.sweep.clone(); S.add(sw); beam.visible = sw.visible = false; return {beam, sw}; });
   H.beam = new THREE.Group(); const cone = new THREE.Mesh(new THREE.ConeGeometry(2.6, 30, 24, 1, true), new THREE.MeshBasicMaterial({color:0xff2010, transparent:true, opacity:.22, depthWrite:false, side:THREE.DoubleSide, blending:THREE.AdditiveBlending}));
   cone.rotation.x = -Math.PI / 2; cone.position.z = 15; H.beam.add(cone); const spot = new THREE.SpotLight(0xff2010, 3, 34, .14, .4); spot.position.set(0, 0, 0); spot.target.position.set(0, -3.5, 20); H.beam.add(spot, spot.target);
   const fan = new THREE.Mesh(new THREE.CircleGeometry(34, 20, -Math.PI / 2 - .16, .32), new THREE.MeshBasicMaterial({color:0xff2a10, transparent:true, opacity:.4, depthWrite:false, blending:THREE.AdditiveBlending}));
@@ -752,7 +754,7 @@ function later(ms, fn) { H.timers.push(setTimeout(fn, ms)); }
 function clearTimers() { H.timers.forEach(clearTimeout); H.timers = []; if (H.voice) { try { H.voice.stop(); } catch (_) {} H.voice = null; } }
 function setMode(md) { H.mode = md; if (md !== 'count') H.peek = null; if (md !== 'look') humOff(); $('#vig').classList.toggle('on', md === 'look' || md === 'stop' || md === 'steps'); syncAll(true); }
 function big(txt, red) { const b = $('#bigTxt'); b.hidden = !txt; b.textContent = txt || ''; b.classList.toggle('red', !!red); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
-function cap(txt) { if (H.phase === 'play' && H.mode !== 'ready') txt = ''; // 놀이 중에는 아래 글씨를 숨겨요 (아이들이 잘 보이게)
+function cap(txt) { if (H.phase === 'play') txt = ''; // 놀이 중에는 아래 글씨를 숨겨요 (아이들이 잘 보이게)
   $('#cap').hidden = !txt; $('#cap').textContent = txt || ''; }
 function banner(n) { const b = $('#banner'); if (n < 0) { b.hidden = true; return; } b.hidden = false;
   if (!b.children.length) for (const ch of PHRASE) { const i = document.createElement('i'); i.textContent = ch === ' ' ? '\u00a0' : ch; b.append(i); }
@@ -803,8 +805,6 @@ function count() {
   if (k) {
     let [a, b, c] = VOICE[k], hold = Math.random() < .35 ? rnd(.6, 1.6) : rnd(0, .25); // 가끔 "무궁화 꽃이……" 하고 뜸 들이기
     // 👀 몰래 돌아보기: 뜸 들이는 사이에 뒤에서 기다리던 귀신 하나가 휙! 뒤 귀신이 많을수록 자주 (봉인할수록 줄어요)
-    const wait = H.ghosts.map((g, i) => i).filter(i => i > H.cur), pk = wait.length && Math.random() < .3 + wait.length * .08 ? rnd(.15, .45) : 0;
-    if (pk) { hold = pk + PEEK_MS / 1000 + rnd(.2, .5); later(450 + (b + pk) * 1000, () => peek(pick(wait))); }
     later(450, () => {
       if (H.phase !== 'play' || H.mode !== 'count') return;
       H.voice = speak(k, 0, b);
@@ -876,7 +876,7 @@ function look(extra) {
   glare(); H.laughed = false;
   H.duck = true; // 🔴 귀신이 돌아보면 언제나 눈에서 레이저! 앉아야 피해요 (대왕 귀신은 넓은 눈빛)
   for (const p of H.players.values()) { if (p.bot) p.duck = false; p.duckSkill = Math.random() < .85; }
-  if (H.duck) { big('🔴 레이저! 앉아!', true); sfx.laser(); later(1300, () => { if (H.mode === 'look') big(''); }); }
+  if (H.duck) sfx.laser();
   setMode('look'); cap(H.boss ? '빨간 눈빛에 닿은 채 움직이면 잡혀!' : H.duck ? '폰에서 앉기 버튼을 꾹! 서 있다가 레이저에 닿으면 잡혀요' : '움직이면 잡혀!');
   later(H.boss ? rnd(4500, 6500) : H.duck ? rnd(4800, 6000) : rnd(2600, 4200), count);
 }
@@ -935,7 +935,12 @@ function setBoss(on) {
   H.ghost.userData.gScale = on ? 2.5 : 1.5;
   H.beam.visible = false;
 }
-const laserNear = p => { if (!p.pos) return 9; const a = Math.atan2(p.pos.x - H.gPos.x, p.pos.z - H.gPos.z); return Math.abs(a - (H.laserA || 0)); };
+// 레이저를 쏘는 귀신들 (아직 봉인 안 된 귀신 모두). 귀신마다 빠르기와 시작 방향이 달라요
+const ZAP_SP = [1.25, 1.7, 1.05, 2.0, 1.45], ZAP_PH = [-Math.PI / 2, 0, Math.PI / 2, Math.PI, Math.PI / 4];
+const zapOrigin = i => i === H.cur ? H.gPos : H.ghosts[i].position;
+const zappers = () => H.ghosts.map((g, i) => i).filter(i => i >= H.cur && H.ghosts[i].visible);
+const zapAng = (i, tn) => Math.sin((tn - H.look0) / 1000 * ZAP_SP[i] + ZAP_PH[i]) * .62;
+const laserNear = p => { if (!p.pos || !H.zA) return 9; let m = 9; for (const i in H.zA) { const o = zapOrigin(+i), a = Math.atan2(p.pos.x - o.x, p.pos.z - o.z); m = Math.min(m, Math.abs(a - H.zA[i])); } return m; };
 const inBeam = p => { if (!H.boss || !p.pos) return false; const a = Math.atan2(p.pos.x - H.gPos.x, p.pos.z - H.gPos.z); return Math.abs(a - H.beamA) < .16; };
 // 마당 폭: 출발선은 넓고 귀신 앞은 좁아요
 const halfW = t => lerp(17, 4, clamp(t, 0, 1));
@@ -1043,13 +1048,14 @@ function worldOf(p) {
 function update(dt, tn) {
   const judge = H.mode === 'look' && tn - H.look0 > GRACE;
   if (H.boss) H.beamA = H.mode === 'look' ? Math.sin((tn - H.look0) / 1000 * 1.3) * .55 : 0;
-  if (H.duck && H.mode === 'look') { const a0 = H.laserA == null ? -.62 : H.laserA; H.laserA = Math.sin((tn - H.look0) / 1000 * 1.25 - Math.PI / 2) * .62;
-    // 지난 화면부터 이번 화면까지 레이저가 지나간 길 전체를 봐요 (느린 컴퓨터에서 건너뛰지 않게)
-    const lo = Math.min(a0, H.laserA), hi = Math.max(a0, H.laserA);
-    if (tn - H.look0 > 700) for (const p of free()) { if (!p.pos || p.duck || tn <= (p.safeT || 0)) continue;
-      const a = Math.atan2(p.pos.x - H.gPos.x, p.pos.z - H.gPos.z), w = .4 / Math.max(2, Math.hypot(p.pos.x - H.gPos.x, p.pos.z - H.gPos.z)) + .015;
-      if (a > lo - w && a < hi + w) caught(p, '레이저에 맞았다!'); } }
-  else H.laserA = null;
+  if (H.duck && H.mode === 'look') { const prev = H.zA || {}; H.zA = {};
+    for (const i of zappers()) { const a1 = zapAng(i, tn), a0 = prev[i] == null ? a1 : prev[i]; H.zA[i] = a1;
+      // 지난 화면부터 이번 화면까지 레이저가 지나간 길 전체를 봐요 (느린 컴퓨터에서 건너뛰지 않게)
+      const lo = Math.min(a0, a1), hi = Math.max(a0, a1), o = zapOrigin(i);
+      if (tn - H.look0 > 700) for (const p of free()) { if (!p.pos || p.duck || tn <= (p.safeT || 0)) continue;
+        const a = Math.atan2(p.pos.x - o.x, p.pos.z - o.z), w = .4 / Math.max(2, Math.hypot(p.pos.x - o.x, p.pos.z - o.z)) + .015;
+        if (a > lo - w && a < hi + w) caught(p, ''); } } }
+  else H.zA = null;
   for (const p of list()) {
     if (p.bot) botThink(p, tn);
     const t0 = p.t, x0 = p.x == null ? (p.x = laneX(p)) : p.x;
@@ -1160,12 +1166,12 @@ function render(dt, tn) {
   H.zoom = lerp(H.zoom || 0, zt, Math.min(1, dt * (zt > (H.zoom || 0) ? .55 : 2.5)));
   // 🔴 레이저 눈: 귀신이 볼 때 두 눈에서 빨간 레이저가 나와 아이들 위를 왔다 갔다 훑어요. 걸린 아이가 있으면 그 아이를 콕 찍어요
   const lz = H.mode === 'look' && H.phase === 'play' && G.visible;
-  const lon = lz && !!H.duck; H.lasers[0].visible = lon; H.lasers[1].visible = false; H.laserDot.visible = false; H.sweep.visible = lon; // 레이저는 눈에서 나오는 하나뿐
-  if (lz && H.duck) { const a = H.laserA || 0, dir = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
-    H.sweep.position.copy(H.gPos).addScaledVector(dir, 19.5).setY(.95); H.sweep.rotation.y = a; H.sweep.children.forEach((c, i) => c.material.opacity = (i ? .25 : .9) + Math.sin(tn / 40) * .08);
-    H.laserAt = H.gPos.clone().addScaledVector(dir, 1.5).setY(.95); H.laserLock = null;
-    const e0 = new THREE.Vector3(), e1 = new THREE.Vector3(); G.userData.eyes[0].getWorldPosition(e0); G.userData.eyes[1].getWorldPosition(e1); e0.add(e1).multiplyScalar(.5);
-    const L = H.lasers[0], d = H.laserAt.clone().sub(e0), len = d.length(); L.position.copy(e0).addScaledVector(d, .5); L.scale.set(1, len, 1); L.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); L.material.opacity = .9; }
+  H.lasers[0].visible = H.lasers[1].visible = false; H.laserDot.visible = false; H.sweep.visible = false;
+  H.zap.forEach((z, i) => { const on = lz && !!H.duck && H.zA && H.zA[i] != null; z.beam.visible = z.sw.visible = !!on; if (!on) return;
+    const a = H.zA[i], o = zapOrigin(i), dir = new THREE.Vector3(Math.sin(a), 0, Math.cos(a)), g = H.ghosts[i];
+    z.sw.position.copy(o).addScaledVector(dir, 19.5).setY(.95); z.sw.rotation.y = a; z.sw.children.forEach((c, k) => c.material.opacity = (k ? .25 : .9) + Math.sin(tn / 40) * .08);
+    const at = o.clone().addScaledVector(dir, 1.5).setY(.95), e0 = new THREE.Vector3(), e1 = new THREE.Vector3(); g.userData.eyes[0].getWorldPosition(e0); g.userData.eyes[1].getWorldPosition(e1); e0.add(e1).multiplyScalar(.5);
+    const d = at.sub(e0), len = d.length(); z.beam.position.copy(e0).addScaledVector(d, .5); z.beam.scale.set(1, len, 1); z.beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); });
   // 👀 몰래 보는 귀신의 레이저: 겨눌 때는 가늘게 깜빡, 발사하면 굵게!
   if (H.peek && H.peek.tgt.pos && H.mode === 'count') { const pg = H.ghosts[H.peek.i], q = H.peek.tgt, fire = tn - H.peek.t0 > PEEK_FIRE;
     const e0 = new THREE.Vector3(), e1 = new THREE.Vector3(); pg.userData.eyes[0].getWorldPosition(e0); pg.userData.eyes[1].getWorldPosition(e1); e0.add(e1).multiplyScalar(.5);
