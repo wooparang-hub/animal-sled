@@ -939,7 +939,9 @@ function setBoss(on) {
 const ZAP_SP = [1.25, 1.7, 1.05, 2.0, 1.45], ZAP_PH = [-Math.PI / 2, 0, Math.PI / 2, Math.PI, Math.PI / 4];
 const zapOrigin = i => i === H.cur ? H.gPos : H.ghosts[i].position;
 const zappers = () => H.ghosts.map((g, i) => i).filter(i => i >= H.cur && H.ghosts[i].visible);
-const zapAng = (i, tn) => Math.sin((tn - H.look0) / 1000 * ZAP_SP[i] + ZAP_PH[i]) * .62;
+// 판마다 레이저 빠르기: 1판은 천천히, 갈수록 빨라져요 (대신 레이저 수는 줄어요)
+const ZAP_K = [1, .5, .65, .8, .95, 1.1], ZAP_WAIT = [700, 1300, 1100, 900, 800, 700]; // 돌아본 뒤 레이저가 진짜로 잡기 시작할 때까지(ms)
+const zapAng = (i, tn) => Math.sin((tn - H.look0) / 1000 * ZAP_SP[i] * ZAP_K[H.stage || 1] + ZAP_PH[i]) * .62;
 const laserNear = p => { if (!p.pos || !H.zA) return 9; let m = 9; for (const i in H.zA) { const o = zapOrigin(+i), a = Math.atan2(p.pos.x - o.x, p.pos.z - o.z); m = Math.min(m, Math.abs(a - H.zA[i])); } return m; };
 const inBeam = p => { if (!H.boss || !p.pos) return false; const a = Math.atan2(p.pos.x - H.gPos.x, p.pos.z - H.gPos.z); return Math.abs(a - H.beamA) < .16; };
 // 마당 폭: 출발선은 넓고 귀신 앞은 좁아요
@@ -1052,7 +1054,7 @@ function update(dt, tn) {
     for (const i of zappers()) { const a1 = zapAng(i, tn), a0 = prev[i] == null ? a1 : prev[i]; H.zA[i] = a1;
       // 지난 화면부터 이번 화면까지 레이저가 지나간 길 전체를 봐요 (느린 컴퓨터에서 건너뛰지 않게)
       const lo = Math.min(a0, a1), hi = Math.max(a0, a1), o = zapOrigin(i);
-      if (tn - H.look0 > 700) for (const p of free()) { if (!p.pos || p.duck || tn <= (p.safeT || 0)) continue;
+      if (tn - H.look0 > ZAP_WAIT[H.stage || 1]) for (const p of free()) { if (!p.pos || p.duck || tn <= (p.safeT || 0)) continue;
         const a = Math.atan2(p.pos.x - o.x, p.pos.z - o.z), w = .4 / Math.max(2, Math.hypot(p.pos.x - o.x, p.pos.z - o.z)) + .015;
         if (a > lo - w && a < hi + w) caught(p, ''); } } }
   else H.zA = null;
