@@ -568,6 +568,8 @@ function buildWorld() {
   H.reachRing = new THREE.Mesh(new THREE.RingGeometry(REACH - .12, REACH, 48), new THREE.MeshBasicMaterial({color:0xff3020, transparent:true, opacity:.8, side:THREE.DoubleSide}));
   H.reachRing.rotation.x = -Math.PI / 2; H.reachRing.position.y = .04; H.reachRing.visible = false; S.add(H.reachRing);
   // 대왕 귀신 눈빛 (빨간 부채꼴)
+  H.lasers = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, 1, 8), new THREE.MeshBasicMaterial({color:0xff1a0a, transparent:true, opacity:.8, depthWrite:false, blending:THREE.AdditiveBlending})); m.visible = false; S.add(m); return m; });
+  H.laserDot = new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex('rgba(255,60,30,1)', 'rgba(255,0,0,0)'), depthWrite:false, blending:THREE.AdditiveBlending})); H.laserDot.visible = false; S.add(H.laserDot);
   H.beam = new THREE.Group(); const cone = new THREE.Mesh(new THREE.ConeGeometry(2.6, 30, 24, 1, true), new THREE.MeshBasicMaterial({color:0xff2010, transparent:true, opacity:.22, depthWrite:false, side:THREE.DoubleSide, blending:THREE.AdditiveBlending}));
   cone.rotation.x = -Math.PI / 2; cone.position.z = 15; H.beam.add(cone); const spot = new THREE.SpotLight(0xff2010, 3, 34, .14, .4); spot.position.set(0, 0, 0); spot.target.position.set(0, -3.5, 20); H.beam.add(spot, spot.target);
   const fan = new THREE.Mesh(new THREE.CircleGeometry(34, 20, -Math.PI / 2 - .16, .32), new THREE.MeshBasicMaterial({color:0xff2a10, transparent:true, opacity:.4, depthWrite:false, blending:THREE.AdditiveBlending}));
@@ -728,7 +730,7 @@ function nextRound() {
 // 귀신 목소리 (Supertonic 한국어 음성). 시간: [앞말 끝, 뒷말 시작, 끝] 초
 const VOICE = {normal:[0.905, 0.965, 1.732], slow:[1.067, 1.127, 1.921], slowfast:[1.067, 1.127, 1.904], quick:[0.905, 0.965, 1.742], drag:[0.905, 0.965, 1.759]};
 const VOICE_SRC = {};
-Object.assign(VOICE_SRC, {normal:'voice/v_normal.mp3', slow:'voice/v_slow.mp3', slowfast:'voice/v_slowfast.mp3', quick:'voice/v_quick.mp3', drag:'voice/v_drag.mp3', stop:'voice/v_stop.mp3', s1:'voice/v_s1.mp3', s2:'voice/v_s2.mp3', s3:'voice/v_s3.mp3', s4:'voice/v_s4.mp3', s5:'voice/v_s5.mp3', w1:'voice/v_w1.mp3', w2:'voice/v_w2.mp3', w3:'voice/v_w3.mp3', run:'voice/v_run.mp3', got:'voice/v_got.mp3', miss:'voice/v_miss.mp3', sit:'voice/v_sit.mp3', hands:'voice/v_hands.mp3', jump:'voice/v_jump.mp3', dance:'voice/v_dance.mp3', yawn:'voice/v_yawn.mp3', wake:'voice/v_wake.mp3', boss:'voice/v_boss.mp3'});
+Object.assign(VOICE_SRC, {normal:'voice/v_normal.mp3', slow:'voice/v_slow.mp3', slowfast:'voice/v_slowfast.mp3', quick:'voice/v_quick.mp3', drag:'voice/v_drag.mp3', stop:'voice/v_stop.mp3', s1:'voice/v_s1.mp3', s2:'voice/v_s2.mp3', s3:'voice/v_s3.mp3', s4:'voice/v_s4.mp3', s5:'voice/v_s5.mp3', w3:'voice/v_w3.mp3', run:'voice/v_run.mp3', got:'voice/v_got.mp3', miss:'voice/v_miss.mp3', sit:'voice/v_sit.mp3', hands:'voice/v_hands.mp3', jump:'voice/v_jump.mp3', dance:'voice/v_dance.mp3', yawn:'voice/v_yawn.mp3', wake:'voice/v_wake.mp3', boss:'voice/v_boss.mp3'});
 const VBUF = {};
 function loadVoices() { if (!AX) return; for (const k in VOICE_SRC) if (!VBUF[k]) fetch(VOICE_SRC[k]).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => AX.decodeAudioData(b, ok, no))).then(buf => { VBUF[k] = buf; }).catch(() => {}); }
 // 귀신 말: 버퍼의 일부(from~to초)를 틀어요
@@ -805,7 +807,6 @@ function look(extra) {
   if (H.phase !== 'play') return;
   H.gFaceT = 0; H.look0 = now() + (extra || 0); H.shake = .35; sfx.turn(); humOn(); banner(H.sung ? 10 : -1);
   glare(); H.laughed = false;
-  if (!H.boss && Math.random() < .45) later(rnd(900, 1600), () => { if (H.mode === 'look') speak(pick(['w1', 'w2'])); }); // 속삭임: "누가 움직였지?"
   setMode('look'); cap(H.boss ? '빨간 눈빛에 닿은 채 움직이면 잡혀!' : '움직이면 잡혀!');
   later(H.boss ? rnd(4500, 6500) : rnd(2600, 4200), count);
 }
@@ -813,6 +814,7 @@ function look(extra) {
 function caught(p, why) {
   if (p.chain >= 0 || p.out) return;
   if (p.shield) { p.shield = false; p.safeT = now() + 1500; pop(p, '🧥 망토 덕분에 살았다!', '#9be3ff'); sfx.cut(); sync(p, true); return; }
+  if (p.pos) { H.laserLock = p.pos.clone(); H.laserLockT = now(); }
   p.chain = H.chain.length; H.chain.push(p.pid); p.caughtN++; p.v = 0; p.on = false; p.pose = '';
   sfx.caught(); sfx.poof(); if (H.mode === 'look' && !H.laughed && Math.random() < .6) { H.laughed = true; later(350, () => speak('w3')); } pop(p, (why || '딱 걸렸다!') + ' 뿡💨', '#ff5446'); sync(p, true);
   if (!free().length) { clearTimers(); setMode('stop'); banner(-1); big('모두 꼬마 귀신이 됐다!', true); sfx.laugh(); later(2600, () => { big(''); nextRound(); }); }
@@ -1041,12 +1043,19 @@ function render(dt, tn) {
   if (H.shake > 0) { H.shake -= dt; H.cam.position.x += rnd(-.15, .15); H.cam.position.y += rnd(-.1, .1); }
   const lookZ = H.mode === 'steps' || H.mode === 'stop' ? Math.min(avg - 4, H.gPos.z + 2) : Math.max(1, avg - 9);
   H.camLook.lerp(new THREE.Vector3(H.mode === 'steps' ? H.gPos.x * .5 : 0, 1.8, lookZ), Math.min(1, dt * 1.5)); H.cam.lookAt(H.camLook);
-  // 째려보기: 돌아보면 카메라가 귀신 얼굴 쪽으로 스르륵… 천천히 당겨져요 (대왕 귀신 판은 눈빛을 봐야 해서 조금만)
+  // 귀신이 보는 정도 (등불 어두워짐, 눈빛에 써요)
   const zt = H.mode === 'look' && H.phase === 'play' ? (H.boss ? .35 : 1) : 0;
   H.zoom = lerp(H.zoom || 0, zt, Math.min(1, dt * (zt > (H.zoom || 0) ? .55 : 2.5)));
-  if (H.zoom > .002) { const e = H.zoom * H.zoom * (3 - 2 * H.zoom), hp = new THREE.Vector3(); G.userData.head.getWorldPosition(hp);
-    H.cam.lookAt(H.camLook.clone().lerp(hp, e)); H.cam.fov = lerp(H.baseFov, 5, e); H.cam.position.y += e * .4; H.cam.updateProjectionMatrix(); }
-  else if (H.cam.fov !== H.baseFov) { H.cam.fov = H.baseFov; H.cam.updateProjectionMatrix(); }
+  // 🔴 레이저 눈: 귀신이 볼 때 두 눈에서 빨간 레이저가 나와 아이들 위를 왔다 갔다 훑어요. 걸린 아이가 있으면 그 아이를 콕 찍어요
+  const lz = H.mode === 'look' && H.phase === 'play' && !H.boss && G.visible;
+  H.lasers.forEach(l => l.visible = lz); H.laserDot.visible = lz;
+  if (lz) { const fs = free(); let zs = 0; fs.forEach(p => zs += p.pos ? p.pos.z : START); const z = fs.length ? zs / fs.length : 12, lt = (tn - H.look0) / 1000;
+    const tgt = new THREE.Vector3(Math.sin(lt * 1.7) * halfW(clamp((START - z) / (START - CUT_Z), 0, 1)) * .6, .05, z + Math.sin(lt * 2.9) * 1.5);
+    if (H.laserLock && tn - H.laserLockT < 900) tgt.copy(H.laserLock).setY(.6);
+    H.laserAt = H.laserAt && tn - H.look0 > 60 ? H.laserAt.lerp(tgt, Math.min(1, dt * 9)) : tgt.clone();
+    G.userData.eyes.forEach((e, i) => { const a = new THREE.Vector3(); e.getWorldPosition(a); const L = H.lasers[i], d = H.laserAt.clone().sub(a), len = d.length();
+      L.position.copy(a).addScaledVector(d, .5); L.scale.set(1, len, 1); L.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); L.material.opacity = .65 + Math.sin(tn / 30) * .2; });
+    H.laserDot.position.copy(H.laserAt); H.laserDot.scale.setScalar(2 + Math.sin(tn / 50) * .4); }
   // 등불이 깜빡깜빡, 안개가 흘러가요
   const dim = 1 - (H.zoom || 0) * .8; // 귀신이 볼 때는 등불이 점점 꺼져 가요
   for (const l of H.lamps) l.intensity = (.65 + Math.sin(t * 13 + l.position.z) * .08 + (Math.random() < .02 ? -.4 : 0)) * dim;
