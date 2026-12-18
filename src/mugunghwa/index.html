@@ -600,11 +600,13 @@ function buildWorld() {
   rs(); addEventListener('resize', rs);
 }
 const SLOT = [0, -3.4, 3.4, -6.8, 6.8]; // 기다리는 귀신 자리 (가까운 자리부터)
-const GHOST_LOOK = {maiden:[0xf2f0ea, 0xcfd4d0, 0x202020], mongdal:[0x4f80c0, 0xc6ced2, 0x0a1220], saja:[0x08080c, 0xe4e6ea, 0x000000], gumiho:[0xfff0e0, 0xf2e2da, 0x302010], dokkaebi:[0xc0560f, 0xc23a26, 0x200800]};
+const GHOST_LOOK = {maiden:[0xf4f2ea, 0xcfd4d0, 0x2a2a2a], mongdal:[0x1848d8, 0xc6ced2, 0x1a3a9a], saja:[0x0a0a0e, 0xe8eaee, 0x000000], gumiho:[0xff4a00, 0xf6e6dc, 0x902800], dokkaebi:[0x18a030, 0xd8301c, 0x146a20]};
+const GHOST_NAME = {maiden:['처녀귀신', '#ffffff'], mongdal:['몽달귀신', '#7fb0ff'], saja:['저승사자', '#c8c8d0'], gumiho:['구미호', '#ffa060'], dokkaebi:['도깨비 대왕', '#7fe08a']};
 function makeGhost(kind) {
   kind = kind || 'maiden'; const [robe, skinC, em] = GHOST_LOOK[kind];
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body); g.userData.kind = kind; g.userData.em = em;
-  const white = new THREE.MeshStandardMaterial({color:robe, roughness:.95, side:THREE.DoubleSide, emissive:em});
+  const lin = h => new THREE.Color(h).convertSRGBToLinear(); // 진한 색이 그대로 보이게
+  const white = new THREE.MeshStandardMaterial({color:lin(robe), roughness:.95, side:THREE.DoubleSide, emissive:lin(em)}); g.userData.em = lin(em).getHex();
   const black = new THREE.MeshStandardMaterial({color:0x050505, roughness:.6, side:THREE.DoubleSide});
   const skin = new THREE.MeshStandardMaterial({color:skinC, roughness:.7, emissive:0x1a1a1a});
   // 소복: 들쭉날쭉한 치마 두 겹
@@ -638,12 +640,12 @@ function makeGhost(kind) {
   if (kind === 'saja') { const gm = new THREE.MeshStandardMaterial({color:0x08080a, roughness:.4, transparent:true, opacity:.9, side:THREE.DoubleSide});
     M(new THREE.CylinderGeometry(.85, .85, .03, 28), gm, 0, .28, 0); M(new THREE.CylinderGeometry(.24, .28, .42, 18), gm, 0, .5, 0); // 검은 갓
     for (const sx of [-1, 1]) M(new THREE.BoxGeometry(.015, .55, .015), black, sx * .3, -.05, .1); }
-  if (kind === 'gumiho') { const fur = new THREE.MeshStandardMaterial({color:0xc8500f, roughness:.8}), tip = new THREE.MeshStandardMaterial({color:0xfff8f0, roughness:.8});
-    for (const sx of [-1, 1]) { const e = M(new THREE.ConeGeometry(.12, .32, 4), fur, sx * .22, .4, 0); e.rotation.z = -sx * .35; }
+  if (kind === 'gumiho') { const fur = new THREE.MeshStandardMaterial({color:new THREE.Color(0xe05008).convertSRGBToLinear(), roughness:.8}), tip = new THREE.MeshStandardMaterial({color:0xfff8f0, roughness:.8});
+    for (const sx of [-1, 1]) { const e = M(new THREE.ConeGeometry(.2, .55, 4), fur, sx * .24, .5, 0); e.rotation.z = -sx * .35; }
     for (let i = 0; i < 9; i++) { const a = (i - 4) * .3, tl = new THREE.Group(); tl.position.set(0, 1.1, -.6); tl.rotation.set(-.9 + Math.abs(i - 4) * .05, 0, a); // 꼬리 아홉 개
-      const c = new THREE.Mesh(new THREE.CylinderGeometry(.12, .05, 1.5, 8), fur); c.position.y = .75; tl.add(c); const tp = new THREE.Mesh(new THREE.SphereGeometry(.13, 8, 6), tip); tp.position.y = 1.5; tl.add(tp); body.add(tl); } }
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(.2, .08, 2.1, 8), fur); c.position.y = 1.05; tl.add(c); const tp = new THREE.Mesh(new THREE.SphereGeometry(.2, 8, 6), tip); tp.position.y = 2.1; tl.add(tp); body.add(tl); } }
   if (kind === 'dokkaebi') { const horn = new THREE.MeshStandardMaterial({color:0xf0e0b0, roughness:.5});
-    for (const sx of [-1, 1]) { const h = M(new THREE.ConeGeometry(.08, .4, 10), horn, sx * .2, .45, 0); h.rotation.z = -sx * .3; } // 뿔 두 개
+    for (const sx of [-1, 1]) { const h = M(new THREE.ConeGeometry(.13, .7, 10), horn, sx * .22, .55, 0); h.rotation.z = -sx * .3; } // 뿔 두 개
     for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; M(new THREE.SphereGeometry(.11, 8, 6), black, Math.sin(a) * .3, .26, Math.cos(a) * .3 - .05); } // 곱슬머리
     for (let i = 0; i < 4; i++) M(new THREE.BoxGeometry(.03, .045, .01), new THREE.MeshBasicMaterial({color:0xfff6e0}), (i - 1.5) * .035, -.1, .35); // 이빨
     const club = new THREE.Group(); club.position.y = -1.5; const cm = new THREE.MeshStandardMaterial({color:0x6a3a1a, roughness:.8}); // 도깨비 방망이
@@ -655,8 +657,16 @@ function makeGhost(kind) {
     if (front && Math.abs(Math.sin(a)) < .62) continue; // 얼굴 가운데는 살짝 보이게
     const len = front ? rnd(.9, 1.4) : rnd(1.4, 2.1);
     const s = new THREE.Mesh(new THREE.BoxGeometry(rnd(.07, .12), len, .05), hairM); s.position.set(Math.sin(a) * .4, .1 - len / 2, Math.cos(a) * .4); s.rotation.y = a; s.rotation.x = Math.cos(a) * .08; s.castShadow = true; head.add(s); g.userData.hair.push(s); }
+  if (kind === 'dokkaebi') body.scale.set(1.25, 1, 1.25);
+  if (kind === 'saja') body.scale.set(.8, 1.15, .8);
+  // 이름표: 누가 누군지 한눈에
+  { const [nm, col] = GHOST_NAME[kind], c = document.createElement('canvas'); c.width = 512; c.height = 96; const x = c.getContext('2d');
+    x.font = '64px "Black Han Sans", Jua, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 12; x.strokeStyle = 'rgba(0,0,0,.9)'; x.strokeText(nm, 256, 52); x.fillStyle = col; x.fillText(nm, 256, 52);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c), depthWrite:false, transparent:true})); sp.scale.set(2.9, .55, 1); sp.position.y = 4.2; g.add(sp); g.userData.tag = sp; }
   // 눈빛
-  const aura = new THREE.Sprite(new THREE.SpriteMaterial({map:(() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(220,230,255,.35)'); gr.addColorStop(1, 'rgba(220,230,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })(), depthWrite:false, blending:THREE.AdditiveBlending})); aura.scale.set(4.5, 5.5, 1); aura.position.y = 1.8; g.add(aura);
+  const aura = new THREE.Sprite(new THREE.SpriteMaterial({map:(() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); const ac = {maiden:'220,230,255', mongdal:'60,110,255', saja:'120,0,20', gumiho:'255,110,20', dokkaebi:'60,220,80'}[kind], ao = kind === 'maiden' ? .35 : .22; gr.addColorStop(0, `rgba(${ac},${ao})`); gr.addColorStop(1, `rgba(${ac},0)`); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })(), depthWrite:false, blending:THREE.AdditiveBlending})); aura.scale.set(4.5, 5.5, 1); aura.position.y = 1.8; g.add(aura);
+  // 안개에 덮여 색이 바래지 않게: 귀신은 안개 다음에 그려요
+  g.traverse(o => { if (o.isMesh) { o.renderOrder = 5; o.material.transparent = true; } }); aura.renderOrder = 6; if (g.userData.tag) g.userData.tag.renderOrder = 7;
   g.userData.body = body;
   const glow = new THREE.PointLight(0xff2a1a, 1.2, 12); glow.position.set(0, 2.95, .9); g.add(glow); g.userData.glow = glow;
   return g;
