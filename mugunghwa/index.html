@@ -4871,25 +4871,26 @@ function banner(n) { const b = $('#banner'); if (n < 0) { b.hidden = true; retur
   let k = 0; for (const i of b.children) { if (i.textContent !== '\u00a0') k++; i.classList.toggle('on', i.textContent !== '\u00a0' && k <= n); } }
 
 /* ---------- 놀이 흐름 ---------- */
-// 판마다 새 장치가 하나씩: 1 기본 → 2 졸린 귀신 → 3 따라 하기 → 4 보물 상자 → 5 대왕 귀신 (그다음은 2~5를 돌아가며)
-const STAGE_TXT = ['', '1판 · 기본', '2판 · 🥱 졸린 귀신', '3판 · 💃 따라 하기', '4판 · 🎁 보물 상자', '5판 · 👹 대왕 귀신'];
+// 👻 귀신 5명을 차례로 봉인해요: 1 기본 → 2 졸린 귀신 → 3 따라 하기 → 4 보물 상자 → 5 대왕 귀신
+const STAGE_TXT = ['', '1번 귀신 · 기본', '2번 귀신 · 🥱 졸린 귀신', '3번 귀신 · 💃 따라 하기', '4번 귀신 · 🎁 보물 상자', '5번 귀신 · 👹 대왕 귀신'];
 const STAGE_HINT = ['', '귀신이 돌아보면 레이저! 폰에서 앉기 버튼을 꾹!', '귀신이 졸 때는 마음껏 달려! 그런데 갑자기 깨요!', '귀신이 시키는 대로 폰 버튼을 눌러요!', '길에 놓인 보물 상자를 열어 봐요!', '빨간 눈빛에 닿은 채 움직이면 잡혀요!'];
-const stageOf = r => r <= 5 ? r : 2 + (r - 6) % 4;
-// 판이 갈수록 귀신이 더 멀리 와요: 1~2판 3걸음, 3~4판 4걸음, 5판(대왕) 5걸음, 그다음은 4·5걸음
-const stepsOf = (r, st) => r <= 5 ? [3, 3, 3, 4, 4, 5][r] : st === 5 ? 5 : 4 + r % 2;
+// 뒤 귀신일수록 더 멀리 와요
+const STEPS = [0, 3, 3, 4, 4, 5];
+function roster() { const t = $('#team'); t.hidden = false; t.textContent = [0, 1, 2, 3, 4].map(i => i < H.gi ? '🔒' : i === 4 ? '👹' : '👻').join('') + ` (${H.gi}/5)`; }
 function foot(n, lit) { const f = $('#foot'); if (!n) { f.hidden = true; return; } f.hidden = false; f.textContent = ''; for (let i = 0; i < n; i++) { const e = document.createElement('i'); e.textContent = '👣'; if (i < lit) e.className = 'on'; f.append(e); } }
 const CMDS = {sit:['앉았습니다', '🙇 앉기'], hands:['만세를 부릅니다', '🙌 만세'], jump:['점프합니다', '🦘 점프'], dance:['춤을 춰요', '💃 춤']};
 function startGame() {
   if (!H.players.size) return; initAudio(); loadVoices(); clearTimers(); $('#rank').hidden = true;
   for (const p of H.players.values()) Object.assign(p, {cuts:0, caughtN:0, saves:0, items:0, stars:0});
-  H.round = 0; H.team = 0; H.weakNext = false; H.phase = 'play'; renderCtrl(); nextRound();
+  H.round = 0; H.gi = 0; H.fails = 0; H.won = false; H.phase = 'play'; renderCtrl(); nextRound();
 }
 function resetPlayers() { for (const p of H.players.values()) Object.assign(p, {t:0, v:0, chain:-1, out:false, shield:false, safeT:0, pose:'', ans:'', taps:0, x:null, sx:0, on:p.bot ? false : p.on}); H.chain = []; }
 function nextRound() {
-  clearTimers(); H.round++; H.stage = stageOf(H.round); resetPlayers(); H.gTarget = null; H.gPos.set(0, 0, 0); H.reachRing.visible = false; H.cmd = null; H.twist = false;
-  H.steps = Math.max(2, stepsOf(H.round, H.stage) - (H.weakNext ? 1 : 0)); H.weakNext = false; H.sealT = 0; foot(H.steps, 0);
-  H.boss = H.stage === 5; setBoss(H.boss); for (const p of H.players.values()) p.x = laneX(p); makeBoxes(H.stage === 4); makeMission(H.boss || H.round % 2 === 0 ? 'charm' : 'lamp');
-  H.gFaceT = 0; setMode('ready'); banner(-1); cap(`이번 귀신은 ${H.steps}걸음! ` + STAGE_HINT[H.stage]); big(STAGE_TXT[H.stage]); $('#score').textContent = STAGE_TXT[H.stage];
+  if (H.round && !H.won) H.fails++; H.won = false; // 봉인 못 하면 같은 귀신이 다시 와요
+  clearTimers(); H.round++; H.stage = H.gi + 1; resetPlayers(); H.gTarget = null; H.gPos.set(0, 0, 0); H.reachRing.visible = false; H.cmd = null; H.twist = false;
+  H.steps = STEPS[H.stage]; H.sealT = 0; roster(); foot(H.steps, 0);
+  H.boss = H.stage === 5; setBoss(H.boss); for (const p of H.players.values()) p.x = laneX(p); makeBoxes(H.stage === 4); makeMission('charm');
+  H.gFaceT = 0; setMode('ready'); banner(-1); cap((H.fails >= 2 ? '부적이 조금만 있어도 봉인돼요! ' : '') + `이번 귀신은 ${H.steps}걸음! ` + STAGE_HINT[H.stage]); big(STAGE_TXT[H.stage]); $('#score').textContent = STAGE_TXT[H.stage];
   if (H.boss) later(900, () => { speak('boss') || sfx.laugh(); H.shake = .6; });
   later(H.boss ? 3200 : 2600, () => { big(''); foot(0); count(); });
 }
@@ -4909,7 +4910,6 @@ function count() {
   if (!H.twist && st >= 2 && r < (st === 2 ? .5 : .25)) { H.twist = true; return sleepy(); }
   if (!H.twist && st >= 3 && r < (st === 3 ? .75 : .5)) { H.twist = true; return command(); }
   H.twist = false; H.duck = false;
-  H.duckNext = !H.boss; // 🔴 1판부터: 귀신이 돌아보면 레이저가 훑어요. 앉아야 피해요 (대왕 귀신 판은 넓은 눈빛)
   H.gFaceT = Math.PI; H.sung = 0; banner(0); setMode('count'); cap(H.stage === 1 ? '귀신이 말할 때만 움직여! 돌아보면 앉기!' : STAGE_HINT[H.stage]);
   const ready = Object.keys(VOICE).filter(k => VBUF[k]), k = ready.length ? pick(ready) : null;
   if (k) {
@@ -4949,7 +4949,7 @@ function sleepy() {
 }
 // 💃 따라 하기: "무궁화 꽃이 앉았습니다!" → 돌아보는 순간 폰에서 그 버튼을 눌러야 해요
 function command() {
-  const k = pick(Object.keys(CMDS)); H.gFaceT = Math.PI; banner(-1); setMode('count'); cap('잘 들어요! 귀신이 시키는 대로!');
+  const k = pick(Object.keys(CMDS)); H.duck = false; H.gFaceT = Math.PI; banner(-1); setMode('count'); cap('잘 들어요! 귀신이 시키는 대로!');
   later(400, () => {
     if (H.phase !== 'play' || H.mode !== 'count') return;
     big('무궁화 꽃이 ' + CMDS[k][0] + '!'); speak(k);
@@ -4974,7 +4974,7 @@ function look(extra) {
   if (H.phase !== 'play') return;
   H.gFaceT = 0; H.look0 = now() + (extra || 0); H.shake = .35; sfx.turn(); humOn(); banner(H.sung ? 10 : -1);
   glare(); H.laughed = false;
-  H.duck = !!H.duckNext; H.duckNext = false;
+  H.duck = !H.boss; // 🔴 귀신이 돌아보면 언제나 눈에서 레이저! 앉아야 피해요 (대왕 귀신은 넓은 눈빛)
   for (const p of H.players.values()) { if (p.bot) p.duck = false; p.duckSkill = Math.random() < .85; }
   if (H.duck) { big('🔴 레이저! 앉아!', true); sfx.laser(); later(1300, () => { if (H.mode === 'look') big(''); }); }
   setMode('look'); cap(H.boss ? '빨간 눈빛에 닿은 채 움직이면 잡혀!' : H.duck ? '폰에서 앉기 버튼을 꾹! 서 있다가 레이저에 닿으면 잡혀요' : '움직이면 잡혀!');
@@ -5040,29 +5040,22 @@ const laserNear = p => { if (!p.pos) return 9; const a = Math.atan2(p.pos.x - H.
 const inBeam = p => { if (!H.boss || !p.pos) return false; const a = Math.atan2(p.pos.x - H.gPos.x, p.pos.z - H.gPos.z); return Math.abs(a - H.beamA) < .16; };
 // 마당 폭: 출발선은 넓고 귀신 앞은 좁아요
 const halfW = t => lerp(17, 4, clamp(t, 0, 1));
-// 🤝 반 전체 미션: 홀수 판은 🕯️ 등불 켜기, 짝수 판과 대왕 귀신 판은 🔥 부적 모아 봉인하기
-const MISSION = {lamp:['🕯️ 등불을 모두 켜라!', '등불 밑을 지나가면 불이 켜져요 · 성공하면 다음 판 귀신 한 걸음 덜!'], charm:['🔥 부적을 모아 귀신을 봉인하라!', '누가 주워도 우리 반 게이지가 올라가요']};
+// 🤝 반 전체 미션: 🔥 부적 모아 귀신 봉인하기
+const MISSION = {charm:['🔥 부적을 모아 귀신을 봉인하라!', '누가 주워도 우리 반 게이지가 올라가요']};
 function makeMission(kind) {
   for (const f of H.items || []) H.S.remove(f.mesh);
   H.items = []; H.mission = kind; H.mDone = false; $('#mission').hidden = !kind; $('#mission').classList.remove('done');
   if (!kind) return;
-  const n = kind === 'lamp' ? Math.min(10, 5 + Math.round(list().length / 4)) : Math.min(12, 6 + Math.round(list().length / 3));
-  H.mGoal = kind === 'lamp' ? n : Math.ceil(n * .75); H.mGot = 0;
+  const n = Math.min(12, 6 + Math.round(list().length / 3));
+  H.mGoal = Math.ceil(n * (H.fails >= 2 ? .5 : .75)); H.mGot = 0; // 같은 귀신에게 두 번 지면 더 쉽게
   const paper = new THREE.MeshStandardMaterial({color:0xffd84a, emissive:0x806010, side:THREE.DoubleSide}), ink = new THREE.MeshBasicMaterial({color:0xc0201a, side:THREE.DoubleSide});
-  const stone = new THREE.MeshStandardMaterial({color:0x6a6660, roughness:1});
   for (let i = 0; i < n; i++) {
     const t = rnd(.1, .88), w = new THREE.Group(); w.position.set(rnd(-.85, .85) * halfW(t), 0, lerp(START, CUT_Z, t));
-    if (kind === 'charm') { // 노란 부적
+    { // 노란 부적
       const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.PlaneGeometry(.5, .9), paper));
       for (const [y, h] of [[.25, .06], [0, .3], [-.28, .06]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(.08, h), ink); m.position.set(0, y, .01); g.add(m); }
       const gl = new THREE.Sprite(new THREE.SpriteMaterial({map:H.halo, depthWrite:false, blending:THREE.AdditiveBlending})); gl.scale.set(2, 2, 1); g.add(gl);
       g.position.y = 1; w.add(g); w.userData.spin = g;
-    } else { // 꺼진 석등
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(.18, .26, .9, 8), stone); base.position.y = .45; base.castShadow = true;
-      const box = new THREE.Mesh(new THREE.BoxGeometry(.5, .45, .5), new THREE.MeshStandardMaterial({color:0x3a3430, emissive:0x000000}));
-      box.position.y = 1.12; const roof = new THREE.Mesh(new THREE.ConeGeometry(.45, .35, 4), stone); roof.position.y = 1.52; roof.rotation.y = Math.PI / 4;
-      const gl = new THREE.Sprite(new THREE.SpriteMaterial({map:H.halo, depthWrite:false, blending:THREE.AdditiveBlending, opacity:0})); gl.scale.set(3.5, 3.5, 1); gl.position.y = 1.12;
-      w.add(base, box, roof, gl); w.userData.box = box; w.userData.glow = gl;
     }
     H.S.add(w); H.items.push({mesh:w, got:0});
   }
@@ -5070,19 +5063,18 @@ function makeMission(kind) {
 }
 function missionUI() {
   if (!H.mission) return; const [ti, sub] = MISSION[H.mission];
-  $('#mTitle').textContent = ti; $('#mSub').textContent = H.mDone ? (H.mission === 'lamp' ? '성공! 다음 판 귀신이 한 걸음 덜 와요' : '봉인 성공!') : `${sub} (${H.mGot}/${H.mGoal})`;
+  $('#mTitle').textContent = ti; $('#mSub').textContent = H.mDone ? '봉인 성공!' : `${sub} (${H.mGot}/${H.mGoal})`;
   $('#mFill').style.width = Math.min(100, H.mGot / H.mGoal * 100) + '%'; $('#mission').classList.toggle('done', H.mDone);
-  $('#team').hidden = false; $('#team').textContent = '우리 반 ⭐ ' + (H.team || 0);
 }
 function missionItem(f, p) {
   f.got = now(); H.mGot++; p.stars = (p.stars || 0) + 1; sfx.flower();
-  pop(p, H.mission === 'lamp' ? '🕯️ 불 켰다!' : '🔥 부적!', '#ffe08a'); missionUI(); syncAll(true);
+  pop(p, '🔥 부적!', '#ffe08a'); missionUI(); syncAll(true);
   if (H.mDone || H.mGot < H.mGoal) return;
-  H.mDone = true; H.team = (H.team || 0) + 1; missionUI(); sfx.win();
-  if (H.mission === 'lamp') { H.weakNext = true; big('🕯️ 마당이 환해졌다!'); later(1800, () => { if (H.mode !== 'steps' && H.mode !== 'stop') big(''); }); return; }
+  H.mDone = true; H.won = true; H.gi++; H.fails = 0; missionUI(); roster(); sfx.win();
   // 🔥 봉인: 부적이 귀신에게 날아가 귀신이 꼼짝 못해요. 이번 판은 우리 반 승리!
-  clearTimers(); H.cmd = null; H.duck = false; H.sealT = now(); setMode('stop'); banner(-1); foot(0); big(H.boss ? '👹 대왕 귀신 봉인!' : '🔥 귀신 봉인 성공!'); cap('우리 반 모두 함께 해냈어요! ⭐ +1');
-  for (const q of free()) q.pose = 'jump';
+  clearTimers(); H.cmd = null; H.duck = false; H.sealT = now(); setMode('stop'); banner(-1); foot(0); big(H.boss ? '👹 대왕 귀신 봉인!' : '🔥 귀신 봉인 성공!'); cap(H.gi >= 5 ? '' : `우리 반이 함께 해냈어요! 남은 귀신 ${5 - H.gi}명`);
+  for (const q of H.players.values()) q.pose = 'jump';
+  if (H.gi >= 5) { later(1800, () => { big('🎉 모두 봉인!'); cap('귀신 5명을 모두 봉인했어요! 우리 반 승리!'); sfx.win(); }); later(5500, () => { for (const q of H.players.values()) q.pose = ''; endGame(); }); return; }
   later(3600, () => { big(''); for (const q of H.players.values()) q.pose = ''; nextRound(); });
 }
 // 🎁 보물 상자: 마당 여기저기 놓여요. 닿으면 열려요
@@ -5111,9 +5103,9 @@ function openBox(b, p) {
 function endGame() {
   clearTimers(); H.cmd = null; foot(0); H.phase = 'win'; setMode('idle'); banner(-1); big(''); cap(''); H.gFaceT = 0; sfx.win(); renderCtrl(); syncAll(true);
   const ps = list().sort((a, b) => a.caughtN - b.caughtN || (b.stars || 0) - (a.stars || 0) || b.cuts - a.cuts || b.saves - a.saves);
-  const r = $('#rank'); r.textContent = ''; const h = document.createElement('h2'); h.textContent = `🤝 우리 반 별 ⭐ ${H.team || 0}개!  ·  👻 안 잡힌 순위`; const ol = document.createElement('ol');
+  const r = $('#rank'); r.textContent = ''; const h = document.createElement('h2'); h.textContent = (H.gi >= 5 ? '🎉 귀신 5명 모두 봉인! 우리 반 승리!' : `🔒 우리 반이 봉인한 귀신 ${H.gi || 0}/5`) + '  ·  👻 안 잡힌 순위'; const ol = document.createElement('ol');
   ps.slice(0, 10).forEach((p, i) => { const li = document.createElement('li'); const b = document.createElement('b'); b.textContent = ['🥇', '🥈', '🥉'][i] || i + 1 + '등';
-    const s = document.createElement('span'); s.textContent = p.name; const sm = document.createElement('small'); sm.textContent = `잡힘 ${p.caughtN} · 미션 도움 ${p.stars || 0} · 끊기 ${p.cuts}`; li.append(b, s, sm); ol.append(li); });
+    const s = document.createElement('span'); s.textContent = p.name; const sm = document.createElement('small'); sm.textContent = `잡힘 ${p.caughtN} · 부적 ${p.stars || 0} · 끊기 ${p.cuts}`; li.append(b, s, sm); ol.append(li); });
   r.append(h, ol); r.hidden = false;
 }
 function backToLobby() { clearTimers(); foot(0); humOff(); H.phase = 'lobby'; setMode('idle'); banner(-1); big(''); cap(''); $('#rank').hidden = true;
@@ -5220,7 +5212,7 @@ function render(dt, tn) {
   for (const b of H.boxes) { b.lid.rotation.x = b.open ? -Math.min(1.9, (tn - b.open) / 150) : Math.sin(t * 4 + b.mesh.position.x) * .05; b.mesh.visible = !b.open || tn - b.open < 2500; }
   for (const f of H.items || []) { const u = f.mesh.userData;
     if (u.spin) { u.spin.rotation.y = t * 2 + f.mesh.position.x; u.spin.position.y = f.got ? 1 + (tn - f.got) / 250 : 1 + Math.sin(t * 3 + f.mesh.position.z) * .15; f.mesh.visible = !f.got || tn - f.got < 700; }
-    else if (f.got) { u.box.material.emissive.setHex(0xff9a30); u.glow.material.opacity = .8 + Math.sin(t * 9 + f.mesh.position.x) * .15; } }
+  }
   // 봉인되면 귀신이 부들부들 떨며 노랗게 굳어요
   if (H.sealT) { const k = Math.min(1, (tn - H.sealT) / 1200); G.position.x += Math.sin(tn / 25) * .06 * (1 - k * .5); G.userData.dress.forEach(m => m.emissive.setRGB(.5 * k, .4 * k, .05 * k)); G.userData.glow.intensity = .2; }
   else G.userData.dress.forEach(m => m.emissive.setHex(0x202020));
@@ -5263,20 +5255,14 @@ function render(dt, tn) {
   H.zoom = lerp(H.zoom || 0, zt, Math.min(1, dt * (zt > (H.zoom || 0) ? .55 : 2.5)));
   // 🔴 레이저 눈: 귀신이 볼 때 두 눈에서 빨간 레이저가 나와 아이들 위를 왔다 갔다 훑어요. 걸린 아이가 있으면 그 아이를 콕 찍어요
   const lz = H.mode === 'look' && H.phase === 'play' && !H.boss && G.visible;
-  H.lasers.forEach(l => l.visible = lz && !H.duck); H.laserDot.visible = lz && !H.duck; // 앉기 레이저 때는 훑는 레이저 하나만
-  H.sweep.visible = lz && !!H.duck;
+  const lon = lz && !!H.duck; H.lasers[0].visible = lon; H.lasers[1].visible = false; H.laserDot.visible = false; H.sweep.visible = lon; // 레이저는 눈에서 나오는 하나뿐
   if (lz && H.duck) { const a = H.laserA || 0, dir = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
     H.sweep.position.copy(H.gPos).addScaledVector(dir, 19.5).setY(.95); H.sweep.rotation.y = a; H.sweep.children.forEach((c, i) => c.material.opacity = (i ? .25 : .9) + Math.sin(tn / 40) * .08);
-    H.laserAt = H.gPos.clone().addScaledVector(dir, 1.6).setY(.95); H.laserLock = null; }
-  else if (lz) { const fs = free(); let zs = 0; fs.forEach(p => zs += p.pos ? p.pos.z : START); const z = fs.length ? zs / fs.length : 12, lt = (tn - H.look0) / 1000;
-    const tgt = new THREE.Vector3(Math.sin(lt * 1.7) * halfW(clamp((START - z) / (START - CUT_Z), 0, 1)) * .6, .05, z + Math.sin(lt * 2.9) * 1.5);
-    if (H.laserLock && tn - H.laserLockT < 900) tgt.copy(H.laserLock).setY(.6);
-    H.laserAt = H.laserAt && tn - H.look0 > 60 ? H.laserAt.lerp(tgt, Math.min(1, dt * 9)) : tgt.clone();
-    G.userData.eyes.forEach((e, i) => { const a = new THREE.Vector3(); e.getWorldPosition(a); const L = H.lasers[i], d = H.laserAt.clone().sub(a), len = d.length();
-      if (!lz) return; L.position.copy(a).addScaledVector(d, .5); L.scale.set(1, len, 1); L.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); L.material.opacity = .65 + Math.sin(tn / 30) * .2; });
-    H.laserDot.position.copy(H.laserAt); H.laserDot.scale.setScalar(2 + Math.sin(tn / 50) * .4); }
+    H.laserAt = H.gPos.clone().addScaledVector(dir, 1.5).setY(.95); H.laserLock = null;
+    const e0 = new THREE.Vector3(), e1 = new THREE.Vector3(); G.userData.eyes[0].getWorldPosition(e0); G.userData.eyes[1].getWorldPosition(e1); e0.add(e1).multiplyScalar(.5);
+    const L = H.lasers[0], d = H.laserAt.clone().sub(e0), len = d.length(); L.position.copy(e0).addScaledVector(d, .5); L.scale.set(1, len, 1); L.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); L.material.opacity = .9; }
   // 등불이 깜빡깜빡, 안개가 흘러가요
-  const dim = (1 - (H.zoom || 0) * .8) * (H.mission === 'lamp' && H.mDone ? 1.8 : 1); // 귀신이 볼 때는 등불이 점점 꺼져 가요
+  const dim = (1 - (H.zoom || 0) * .8) * 1; // 귀신이 볼 때는 등불이 점점 꺼져 가요
   for (const l of H.lamps) l.intensity = (.65 + Math.sin(t * 13 + l.position.z) * .08 + (Math.random() < .02 ? -.4 : 0)) * dim;
   H.halos.forEach((h, i) => { h.material.opacity = (.7 + Math.sin(t * 9 + i * 1.7) * .15) * dim; });
   // 돌아보는 순간 귀신이 지직… 깜빡여요
@@ -5385,13 +5371,13 @@ function onState(m) {
   else if (showDuck) setStatus(P.duck ? '🙇 숙였어요! 버티기!' : m.nr ? '⚠️ 레이저가 온다! 앉아!' : '🔴 레이저! 앉기 버튼 꾹!', '손을 떼면 다시 일어나요');
   else if (md === 'look' && m.st === 5) setStatus(m.ib ? '빨간 눈빛 안이야! 멈춰!' : '눈빛 밖이야! 살금살금~', m.ib ? '절대 움직이지 마요!' : '빛이 오기 전에 움직여요');
   else if (md === 'run') setStatus('도망쳐!!', '버튼을 꾹 눌러요');
-  else if (md === 'stop' && m.md2 && m.ms === 'charm') setStatus('🎉 귀신 봉인 성공!', '우리 반이 함께 해냈어요! ⭐ +1');
+  else if (md === 'stop' && m.md2 && m.ms === 'charm') setStatus('🎉 귀신 봉인 성공!', '우리 반이 함께 해냈어요!');
   else if (md === 'stop') setStatus('멈춰!', '이제 움직일 수 없어요');
   else if (md === 'steps') setStatus('귀신이 다가와요…', `${m.stp}걸음 안에 닿으면 끝!`);
   else if (md === 'look') setStatus('귀신이 보고 있어!', '절대 움직이지 마요!');
   else if (m.sh && md === 'count') setStatus('🧥 투명 망토가 있어요!', '한 번은 안 잡혀요');
   else if (m.x >= .999) setStatus('귀신 바로 앞!', '붙잡힌 친구가 생기면 끊을 수 있어요');
-  else setStatus('지금이에요!', m.md2 ? '🎉 우리 반 미션 성공!' : m.ms === 'lamp' ? `🕯️ 석등 밑으로 가서 불을 켜요 (반 전체 ${m.mg})` : m.ms === 'charm' ? `🔥 부적을 주워 귀신을 봉인해요 (반 전체 ${m.mg})` : '꾹 누르고 걸어요');
+  else setStatus('지금이에요!', m.md2 ? '🎉 우리 반 미션 성공!' : m.ms === 'charm' ? `🔥 부적을 주워 귀신을 봉인해요 (반 전체 ${m.mg})` : '꾹 누르고 걸어요');
 }
 // 귀신이 볼 때 두근두근
 setInterval(() => { if (!P || !P.st || P.st.ph !== 'play' || P.st.ch || P.st.out || !AX) return; const md = P.st.md; if (md === 'look' || md === 'steps') { if (now() - (P.beatT || 0) > 380) { P.beatT = now(); sfx.heart(); } } }, 60);
