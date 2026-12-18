@@ -43,9 +43,9 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--gold);outline-o
 #flash{position:absolute;left:0;top:0;width:100%;height:calc(100% - 80px);pointer-events:none;background:radial-gradient(circle,rgba(255,40,20,0) 45%,rgba(160,10,5,.6));opacity:0}
 #flash.go{animation:flash 1.6s ease-out}
 @keyframes flash{0%{opacity:1}100%{opacity:0}}
-#mission{position:absolute;left:16px;top:96px;background:rgba(20,6,6,.78);border:3px solid #6a2a20;border-radius:18px;padding:10px 14px;color:#fff;min-width:250px;pointer-events:none}
-#mission b{display:block;font-size:24px}
-#mission small{display:block;font-size:15px;opacity:.85;margin:2px 0 6px}
+#mission{position:absolute;left:12px;top:96px;background:rgba(20,6,6,.7);border:2px solid #6a2a20;border-radius:14px;padding:6px 10px;color:#fff;min-width:150px;pointer-events:none}
+#mission b{display:block;font-size:18px}
+#mission small{display:none}
 #mBar{height:18px;background:#2a1010;border-radius:9px;overflow:hidden;border:2px solid #000}
 #mFill{height:100%;width:0;background:linear-gradient(90deg,#ffb340,#ffe08a);transition:width .3s}
 #mission.done #mFill{background:linear-gradient(90deg,#6af08a,#c8ffb0)}
@@ -58,7 +58,7 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--gold);outline-o
 #banner{position:absolute;top:3%;left:0;right:0;text-align:center;font-size:clamp(34px,5.4vw,84px);line-height:1;letter-spacing:2px;pointer-events:none;color:#fff;-webkit-text-stroke:5px #1a0606;paint-order:stroke fill;text-shadow:0 6px 0 rgba(0,0,0,.45)}
 #banner i{font-style:normal;transition:color .08s,transform .08s;display:inline-block}
 #banner i.on{color:#ff4a3a;transform:translateY(-6px) scale(1.08)}
-#bigTxt{position:absolute;left:0;right:0;top:34%;text-align:center;font-size:clamp(70px,12vw,190px);line-height:1;pointer-events:none;color:#fff;-webkit-text-stroke:8px #3a0705;paint-order:stroke fill;text-shadow:0 10px 0 rgba(0,0,0,.5)}
+#bigTxt{position:absolute;left:0;right:0;top:15%;text-align:center;font-size:clamp(36px,5vw,84px);line-height:1;pointer-events:none;color:#fff;-webkit-text-stroke:6px #3a0705;paint-order:stroke fill;text-shadow:0 6px 0 rgba(0,0,0,.5)}
 #bigTxt.red{color:#ff5446}
 #bigTxt.pop{animation:pop .35s ease-out}
 @keyframes pop{0%{transform:scale(1.6);opacity:0}100%{transform:scale(1);opacity:1}}
@@ -4900,7 +4900,8 @@ function later(ms, fn) { H.timers.push(setTimeout(fn, ms)); }
 function clearTimers() { H.timers.forEach(clearTimeout); H.timers = []; if (H.voice) { try { H.voice.stop(); } catch (_) {} H.voice = null; } }
 function setMode(md) { H.mode = md; if (md !== 'count') H.peek = null; if (md !== 'look') humOff(); $('#vig').classList.toggle('on', md === 'look' || md === 'stop' || md === 'steps'); syncAll(true); }
 function big(txt, red) { const b = $('#bigTxt'); b.hidden = !txt; b.textContent = txt || ''; b.classList.toggle('red', !!red); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
-function cap(txt) { $('#cap').hidden = !txt; $('#cap').textContent = txt || ''; }
+function cap(txt) { if (H.phase === 'play' && H.mode !== 'ready') txt = ''; // 놀이 중에는 아래 글씨를 숨겨요 (아이들이 잘 보이게)
+  $('#cap').hidden = !txt; $('#cap').textContent = txt || ''; }
 function banner(n) { const b = $('#banner'); if (n < 0) { b.hidden = true; return; } b.hidden = false;
   if (!b.children.length) for (const ch of PHRASE) { const i = document.createElement('i'); i.textContent = ch === ' ' ? '\u00a0' : ch; b.append(i); }
   let k = 0; for (const i of b.children) { if (i.textContent !== '\u00a0') k++; i.classList.toggle('on', i.textContent !== '\u00a0' && k <= n); } }
@@ -4908,7 +4909,7 @@ function banner(n) { const b = $('#banner'); if (n < 0) { b.hidden = true; retur
 /* ---------- 놀이 흐름 ---------- */
 // 👻 귀신 5명을 차례로 봉인해요: 1 기본 → 2 졸린 귀신 → 3 따라 하기 → 4 보물 상자 → 5 대왕 귀신
 const STAGE_TXT = ['', '1번 · 👻 처녀귀신', '2번 · 🥱 몽달귀신', '3번 · 💃 저승사자', '4번 · 🦊 구미호', '5번 · 👹 도깨비 대왕'];
-const STAGE_HINT = ['', '귀신이 돌아보면 레이저! 폰에서 앉기 버튼을 꾹!', '귀신이 졸 때는 마음껏 달려! 그런데 갑자기 깨요!', '귀신이 시키는 대로 폰 버튼을 눌러요!', '길에 놓인 보물 상자를 열어 봐요!', '빨간 눈빛에 닿은 채 움직이면 잡혀요!'];
+const STAGE_HINT = ['', '귀신이 돌아보면 레이저! 폰에서 앉기 버튼을 꾹!', '귀신이 졸 때는 마음껏 달려! 그런데 갑자기 깨요!', '귀신이 시키는 대로 폰 버튼을 눌러요!', '길에 놓인 보물 상자를 열어 봐요!', '크고 무서운 대왕! 레이저 오면 앉기!'];
 // 뒤 귀신일수록 더 멀리 와요
 const STEPS = [0, 3, 3, 4, 4, 5];
 function foot(n, lit) { const f = $('#foot'); if (!n) { f.hidden = true; return; } f.hidden = false; f.textContent = ''; for (let i = 0; i < n; i++) { const e = document.createElement('i'); e.textContent = '👣'; if (i < lit) e.className = 'on'; f.append(e); } }
@@ -4981,7 +4982,7 @@ function peek(i) {
   if (H.phase !== 'play' || H.mode !== 'count') return;
   const fs = free().filter(p => !canCut(p)); if (!fs.length) return; const tgt = pick(fs); tgt.duck = false;
   H.peek = {i, t0:now(), tgt}; H.shake = .25; sfx.turn(); later(PEEK_FIRE, () => { if (H.peek && H.peek.tgt === tgt) sfx.laser(); });
-  big('👀 ' + tgt.name + ' 앉아!', true); cap('뒤 귀신이 몰래 ' + tgt.name + ((tgt.name.charCodeAt(tgt.name.length - 1) - 0xac00) % 28 > 0 ? '을' : '를') + ' 노려요! 레이저 전에 앉기 버튼!'); syncAll(true);
+  big('👀 ' + tgt.name + ' 앉아!', true); syncAll(true);
   later(PEEK_MS, () => { if (H.peek && H.peek.i === i) { H.peek = null; big(''); syncAll(true); } });
 }
 // 🥱 졸린 귀신: 졸 때는 빨리 달릴 수 있어요. 그러다 "앗! 깼다!"
@@ -5021,7 +5022,7 @@ function look(extra) {
   if (H.phase !== 'play') return;
   H.gFaceT = 0; H.look0 = now() + (extra || 0); H.shake = .35; sfx.turn(); humOn(); banner(H.sung ? 10 : -1);
   glare(); H.laughed = false;
-  H.duck = !H.boss; // 🔴 귀신이 돌아보면 언제나 눈에서 레이저! 앉아야 피해요 (대왕 귀신은 넓은 눈빛)
+  H.duck = true; // 🔴 귀신이 돌아보면 언제나 눈에서 레이저! 앉아야 피해요 (대왕 귀신은 넓은 눈빛)
   for (const p of H.players.values()) { if (p.bot) p.duck = false; p.duckSkill = Math.random() < .85; }
   if (H.duck) { big('🔴 레이저! 앉아!', true); sfx.laser(); later(1300, () => { if (H.mode === 'look') big(''); }); }
   setMode('look'); cap(H.boss ? '빨간 눈빛에 닿은 채 움직이면 잡혀!' : H.duck ? '폰에서 앉기 버튼을 꾹! 서 있다가 레이저에 닿으면 잡혀요' : '움직이면 잡혀!');
@@ -5033,7 +5034,7 @@ function caught(p, why) {
   if (p.shield) { p.shield = false; p.safeT = now() + 1500; pop(p, '🧥 망토 덕분에 살았다!', '#9be3ff'); sfx.cut(); sync(p, true); return; }
   if (p.pos) { H.laserLock = p.pos.clone(); H.laserLockT = now(); }
   p.chain = H.chain.length; H.chain.push(p.pid); p.caughtN++; p.v = 0; p.on = false; p.pose = '';
-  sfx.caught(); sfx.poof(); if (H.mode === 'look' && !H.laughed && Math.random() < .6) { H.laughed = true; later(350, () => speak('w3')); } pop(p, (why || '딱 걸렸다!') + ' 뿡💨', '#ff5446'); sync(p, true);
+  sfx.caught(); sfx.poof(); if (H.mode === 'look' && !H.laughed && Math.random() < .6) { H.laughed = true; later(350, () => speak('w3')); } pop(p, '뿡💨', '#ff5446'); sync(p, true);
   if (!free().length) { clearTimers(); setMode('stop'); banner(-1); big('모두 꼬마 귀신이 됐다!', true); sfx.laugh(); later(2600, () => { big(''); nextRound(); }); }
 }
 // 꼬마 귀신의 "우르르!": 앞서가는 친구 하나를 깜짝 놀라게 해서 뒤로 밀어요 (귀신이 말할 때만)
@@ -5209,7 +5210,7 @@ function update(dt, tn) {
     if (p.chain < 0 && !p.out && H.phase === 'play' && (playing() || H.mode === 'run') && p.sx) p.x += p.sx * (H.mode === 'sleep' || H.mode === 'run' ? 7 : 5) * dt;
     if (p.chain < 0) { const hw = halfW(p.t); p.x = clamp(p.x, -hw, hw); }
     p.mv = (Math.abs(p.t - t0) + Math.abs(p.x - x0) / 21) / Math.max(dt, .001);
-    if (judge && p.chain < 0 && !p.out && p.mv > MOVED && tn > (p.safeT || 0) && (!H.boss || inBeam(p))) caught(p, H.boss ? '눈빛에 걸렸다!' : '');
+    if (judge && p.chain < 0 && !p.out && p.mv > MOVED && tn > (p.safeT || 0)) caught(p, '');
   }
   if (H.peek && tn - H.peek.t0 > PEEK_FIRE) { const q = H.peek.tgt; if (q.chain < 0 && !q.out && !q.duck && tn > (q.safeT || 0)) { H.peek.hit = true; caught(q, '레이저에 맞았다!'); } }
   if (H.phase === 'play') for (const p of free()) { if (!p.pos) continue;
@@ -5257,7 +5258,7 @@ function render(dt, tn) {
   // 소복과 머리카락이 바람에 살랑
   G.userData.body.rotation.z = Math.sin(t * 1.1) * .03; G.userData.hair.forEach((h, i) => { h.rotation.z = Math.sin(t * 1.7 + i) * .06; });
   G.userData.head.rotation.x = lerp(G.userData.head.rotation.x, H.mode === 'sleep' ? .7 + Math.sin(t * 1.5) * .1 : 0, Math.min(1, dt * 4));
-  H.beam.visible = !!H.boss && H.phase === 'play' && H.mode === 'look'; H.beam.position.set(H.gPos.x, 3 * G.scale.x / 1.5 + G.position.y, H.gPos.z); H.beam.rotation.y = H.beamA; H.fan.visible = H.beam.visible; H.fan.position.x = H.gPos.x; H.fan.position.z = H.gPos.z; H.fan.rotation.y = H.beamA;
+  H.beam.visible = false; H.beam.position.set(H.gPos.x, 3 * G.scale.x / 1.5 + G.position.y, H.gPos.z); H.beam.rotation.y = H.beamA; H.fan.visible = H.beam.visible; H.fan.position.x = H.gPos.x; H.fan.position.z = H.gPos.z; H.fan.rotation.y = H.beamA;
   for (const b of H.boxes) { b.lid.rotation.x = b.open ? -Math.min(1.9, (tn - b.open) / 150) : Math.sin(t * 4 + b.mesh.position.x) * .05; b.mesh.visible = !b.open || tn - b.open < 2500; }
   for (const f of H.items || []) { const u = f.mesh.userData;
     if (u.spin) { u.spin.rotation.y = t * 2 + f.mesh.position.x; u.spin.position.y = f.got ? 1 + (tn - f.got) / 250 : 1 + Math.sin(t * 3 + f.mesh.position.z) * .15; f.mesh.visible = !f.got || tn - f.got < 700; }
@@ -5292,7 +5293,7 @@ function render(dt, tn) {
     if (p.pose === 'jump') o.position.y += Math.abs(Math.sin(t * 8)) * .7;
     if (p.pose === 'dance') o.rotation.y += Math.sin(t * 14) * .6;
     if (p.pose === 'hands' && p.K.limbs) { p.K.limbs[2].rotation.x = p.K.limbs[3].rotation.x = Math.PI; }
-    p.ring.material.color.setHex(p.out ? 0x555555 : p.chain >= 0 ? 0xb090ff : H.mode === 'look' && p.t > .01 && (!H.boss || inBeam(p)) ? 0xff5446 : 0xf4ede2);
+    p.ring.material.color.setHex(p.out ? 0x555555 : p.chain >= 0 ? 0xb090ff : H.mode === 'look' && p.t > .01 ? 0xff5446 : 0xf4ede2);
     if (p.chain < 0 && !p.out && H.phase === 'play') { sumZ += p.pos.z; nz++; }
   }
   // 카메라: 아이들 뒤에서 따라가요
@@ -5306,7 +5307,7 @@ function render(dt, tn) {
   const zt = H.mode === 'look' && H.phase === 'play' ? (H.boss ? .35 : 1) : 0;
   H.zoom = lerp(H.zoom || 0, zt, Math.min(1, dt * (zt > (H.zoom || 0) ? .55 : 2.5)));
   // 🔴 레이저 눈: 귀신이 볼 때 두 눈에서 빨간 레이저가 나와 아이들 위를 왔다 갔다 훑어요. 걸린 아이가 있으면 그 아이를 콕 찍어요
-  const lz = H.mode === 'look' && H.phase === 'play' && !H.boss && G.visible;
+  const lz = H.mode === 'look' && H.phase === 'play' && G.visible;
   const lon = lz && !!H.duck; H.lasers[0].visible = lon; H.lasers[1].visible = false; H.laserDot.visible = false; H.sweep.visible = lon; // 레이저는 눈에서 나오는 하나뿐
   if (lz && H.duck) { const a = H.laserA || 0, dir = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
     H.sweep.position.copy(H.gPos).addScaledVector(dir, 19.5).setY(.95); H.sweep.rotation.y = a; H.sweep.children.forEach((c, i) => c.material.opacity = (i ? .25 : .9) + Math.sin(tn / 40) * .08);
@@ -5343,7 +5344,7 @@ function drawPops(dt) {
   for (const f of pops) { f.life -= dt; if (!f.p.pos) continue;
     const v = f.p.pos.clone(); v.y += 2.3 + (1.4 - f.life) * .8; v.project(H.cam);
     const d = document.createElement('div'); d.className = 'big'; d.textContent = f.txt;
-    Object.assign(d.style, {position:'absolute', left:(v.x + 1) / 2 * w + 'px', top:(1 - v.y) / 2 * h + 'px', transform:'translate(-50%,-50%)', fontSize:'34px', color:f.color, webkitTextStroke:'5px #1a0505', paintOrder:'stroke fill', opacity:Math.min(1, f.life * 2), whiteSpace:'nowrap'});
+    Object.assign(d.style, {position:'absolute', left:(v.x + 1) / 2 * w + 'px', top:(1 - v.y) / 2 * h + 'px', transform:'translate(-50%,-50%)', fontSize:'26px', color:f.color, webkitTextStroke:'5px #1a0505', paintOrder:'stroke fill', opacity:Math.min(1, f.life * 2), whiteSpace:'nowrap'});
     popLayer.append(d); }
   for (let i = pops.length - 1; i >= 0; i--) if (pops[i].life <= 0) pops.splice(i, 1);
 }
@@ -5408,7 +5409,7 @@ function onState(m) {
   if (m.md === 'steps' && prevMd !== 'steps') vib(200);
   prevMd = m.md; prevCh = m.ch; prevOut = m.out;
   const play = m.ph === 'play', md = m.md;
-  const cls = !play ? (m.ph === 'win' ? 'done' : 'wait') : m.out ? 'out' : m.ch ? 'chain' : md === 'run' ? 'run' : md === 'sleep' ? 'sleep' : md === 'cmd' ? 'cmd' : md === 'look' && m.st === 5 && !m.ib ? 'safe' : md === 'look' || md === 'stop' || md === 'steps' || (md === 'count' && m.pk) ? 'look' : '';
+  const cls = !play ? (m.ph === 'win' ? 'done' : 'wait') : m.out ? 'out' : m.ch ? 'chain' : md === 'run' ? 'run' : md === 'sleep' ? 'sleep' : md === 'cmd' ? 'cmd' : md === 'look' || md === 'stop' || md === 'steps' || (md === 'count' && m.pk) ? 'look' : '';
   $('#play').className = 'view ' + cls;
   const showDuck = play && m.dk && !m.ch && !m.out;
   const canWalk = play && !m.ch && !m.out && !m.cut && !showDuck && (md === 'count' || md === 'look' || md === 'run' || md === 'sleep');
@@ -5429,7 +5430,6 @@ function onState(m) {
   else if (md === 'cmd') setStatus(m.an ? '눌렀어요!' : m.ck === 'dance' ? '춤춰요! 마구 눌러요!' : '귀신이 시킨 걸 눌러요!', '큰 화면을 봐요');
   else if (showDuck && m.pk) setStatus(P.duck ? '🙇 숙였어요! 버티기!' : '⚠️ 너를 노린다! 앉아!', '앉기 버튼을 꾹 눌러요');
   else if (showDuck) setStatus(P.duck ? '🙇 숙였어요! 버티기!' : m.nr ? '⚠️ 레이저가 온다! 앉아!' : '🔴 레이저! 앉기 버튼 꾹!', '손을 떼면 다시 일어나요');
-  else if (md === 'look' && m.st === 5) setStatus(m.ib ? '빨간 눈빛 안이야! 멈춰!' : '눈빛 밖이야! 살금살금~', m.ib ? '절대 움직이지 마요!' : '빛이 오기 전에 움직여요');
   else if (md === 'run') setStatus('도망쳐!!', '버튼을 꾹 눌러요');
   else if (md === 'stop' && m.md2 && m.ms === 'charm') setStatus('🎉 귀신 봉인 성공!', '우리 반이 함께 해냈어요!');
   else if (md === 'stop') setStatus('멈춰!', '이제 움직일 수 없어요');
