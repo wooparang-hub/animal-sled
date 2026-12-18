@@ -4921,11 +4921,43 @@ void main(){vec2 uv=vUv;float tt=t+seed*7.;float a;float hot;
   a=.6*smoothstep(.12,.0,abs(x))*smoothstep(0.,.25,uv.y)*smoothstep(1.,.5,uv.y)*smoothstep(.35,.7,r);hot=r;
  }
  gl_FragColor=vec4(mix(col,vec3(.9,.95,1.),.35+pow(hot,3.)*.4)*1.2,clamp(a,0.,1.)*op);}`});
+// 귀신 얼굴 그림: 퀭한 눈 밑 그늘, 핏줄, 귀신마다 다른 무늬 (구 위에 입혀요. 얼굴 가운데 = 그림의 (128,128))
+function ghostFaceTex(kind, base) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d'); x.fillStyle = base; x.fillRect(0, 0, 512, 256);
+  const blot = (cx, cy, r, col, a) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, col.replace('A', a)); g.addColorStop(1, col.replace('A', 0)); x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2); };
+  for (let i = 0; i < 300; i++) blot(Math.random() * 512, Math.random() * 256, 3 + Math.random() * 10, 'rgba(60,70,80,A)', .06); // 얼룩덜룩한 피부
+  for (const sx of [-1, 1]) { blot(128 + sx * 30, 122, 30, 'rgba(20,10,30,A)', .75); blot(128 + sx * 32, 140, 22, 'rgba(70,40,80,A)', .5); // 퀭한 눈과 다크서클
+    blot(128 + sx * 40, 165, 22, 'rgba(40,30,50,A)', .3); } // 홀쭉한 볼
+  blot(128, 92, 50, 'rgba(255,255,255,A)', .15); // 이마는 창백하게
+  // 관자놀이와 목의 핏줄
+  const vein = (x0, y0, ang, len, w) => { x.strokeStyle = kind === 'dokkaebi' ? 'rgba(80,0,0,.6)' : 'rgba(60,40,110,.55)'; x.lineWidth = w; x.beginPath(); x.moveTo(x0, y0); let px = x0, py = y0, a = ang;
+    for (let k = 0; k < 6; k++) { a += (Math.random() - .5) * .9; px += Math.cos(a) * len / 6; py += Math.sin(a) * len / 6; x.lineTo(px, py); if (w > .8 && Math.random() < .35) vein(px, py, a + (Math.random() < .5 ? .8 : -.8), len * .5, w * .6); } x.stroke(); };
+  for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) { vein(128 + sx * 62, 90 + k * 22, sx > 0 ? -.3 + k * .3 : Math.PI + .3 - k * .3, 50, 1.6); vein(128 + sx * 20, 205, Math.PI / 2 + sx * .3, 40, 1.4); }
+  if (kind === 'maiden') { x.strokeStyle = 'rgba(130,0,0,.9)'; for (const sx of [-1, 1]) for (let k = 0; k < 2; k++) { x.lineWidth = 3 - k; x.beginPath(); x.moveTo(128 + sx * (28 + k * 6), 135); x.bezierCurveTo(128 + sx * 30, 160, 128 + sx * (26 + k * 9), 180, 128 + sx * (30 + k * 4), 210 + k * 15); x.stroke(); } // 피눈물
+    x.fillStyle = 'rgba(110,0,0,.8)'; x.fillRect(124, 168, 3, 40); }
+  if (kind === 'mongdal') { for (let i = 0; i < 40; i++) blot(Math.random() * 256, Math.random() * 256, 6 + Math.random() * 14, 'rgba(40,90,140,A)', .2); blot(128, 165, 20, 'rgba(20,40,90,A)', .6); } // 물에 불은 퍼런 얼굴
+  if (kind === 'saja') { blot(128, 128, 120, 'rgba(255,255,255,A)', .25); for (const sx of [-1, 1]) blot(128 + sx * 30, 122, 34, 'rgba(0,0,0,A)', .8); } // 분칠한 하얀 얼굴, 새까만 눈
+  if (kind === 'gumiho') { x.strokeStyle = 'rgba(200,20,10,.9)'; x.lineCap = 'round'; for (const sx of [-1, 1]) { x.lineWidth = 6; x.beginPath(); x.moveTo(128 + sx * 18, 116); x.quadraticCurveTo(128 + sx * 50, 106, 128 + sx * 78, 96); x.stroke(); // 여우 눈매
+      for (let k = 0; k < 3; k++) { x.lineWidth = 3; x.beginPath(); x.moveTo(128 + sx * 40, 150 + k * 8); x.lineTo(128 + sx * 70, 145 + k * 10); x.stroke(); } } // 수염 무늬
+    x.fillStyle = 'rgba(200,20,10,.9)'; x.beginPath(); x.ellipse(128, 70, 6, 12, 0, 0, Math.PI * 2); x.fill(); } // 이마 무늬
+  if (kind === 'dokkaebi') { for (let i = 0; i < 18; i++) { const px = 128 + (Math.random() - .5) * 180, py = 70 + Math.random() * 140; blot(px, py, 6, 'rgba(90,10,0,A)', .8); blot(px - 1, py - 1, 3, 'rgba(255,120,90,A)', .5); } // 울퉁불퉁 사마귀
+    x.strokeStyle = 'rgba(70,0,0,.7)'; x.lineWidth = 2.5; for (let k = 0; k < 4; k++) { x.beginPath(); x.moveTo(90, 70 + k * 9); x.quadraticCurveTo(128, 60 + k * 9, 166, 70 + k * 9); x.stroke(); } } // 이마 주름
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t; }
+// 옷감 그림: 세로 주름 그늘, 얼룩, 흙 묻은 밑단 (도깨비는 호랑이 가죽 무늬)
+function ghostClothTex(kind) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 512; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 256, 512);
+  for (let i = 0; i < 40; i++) { const px = Math.random() * 256, w = 3 + Math.random() * 10, g = x.createLinearGradient(px - w, 0, px + w, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.5, `rgba(0,0,0,${.08 + Math.random() * .14})`); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(px - w, 0, w * 2, 512); } // 주름
+  for (let y = 0; y < 512; y += 3) { x.fillStyle = `rgba(0,0,0,${Math.random() * .05})`; x.fillRect(0, y, 256, 1); } // 올이 굵은 삼베 결
+  for (let i = 0; i < 14; i++) { const px = Math.random() * 256, py = 150 + Math.random() * 360, r = 8 + Math.random() * 26, g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, kind === 'maiden' ? 'rgba(110,0,0,.55)' : 'rgba(40,30,20,.35)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(px - r, py - r, r * 2, r * 2); } // 얼룩
+  const hem = x.createLinearGradient(0, 330, 0, 512); hem.addColorStop(0, 'rgba(40,30,20,0)'); hem.addColorStop(1, 'rgba(40,30,20,.6)'); x.fillStyle = hem; x.fillRect(0, 330, 256, 182); // 흙 묻은 밑단
+  if (kind === 'dokkaebi') { x.fillStyle = 'rgba(10,6,0,.85)'; for (let k = 0; k < 9; k++) { const y0 = 40 + k * 52; x.beginPath(); x.moveTo(0, y0); for (let px = 0; px <= 256; px += 16) x.lineTo(px, y0 + Math.sin(px * .05 + k) * 10 + (px % 32 ? 6 : -6)); for (let px = 256; px >= 0; px -= 16) x.lineTo(px, y0 + 14 + Math.sin(px * .05 + k) * 8); x.fill(); } }
+  if (kind === 'saja') { x.fillStyle = 'rgba(255,255,255,.08)'; for (let k = 0; k < 6; k++) x.fillRect(0, 60 + k * 80, 256, 2); }
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.wrapS = THREE.RepeatWrapping; t.repeat.x = 2; return t; }
 function makeGhost(kind) {
   kind = kind || 'maiden'; const [robe, skinC, em] = GHOST_LOOK[kind];
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body); g.userData.kind = kind; g.userData.em = em;
   const lin = h => new THREE.Color(h).convertSRGBToLinear(); // 진한 색이 그대로 보이게
-  const white = rimify(new THREE.MeshStandardMaterial({color:lin(robe), roughness:.95, side:THREE.DoubleSide, emissive:lin(em)}), GHOST_RIM[kind], 1.6); g.userData.em = lin(em).getHex();
+  const white = rimify(new THREE.MeshStandardMaterial({color:lin(robe), map:ghostClothTex(kind), roughness:.95, side:THREE.DoubleSide, emissive:lin(em)}), GHOST_RIM[kind], 1.6); g.userData.em = lin(em).getHex();
   const black = new THREE.MeshStandardMaterial({color:0x050505, roughness:.6, side:THREE.DoubleSide});
   const skin = rimify(new THREE.MeshStandardMaterial({color:new THREE.Color(skinC).lerp(new THREE.Color(0xc8d8f0), kind === 'dokkaebi' || kind === 'gumiho' ? .1 : .35), roughness:.45, emissive:0x10141c}), GHOST_RIM[kind], 1.6);
   // 소복: 길게 늘어진 한 자락. 아랫단은 찢어져 너덜너덜하고, 아래로 갈수록 연기처럼 투명해져요
@@ -4937,15 +4969,27 @@ function makeGhost(kind) {
       const fold = 1 + .1 * Math.sin(a * 9) * low; ps.setXYZ(i, x * fold, y - tat * .9, z * fold); }
     geo.computeVertexNormals(); const robeM = new THREE.Mesh(geo, white); robeM.position.y = 1.35; robeM.castShadow = true; body.add(robeM);
     g.userData.robe = {geo, base:ps.array.slice()}; }
-  const chest = new THREE.Mesh(new THREE.CylinderGeometry(.32, .42, .8, 12), white); chest.position.y = 2.25; body.add(chest);
+  const chest = new THREE.Mesh(new THREE.CylinderGeometry(.32, .42, .8, 24, 1, true), white); chest.position.y = 2.25; body.add(chest);
+  // 저고리 깃과 동정, 길게 늘어진 옷고름
+  { const trim = new THREE.MeshStandardMaterial({color:kind === 'saja' ? 0x2a2a30 : 0xe8e4da, roughness:.8, side:THREE.DoubleSide}), go = new THREE.MeshStandardMaterial({color:{maiden:0xd8d4c8, mongdal:0x0c2a80, saja:0x400008, gumiho:0x8a0a10, dokkaebi:0x0a3a10}[kind], roughness:.7, side:THREE.DoubleSide});
+    for (const sx of [-1, 1]) { const k = new THREE.Mesh(new THREE.BoxGeometry(.06, .42, .02), trim); k.position.set(sx * .08, 2.4, .35); k.rotation.set(-.14, 0, sx * .55); body.add(k); }
+    const rib = (w, L, x0, rz) => { const gg = new THREE.PlaneGeometry(w, L, 1, 6), ps = gg.attributes.position; for (let i = 0; i < ps.count; i++) { const u = (L / 2 - ps.getY(i)) / L; ps.setZ(i, Math.sin(u * 3) * .05 + u * .06); } gg.translate(0, -L / 2, 0);
+      const m = new THREE.Mesh(gg, go); m.position.set(x0, 2.18, .43); m.rotation.z = rz; body.add(m); (g.userData.ribbons = g.userData.ribbons || []).push(m); };
+    rib(.09, 1.1, .06, .08); rib(.08, .8, .11, -.06);
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(.05, 8, 6), go); knot.position.set(.08, 2.2, .42); knot.scale.set(1.4, .8, .6); body.add(knot); }
   // 소매와 긴 손가락
   for (const sx of [-1, 1]) { const arm = new THREE.Group(); arm.position.set(sx * .4, 2.45, 0);
     const sl = new THREE.Mesh(new THREE.CylinderGeometry(.1, .28, 1.4, 8, 1, true), white); sl.position.y = -.7; arm.add(sl);
-    for (let f = 0; f < 4; f++) { const fi = new THREE.Mesh(new THREE.BoxGeometry(.035, .32, .035), skin); fi.position.set((f - 1.5) * .055, -1.5, .03); arm.add(fi); }
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(.09, 10, 8), skin); palm.scale.set(1.1, 1.3, .55); palm.position.set(0, -1.42, .02); arm.add(palm);
+    for (let f = 0; f < 5; f++) { const th = f === 4, fx = th ? .1 : (f - 1.5) * .05, fg = new THREE.Group(); fg.position.set(fx, th ? -1.38 : -1.5, .03); fg.rotation.z = th ? .9 : (f - 1.5) * -.06; arm.add(fg);
+      let par = fg; for (let k = 0; k < 3; k++) { const L = (th ? .09 : .14) * (1 - k * .15), seg = new THREE.Mesh(new THREE.CylinderGeometry(.013, .018, L, 6), skin); seg.position.y = -L / 2; const jt = new THREE.Group(); jt.add(seg); jt.rotation.x = .25 + k * .15; par.add(jt);
+        const kn = new THREE.Mesh(new THREE.SphereGeometry(.02, 6, 4), skin); kn.position.y = -L; jt.add(kn); const nx = new THREE.Group(); nx.position.y = -L; jt.add(nx); par = nx; }
+      const nail = new THREE.Mesh(new THREE.ConeGeometry(.014, .09, 5), new THREE.MeshStandardMaterial({color:0x140c10, roughness:.3})); nail.position.y = -.045; nail.rotation.x = Math.PI; par.add(nail); } // 뼈마디 손가락과 시커먼 손톱
     arm.rotation.z = sx * .18; body.add(arm); (g.userData.arms = g.userData.arms || []).push(arm); }
   // 얼굴
   const head = new THREE.Group(); head.position.y = 2.95; body.add(head); g.userData.head = head;
-  const face = new THREE.Mesh(new THREE.SphereGeometry(.36, 20, 16), skin); face.scale.set(1, 1.1, .95); head.add(face);
+  const faceM = rimify(new THREE.MeshStandardMaterial({color:0xffffff, map:ghostFaceTex(kind, '#' + new THREE.Color(skinC).lerp(new THREE.Color(0xc8d8f0), kind === 'dokkaebi' || kind === 'gumiho' ? .1 : .35).getHexString()), roughness:.5, emissive:0x0a0c10}), GHOST_RIM[kind], 1.6);
+  const face = new THREE.Mesh(new THREE.SphereGeometry(.36, 32, 24), faceM); face.scale.set(1, 1.1, .95); head.add(face);
   const eyeMat = new THREE.MeshBasicMaterial({color:GHOST_EYE[kind]});
   g.userData.eyes = [];
   for (const sx of [-1, 1]) { const ring = new THREE.Mesh(new THREE.CircleGeometry(.12, 16), new THREE.MeshBasicMaterial({color:0x050000})); ring.scale.y = 1.25; ring.position.set(sx * .13, .04, .335); ring.rotation.z = sx * .35; head.add(ring); // 움푹 꺼진 눈
@@ -4964,8 +5008,14 @@ function makeGhost(kind) {
     for (const sx of [-1, 1]) M(new THREE.BoxGeometry(.015, .55, .015), black, sx * .3, -.05, .1); }
   if (kind === 'gumiho') { const fur = new THREE.MeshStandardMaterial({color:new THREE.Color(0xe05008).convertSRGBToLinear(), roughness:.8}), tip = new THREE.MeshStandardMaterial({color:0xfff8f0, roughness:.8});
     for (const sx of [-1, 1]) { const e = M(new THREE.ConeGeometry(.2, .55, 4), fur, sx * .24, .5, 0); e.rotation.z = -sx * .35; }
+    // 복슬복슬한 여우 꼬리: 뿌리는 가늘고 가운데는 통통, 끝은 뾰족하고 하얗게, 뒤로 휘어져요
+    const foxTail = (() => { const gg = new THREE.CylinderGeometry(1, 1, 1, 14, 24), ps = gg.attributes.position, col = [], cO = new THREE.Color(0xe05008).convertSRGBToLinear(), cW = new THREE.Color(0xfff4ea), cc = new THREE.Color();
+      for (let i = 0; i < ps.count; i++) { const v = ps.getY(i) + .5, a = Math.atan2(ps.getZ(i), ps.getX(i)), fz = 1 + .18 * Math.sin(a * 7 + v * 30) * Math.sin(v * 17 + a * 3);
+        const rad = (.05 + .3 * Math.pow(Math.sin(Math.PI * Math.min(1, v * 1.05)), .7)) * fz; const bx = 0, by = v * 2.3, bz = -v * v * 1.1;
+        ps.setXYZ(i, bx + Math.cos(a) * rad, by, bz + Math.sin(a) * rad); cc.copy(cO).lerp(cW, Math.min(1, Math.max(0, (v - .72) / .15))); col.push(cc.r, cc.g, cc.b); }
+      gg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); gg.computeVertexNormals(); return gg; })(), foxM = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.9, flatShading:true});
     for (let i = 0; i < 9; i++) { const a = (i - 4) * .3, tl = new THREE.Group(); tl.position.set(0, 1.1, -.6); tl.rotation.set(-.9 + Math.abs(i - 4) * .05, 0, a); // 꼬리 아홉 개
-      const c = new THREE.Mesh(new THREE.CylinderGeometry(.2, .08, 2.1, 8), fur); c.position.y = 1.05; tl.add(c); const tp = new THREE.Mesh(new THREE.SphereGeometry(.2, 8, 6), tip); tp.position.y = 2.1; tl.add(tp); body.add(tl); } }
+      const c = new THREE.Mesh(foxTail, foxM); tl.add(c); body.add(tl); g.userData.tails = g.userData.tails || []; g.userData.tails.push(tl); } }
   if (kind === 'dokkaebi') { const horn = new THREE.MeshStandardMaterial({color:0xf0e0b0, roughness:.5});
     for (const sx of [-1, 1]) { const h = M(new THREE.ConeGeometry(.13, .7, 10), horn, sx * .22, .55, 0); h.rotation.z = -sx * .3; } // 뿔 두 개
     for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; M(new THREE.SphereGeometry(.11, 8, 6), black, Math.sin(a) * .3, .26, Math.cos(a) * .3 - .05); } // 곱슬머리
@@ -4974,7 +5024,7 @@ function makeGhost(kind) {
     const c1 = new THREE.Mesh(new THREE.CylinderGeometry(.16, .06, 1.1, 10), cm); c1.position.y = -.4; club.add(c1);
     for (let i = 0; i < 6; i++) { const st = new THREE.Mesh(new THREE.SphereGeometry(.05, 6, 4), horn); st.position.set(Math.sin(i) * .14, -.7 + i % 3 * .12, Math.cos(i) * .14); club.add(st); }
     club.rotation.x = .3; g.userData.arms[1].add(club);
-    const stripe = new THREE.MeshStandardMaterial({color:0x1a1008, side:THREE.DoubleSide}); for (const y of [.5, .9, 1.3]) M(new THREE.CylinderGeometry(1.2 - y * .32, 1.24 - y * .32, .08, 14, 1, true), stripe, 0, y, 0, body); } // 호랑이 가죽 줄무늬
+  }
   // 길게 늘어진 머리카락: 가는 가닥 수십 개가 물결치며 허리까지 (얼굴을 반쯤 가려요)
   if (kind === 'maiden' || kind === 'gumiho') { const hm = hairM === black ? new THREE.MeshStandardMaterial({color:0x060608, roughness:.35, metalness:.1, side:THREE.DoubleSide}) : hairM;
     for (let i = 0; i < 64; i++) { const a = i / 64 * Math.PI * 2 + rnd(-.04, .04), front = Math.cos(a) > .5, mid = front && Math.abs(Math.sin(a)) < .28;
@@ -4994,8 +5044,7 @@ function makeGhost(kind) {
   for (const arm of g.userData.arms) for (let i = 0; i < 3; i++) { const rg = new THREE.Mesh(ragGeo(.12, rnd(.5, .8)), white); rg.position.set((i - 1) * .12, -1.55, 0); arm.add(rg); g.userData.rags.push(rg); }
   // 귀신마다 다른 얼굴과 물건
   const red = new THREE.MeshBasicMaterial({color:0x7a0000}), bone = new THREE.MeshBasicMaterial({color:0xf4ecd8});
-  if (kind === 'maiden') { for (let i = 0; i < 5; i++) M(new THREE.CircleGeometry(rnd(.06, .14), 10), red, rnd(-.3, .3), rnd(1.3, 2.2), .52 + rnd(0, .1), body); // 소복의 핏자국
-    M(new THREE.BoxGeometry(.012, .2, .01), red, 0, -.27, .33); } // 입가의 피
+  if (kind === 'maiden') { M(new THREE.BoxGeometry(.012, .2, .01), red, 0, -.27, .33); } // 입가의 피
   if (kind === 'mongdal') { const drip = new THREE.MeshBasicMaterial({color:0x60c8ff, transparent:true, opacity:.8});
     for (let i = 0; i < 6; i++) M(new THREE.SphereGeometry(.03, 6, 4), drip, rnd(-.3, .3), rnd(-.4, .1), .3); // 물에 젖어 뚝뚝
     M(new THREE.BoxGeometry(.14, .02, .01), new THREE.MeshBasicMaterial({color:0x203a60}), 0, -.2, .345); } // 퍼런 입술
@@ -5025,7 +5074,7 @@ function makeGhost(kind) {
   g.add(aura); g.userData.aura = aura;
   // 눈에서 번뜩이는 빛 (가로로 길게 번지는 안광)
   const flareTex = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 32; const x = c.getContext('2d'), gr = x.createRadialGradient(64, 16, 0, 64, 16, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.12, 'rgba(255,255,255,.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 32); return new THREE.CanvasTexture(c); })();
-  g.userData.flares = g.userData.eyes.map(e => { const f = new THREE.Sprite(new THREE.SpriteMaterial({map:flareTex, color:GHOST_EYE[kind], depthWrite:false, blending:THREE.AdditiveBlending, transparent:true})); f.scale.set(.9, .16, 1); f.position.copy(e.position); f.position.z += .03; head.add(f); return f; });
+  g.userData.flares = g.userData.eyes.map(e => { const f = new THREE.Sprite(new THREE.SpriteMaterial({map:flareTex, color:GHOST_EYE[kind], depthWrite:false, blending:THREE.AdditiveBlending, transparent:true, opacity:.75})); f.scale.set(.4, .07, 1); f.position.copy(e.position); f.position.z += .03; head.add(f); return f; });
   // 안개에 덮여 색이 바래지 않게: 귀신은 안개 다음에 그려요
   g.traverse(o => { if (o.isMesh) { o.renderOrder = 5; o.material.transparent = true; } }); aura.traverse(o => { o.renderOrder = 6; }); g.userData.flares.forEach(f => { f.renderOrder = 8; }); if (g.userData.tag) g.userData.tag.renderOrder = 7;
   g.userData.body = body;
@@ -5496,11 +5545,13 @@ function render(dt, tn) {
   if (H.mode === 'look') G.userData.glow.intensity = 2.6 + (H.zoom || 0) * 4; G.userData.mouth.scale.y = lerp(G.userData.mouth.scale.y, H.mode === 'look' ? 1.35 + (H.zoom || 0) * .6 : 1.35, Math.min(1, dt * 4));
   // 소복과 머리카락이 바람에 살랑 + 찢어진 천이 펄럭, 꼬리 연기가 일렁, 가끔 몸이 지지직 흐려져요
   GHOST_T.value = t;
+  H.ghosts.forEach((g, gi) => (g.userData.tails || []).forEach((tl, k) => { tl.rotation.z = (k - 4) * .3 + Math.sin(t * 1.6 + k * .8) * .12; }));
+  H.ghosts.forEach((g, gi) => (g.userData.ribbons || []).forEach((rb, k) => { rb.rotation.x = -.15 + Math.sin(t * 2.4 + k + gi) * .2; rb.rotation.y = Math.sin(t * 1.9 + k * 2) * .3; }));
   H.ghosts.forEach((g, gi) => { const rb = g.userData.robe; if (!rb || !g.visible) return; const ps = rb.geo.attributes.position, B = rb.base;
     for (let i = 0; i < ps.count; i++) { const y = B[i * 3 + 1], low = Math.max(0, (1.35 - y) / 2.7); if (low < .05) continue; const a = Math.atan2(B[i * 3 + 2], B[i * 3]), w = low * low;
       ps.setX(i, B[i * 3] + Math.sin(t * 2.2 + a * 3 + y * 2 + gi) * .14 * w); ps.setZ(i, B[i * 3 + 2] + Math.cos(t * 1.8 + a * 2 + y * 2.5 + gi) * .16 * w - .18 * w); ps.setY(i, B[i * 3 + 1] + Math.sin(t * 3 + a * 5) * .05 * w); }
     ps.needsUpdate = true; });
-  H.ghosts.forEach((g, gi) => { const u = g.userData; u.flares.forEach((f, k) => { const p = 1 + Math.sin(t * 9 + k * 2 + gi) * .15 + (angry ? .8 : 0); f.scale.set(.9 * p, .16 * (angry ? 1.4 : 1), 1); }); u.rags.forEach((rg, k) => { rg.rotation.x = Math.sin(t * 3 + k * 1.7 + gi) * .35; });
+  H.ghosts.forEach((g, gi) => { const u = g.userData; u.flares.forEach((f, k) => { const p = 1 + Math.sin(t * 9 + k * 2 + gi) * .15 + (angry ? .8 : 0); f.scale.set(.4 * p, .07 * (angry ? 1.4 : 1), 1); }); u.rags.forEach((rg, k) => { rg.rotation.x = Math.sin(t * 3 + k * 1.7 + gi) * .35; });
     u.tail.scale.set(1 + Math.sin(t * 2.3 + gi) * .08, 1 + Math.sin(t * 1.7 + gi) * .15, 1 + Math.cos(t * 2.1 + gi) * .08);
     if (!u.flickT || tn > u.flickT + 2500 + gi * 700) { if (Math.random() < .004) u.flickT = tn; }
     const fk = u.flickT && tn - u.flickT < 350 ? (Math.floor((tn - u.flickT) / 50) % 2 ? .25 : .9) : 1; u.dress[0].opacity = fk; });
