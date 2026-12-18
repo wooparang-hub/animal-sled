@@ -577,6 +577,8 @@ function buildWorld() {
   H.flies = mk(70, 0xbff0ff, .22); H.embers = mk(60, 0xff3020, .16);
   // 귀신
   H.ghost = makeGhost(); H.ghost.scale.setScalar(1.5); H.ghost.position.set(0, 0, 0); S.add(H.ghost);
+  // 👻 기다리는 귀신 4명: 다 같이 "무궁화 꽃이…" 하고 돌아봐요. 하나 봉인할 때마다 하나씩 사라져요
+  H.extras = [-3.4, 3.4, -6.8, 6.8].map(x => { const g = makeGhost(); g.scale.setScalar(1.3); g.position.set(x, .25, -1); S.add(g); return g; }); H.shown = 4;
   H.gPos = new THREE.Vector3(); H.gFace = Math.PI; H.gFaceT = Math.PI;
   // 네 걸음 손 닿는 범위 (빨간 원)
   H.reachRing = new THREE.Mesh(new THREE.RingGeometry(REACH - .12, REACH, 48), new THREE.MeshBasicMaterial({color:0xff3020, transparent:true, opacity:.8, side:THREE.DoubleSide}));
@@ -728,7 +730,6 @@ const STAGE_TXT = ['', '1번 귀신 · 기본', '2번 귀신 · 🥱 졸린 귀�
 const STAGE_HINT = ['', '귀신이 돌아보면 레이저! 폰에서 앉기 버튼을 꾹!', '귀신이 졸 때는 마음껏 달려! 그런데 갑자기 깨요!', '귀신이 시키는 대로 폰 버튼을 눌러요!', '길에 놓인 보물 상자를 열어 봐요!', '빨간 눈빛에 닿은 채 움직이면 잡혀요!'];
 // 뒤 귀신일수록 더 멀리 와요
 const STEPS = [0, 3, 3, 4, 4, 5];
-function roster() { const t = $('#team'); t.hidden = false; t.textContent = [0, 1, 2, 3, 4].map(i => i < H.gi ? '🔒' : i === 4 ? '👹' : '👻').join('') + ` (${H.gi}/5)`; }
 function foot(n, lit) { const f = $('#foot'); if (!n) { f.hidden = true; return; } f.hidden = false; f.textContent = ''; for (let i = 0; i < n; i++) { const e = document.createElement('i'); e.textContent = '👣'; if (i < lit) e.className = 'on'; f.append(e); } }
 const CMDS = {sit:['앉았습니다', '🙇 앉기'], hands:['만세를 부릅니다', '🙌 만세'], jump:['점프합니다', '🦘 점프'], dance:['춤을 춰요', '💃 춤']};
 function startGame() {
@@ -740,7 +741,7 @@ function resetPlayers() { for (const p of H.players.values()) Object.assign(p, {
 function nextRound() {
   if (H.round && !H.won) H.fails++; H.won = false; // 봉인 못 하면 같은 귀신이 다시 와요
   clearTimers(); H.round++; H.stage = H.gi + 1; resetPlayers(); H.gTarget = null; H.gPos.set(0, 0, 0); H.reachRing.visible = false; H.cmd = null; H.twist = false;
-  H.steps = STEPS[H.stage]; H.sealT = 0; roster(); foot(H.steps, 0);
+  H.steps = STEPS[H.stage]; H.sealT = 0; H.shown = 4 - H.gi; foot(H.steps, 0);
   H.boss = H.stage === 5; setBoss(H.boss); for (const p of H.players.values()) p.x = laneX(p); makeBoxes(H.stage === 4); makeMission('charm');
   H.gFaceT = 0; setMode('ready'); banner(-1); cap((H.fails >= 2 ? '부적이 조금만 있어도 봉인돼요! ' : '') + `이번 귀신은 ${H.steps}걸음! ` + STAGE_HINT[H.stage]); big(STAGE_TXT[H.stage]); $('#score').textContent = STAGE_TXT[H.stage];
   if (H.boss) later(900, () => { speak('boss') || sfx.laugh(); H.shake = .6; });
@@ -922,9 +923,9 @@ function missionItem(f, p) {
   f.got = now(); H.mGot++; p.stars = (p.stars || 0) + 1; sfx.flower();
   pop(p, '🔥 부적!', '#ffe08a'); missionUI(); syncAll(true);
   if (H.mDone || H.mGot < H.mGoal) return;
-  H.mDone = true; H.won = true; H.gi++; H.fails = 0; missionUI(); roster(); sfx.win();
+  H.mDone = true; H.won = true; H.gi++; H.fails = 0; missionUI(); sfx.win();
   // 🔥 봉인: 부적이 귀신에게 날아가 귀신이 꼼짝 못해요. 이번 판은 우리 반 승리!
-  clearTimers(); H.cmd = null; H.duck = false; H.sealT = now(); setMode('stop'); banner(-1); foot(0); big(H.boss ? '👹 대왕 귀신 봉인!' : '🔥 귀신 봉인 성공!'); cap(H.gi >= 5 ? '' : `우리 반이 함께 해냈어요! 남은 귀신 ${5 - H.gi}명`);
+  clearTimers(); H.cmd = null; H.duck = false; H.sealT = now(); later(1500, () => sfx.poof()); setMode('stop'); banner(-1); foot(0); big(H.boss ? '👹 대왕 귀신 봉인!' : '🔥 귀신 봉인 성공!'); cap(H.gi >= 5 ? '' : `우리 반이 함께 해냈어요! 남은 귀신 ${5 - H.gi}명`);
   for (const q of H.players.values()) q.pose = 'jump';
   if (H.gi >= 5) { later(1800, () => { big('🎉 모두 봉인!'); cap('귀신 5명을 모두 봉인했어요! 우리 반 승리!'); sfx.win(); }); later(5500, () => { for (const q of H.players.values()) q.pose = ''; endGame(); }); return; }
   later(3600, () => { big(''); for (const q of H.players.values()) q.pose = ''; nextRound(); });
@@ -962,7 +963,7 @@ function endGame() {
 }
 function backToLobby() { clearTimers(); foot(0); humOff(); H.phase = 'lobby'; setMode('idle'); banner(-1); big(''); cap(''); $('#rank').hidden = true;
   for (const p of [...H.players.values()]) if (!p.online && !p.bot) removePlayer(p.pid);
-  resetPlayers(); H.cmd = null; H.boss = false; setBoss(false); makeBoxes(false); makeMission(null); $('#team').hidden = true; H.gPos.set(0, 0, 0); H.gFaceT = 0; H.reachRing.visible = false; renderCtrl(); renderLobby(); syncAll(true); }
+  resetPlayers(); H.cmd = null; H.boss = false; setBoss(false); makeBoxes(false); makeMission(null); H.sealT = 0; H.shown = 4; H.gPos.set(0, 0, 0); H.gFaceT = 0; H.reachRing.visible = false; renderCtrl(); renderLobby(); syncAll(true); }
 function addBots(k) {
   const names = ['하은', '도윤', '서아', '시우', '지호', '하린', '준우', '수아', '은우', '예린'];
   for (let i = 0; i < k && H.players.size < MAXP; i++) { const n = H.botN++; addPlayer({pid:'bot' + n, bot:true, name:names[n % names.length], ch:Math.floor(Math.random() * NCH)}); }
@@ -1066,7 +1067,8 @@ function render(dt, tn) {
     if (u.spin) { u.spin.rotation.y = t * 2 + f.mesh.position.x; u.spin.position.y = f.got ? 1 + (tn - f.got) / 250 : 1 + Math.sin(t * 3 + f.mesh.position.z) * .15; f.mesh.visible = !f.got || tn - f.got < 700; }
   }
   // 봉인되면 귀신이 부들부들 떨며 노랗게 굳어요
-  if (H.sealT) { const k = Math.min(1, (tn - H.sealT) / 1200); G.position.x += Math.sin(tn / 25) * .06 * (1 - k * .5); G.userData.dress.forEach(m => m.emissive.setRGB(.5 * k, .4 * k, .05 * k)); G.userData.glow.intensity = .2; }
+  H.extras.forEach((g, i) => { g.visible = i < H.shown; g.rotation.y = G.rotation.y; g.position.y = .25 + Math.sin(t * 2 + i * 1.3) * .08; g.userData.glow.intensity = G.userData.glow.intensity; });
+  if (H.sealT) { const k = Math.min(1, (tn - H.sealT) / 1200); G.scale.setScalar(G.userData.gScale * (1 - clamp((tn - H.sealT - 1500) / 500, 0, 1))); G.position.x += Math.sin(tn / 25) * .06 * (1 - k * .5); G.userData.dress.forEach(m => m.emissive.setRGB(.5 * k, .4 * k, .05 * k)); G.userData.glow.intensity = .2; }
   else G.userData.dress.forEach(m => m.emissive.setHex(0x202020));
   const grab = H.grab && tn - H.grab < 1500; G.userData.arms.forEach((a, i) => { a.rotation.x = grab ? -1.6 + Math.sin(t * 18) * .2 : angry ? -1.1 : -.1 + Math.sin(t * 1.5 + i) * .08; });
   H.reachRing.position.x = H.gPos.x; H.reachRing.position.z = H.gPos.z; H.reachRing.material.opacity = .5 + Math.sin(t * 8) * .3;
