@@ -458,7 +458,7 @@ $('#codeBox').addEventListener('keydown', e => { if (e.key === 'Enter') $('#code
 let H = null;
 // 길: 출발선(START) → 귀신 앞 줄(CUT_Z). t: 0=출발, 1=귀신 앞
 const START = 24, CUT_Z = 2.6, NARROW = .45;
-const VMAX = .075, ACC = .14, FR = .45, RUN = .22, RUN_AUTO = .15, MOVED = .004, GRACE = 450;
+const VMAX = .075, ACC = .14, FR = .45, RUN = .16, RUN_AUTO = .07, MOVED = .004, GRACE = 450;
 const STEP = 3.4, REACH = 1.8;
 const PHRASE = '무궁화 꽃이 피었습니다';
 
@@ -960,7 +960,7 @@ function spook(p) {
 function cut(p) {
   if (!canCut(p)) return;
   clearTimers(); p.cuts++; sfx.cut(); pop(p, '✂️ 끊었다!', '#ffd25a');
-  for (const id of H.chain) { const q = H.players.get(id); if (q) { q.chain = -1; q.t = .97; q.x = rnd(-3, 3); q.saves++; q.hopT = now(); q.freeT = now(); pop(q, '✨', '#ffe08a'); } } // 풀려난 친구는 반짝! 하고 바로 도망
+  for (const id of H.chain) { const q = H.players.get(id); if (q) { q.chain = -1; q.t = .97; q.x = rnd(-3, 3); q.saves++; } } // 풀려난 친구는 바로 원래 모습으로
   H.chain = []; H.cmd = null; H.gFaceT = 0; banner(-1); big('도망쳐!!', true); cap('버튼을 꾹 누르면 더 빨리 도망!'); setMode('run'); speak('run') || sfx.laugh();
   later(1000, () => big('3')); later(2000, () => big('2')); later(3000, () => big('1'));
   later(4000, () => {
@@ -1035,7 +1035,7 @@ function missionUI() {
 }
 function missionItem(f, p) {
   f.got = now(); H.mGot++; p.stars = (p.stars || 0) + 1; sfx.flower();
-  const st = Math.max(1, H.stepMax - Math.floor(H.mGot * (H.stepMax - 1) / H.mGoal + 1e-9));
+  const st = Math.max(3, H.stepMax - Math.floor(H.mGot * (H.stepMax - 3 + 1) / (H.mGoal + 1) + 1e-9)); // 아무리 모아도 세 걸음은 와요
   if (st < H.steps) { H.steps = st; sfx.box(); H.footPop = now(); }
   pop(p, '🔥', '#ffe08a'); if (H.mode !== 'steps') foot(H.stepMax, H.steps, true); syncAll(true);
 }
@@ -1142,7 +1142,7 @@ function update(dt, tn) {
     if (p.bot) botThink(p, tn);
     const t0 = p.t, x0 = p.x == null ? (p.x = laneX(p)) : p.x;
     if (p.chain >= 0 || p.out || H.phase !== 'play') p.v = 0;
-    else if (H.mode === 'run') { const boost = p.freeT && tn - p.freeT < 1500 ? 1.8 : 1; p.t = Math.max(-.6, p.t - (p.on ? RUN : RUN_AUTO) * boost * dt); }
+    else if (H.mode === 'run') { p.t = Math.max(-.6, p.t - (p.on ? RUN : RUN_AUTO) * dt); }
     else if (playing()) {
       const vm = H.mode === 'sleep' ? VMAX * 1.5 : VMAX; if (p.on) p.v = Math.min(vm, p.v + ACC * (H.mode === 'sleep' ? 1.5 : 1) * dt); else p.v = Math.max(0, p.v - FR * dt);
       p.t = Math.min(1, p.t + p.v * dt); if (p.t >= 1) p.v = 0;
