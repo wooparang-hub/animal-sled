@@ -51,6 +51,7 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--gold);outline-o
 #mission.done #mFill{background:linear-gradient(90deg,#6af08a,#c8ffb0)}
 #team{position:absolute;right:16px;top:96px;background:rgba(20,6,6,.78);border:3px solid #6a2a20;border-radius:18px;padding:8px 14px;color:#ffe08a;font-size:24px;pointer-events:none}
 #foot{position:absolute;left:0;right:0;top:20%;text-align:center;font-size:clamp(40px,6vw,80px);pointer-events:none;letter-spacing:6px}
+#foot.mini{top:11%;font-size:clamp(22px,2.6vw,40px);letter-spacing:2px}
 #foot i{font-style:normal;display:inline-block;filter:grayscale(1) brightness(1.6);transition:.2s}
 #foot i.on{filter:drop-shadow(0 0 12px #ff2010) hue-rotate(150deg) saturate(3);transform:scale(1.3)}
 #vig.on{box-shadow:inset 0 0 120px 20px rgba(200,20,10,.45);animation:beat 1s infinite}
@@ -794,7 +795,7 @@ function kick(pid) { const p = H.players.get(pid); if (!p) return; if (p.conn) {
 const list = () => [...H.players.values()].sort((a, b) => a.order - b.order);
 const free = () => list().filter(p => p.chain < 0 && !p.out);
 const playing = () => H.phase === 'play' && (H.mode === 'count' || H.mode === 'look' || H.mode === 'sleep');
-const canCut = p => playing() && p.chain < 0 && !p.out && p.t >= .999 && H.chain.length > 0;
+const canCut = p => playing() && p.chain < 0 && !p.out && p.t >= .999;
 function sync(p, force) {
   if (p.bot || !p.conn) return;
   const pkMe = !!H.peek && H.peek.tgt === p && H.mode === 'count';
@@ -825,7 +826,7 @@ const STAGE_TXT = ['', '1번 · 👻 처녀귀신', '2번 · 🥱 몽달귀신',
 const STAGE_HINT = ['', '귀신이 돌아보면 레이저! 폰에서 앉기 버튼을 꾹!', '귀신이 졸 때는 마음껏 달려! 그런데 갑자기 깨요!', '귀신이 시키는 대로 폰 버튼을 눌러요!', '길에 놓인 보물 상자를 열어 봐요!', '크고 무서운 대왕! 레이저 오면 앉기!'];
 // 뒤 귀신일수록 더 멀리 와요
 const STEPS = [0, 3, 3, 4, 4, 5];
-function foot(n, lit) { const f = $('#foot'); if (!n) { f.hidden = true; return; } f.hidden = false; f.textContent = ''; for (let i = 0; i < n; i++) { const e = document.createElement('i'); e.textContent = '👣'; if (i < lit) e.className = 'on'; f.append(e); } }
+function foot(n, lit, mini) { const f = $('#foot'); if (!n) { f.hidden = true; return; } f.hidden = false; f.textContent = ''; f.classList.toggle('mini', !!mini); for (let i = 0; i < n; i++) { const e = document.createElement('i'); e.textContent = '👣'; if (i < lit) e.className = 'on'; f.append(e); } }
 const CMDS = {sit:['앉았습니다', '🙇 앉기'], hands:['만세를 부릅니다', '🙌 만세'], jump:['점프합니다', '🦘 점프'], dance:['춤을 춰요', '💃 춤']};
 function startGame() {
   if (!H.players.size) return; initAudio(); loadVoices(); clearTimers(); $('#rank').hidden = true;
@@ -837,11 +838,11 @@ function nextRound() {
   if (H.round && !H.won) H.fails++; H.won = false; // 봉인 못 하면 같은 귀신이 다시 와요
   clearTimers(); H.round++; H.stage = H.gi + 1; resetPlayers(); H.gTarget = null; H.reachRing.visible = false; H.cmd = null; H.twist = false;
   if (H.cur !== H.gi) { H.cur = H.gi; H.ghost = H.ghosts[H.cur]; H.gPos.copy(H.ghost.position).setY(0); } else H.gPos.set(0, 0, 0); // 다음 귀신이 가운데로 걸어 나와요
-  H.steps = STEPS[H.stage]; H.sealT = 0; foot(H.steps, 0);
+  H.stepMax = H.fails >= 2 ? 4 : 5; H.steps = H.stepMax; H.sealT = 0; sealClean(); foot(H.stepMax, H.steps, true);
   H.boss = H.stage === 5; setBoss(H.boss); for (const p of H.players.values()) p.x = laneX(p); makeBoxes(H.stage === 4); makeMission('charm');
   H.gFaceT = 0; setMode('ready'); banner(-1); cap((H.fails >= 2 ? '부적이 조금만 있어도 봉인돼요! ' : '') + `이번 귀신은 ${H.steps}걸음! ` + STAGE_HINT[H.stage]); big(STAGE_TXT[H.stage]); $('#score').textContent = STAGE_TXT[H.stage];
   if (H.boss) later(900, () => { speak('boss') || sfx.laugh(); H.shake = .6; });
-  later(H.boss ? 3200 : 2600, () => { big(''); foot(0); count(); });
+  later(H.boss ? 3200 : 2600, () => { big(''); count(); });
 }
 // 귀신 목소리 (Supertonic 한국어 음성). 시간: [앞말 끝, 뒷말 시작, 끝] 초
 const VOICE = {normal:[0.905, 0.965, 1.732], slow:[1.067, 1.127, 1.921], slowfast:[1.067, 1.127, 1.904], quick:[0.905, 0.965, 1.742], drag:[0.905, 0.965, 1.759]};
@@ -967,7 +968,7 @@ function cut(p) {
     const fs = free(); if (!fs.length) return later(1500, nextRound);
     const tgt = fs.reduce((a, b) => worldOf(a).distanceTo(H.gPos) < worldOf(b).distanceTo(H.gPos) ? a : b);
     H.gTarget = tgt; H.reachRing.visible = true;
-    later(1400, () => { setMode('steps'); cap(`${H.steps}걸음 안에 닿으면 끝!`); foot(H.steps, 0); ghostStep(1, tgt); });
+    later(1400, () => { setMode('steps'); foot(H.steps, 0); ghostStep(1, tgt); });
   });
 }
 function ghostStep(k, tgt) {
@@ -984,7 +985,7 @@ function ghostStep(k, tgt) {
       if (p.shield) { p.shield = false; pop(p, '🧥 망토 덕분에 살았다!', '#9be3ff'); } else { p.out = true; p.caughtN++; got.push(p); pop(p, '잡혔다! 뿡💨', '#ff5446'); } }
     for (const p of free()) p.saves++;
     if (got.length) { big(got.length === 1 ? got[0].name + ' 잡혔다!' : got.length + '명 잡혔다!', true); speak('got') || sfx.laugh(); sfx.caught(); H.grab = now(); }
-    else { big('휴~ 아무도 안 잡혔다!'); speak('miss'); later(900, sfx.win); }
+    else { speak('miss'); foot(0); later(700, seal); return; } // 아무도 못 잡았다 → 봉인!
     cap(''); syncAll(true);
     later(2800, () => { big(''); foot(0); nextRound(); });
   });
@@ -1010,10 +1011,10 @@ const halfW = t => lerp(17, 4, clamp(t, 0, 1));
 const MISSION = {charm:['🔥 부적을 모아 귀신을 봉인하라!', '누가 주워도 우리 반 게이지가 올라가요']};
 function makeMission(kind) {
   for (const f of H.items || []) H.S.remove(f.mesh);
-  H.items = []; H.mission = kind; H.mDone = false; $('#mission').hidden = !kind; $('#mission').classList.remove('done');
+  H.items = []; H.mission = kind; H.mDone = false; $('#mission').hidden = true; $('#mission').classList.remove('done');
   if (!kind) return;
   const n = Math.min(12, 6 + Math.round(list().length / 3));
-  H.mGoal = Math.ceil(n * (H.fails >= 2 ? .5 : .75)); H.mGot = 0; // 같은 귀신에게 두 번 지면 더 쉽게
+  H.mGoal = n; H.mGot = 0; // 다 주우면 귀신 걸음이 1걸음까지 줄어요
   const paper = new THREE.MeshStandardMaterial({color:0xffd84a, emissive:0x806010, side:THREE.DoubleSide}), ink = new THREE.MeshBasicMaterial({color:0xc0201a, side:THREE.DoubleSide});
   for (let i = 0; i < n; i++) {
     const t = rnd(.1, .88), w = new THREE.Group(); w.position.set(rnd(-.85, .85) * halfW(t), 0, lerp(START, CUT_Z, t));
@@ -1034,15 +1035,34 @@ function missionUI() {
 }
 function missionItem(f, p) {
   f.got = now(); H.mGot++; p.stars = (p.stars || 0) + 1; sfx.flower();
-  pop(p, '🔥 부적!', '#ffe08a'); missionUI(); syncAll(true);
-  if (H.mDone || H.mGot < H.mGoal) return;
-  H.mDone = true; H.won = true; H.gi++; H.fails = 0; missionUI(); sfx.win();
-  // 🔥 봉인: 부적이 귀신에게 날아가 귀신이 꼼짝 못해요. 이번 판은 우리 반 승리!
-  clearTimers(); H.cmd = null; H.duck = false; H.sealT = now(); later(1500, () => sfx.poof()); setMode('stop'); banner(-1); foot(0); big(H.boss ? '👹 대왕 귀신 봉인!' : '🔥 귀신 봉인 성공!'); cap(H.gi >= 5 ? '' : `우리 반이 함께 해냈어요! 남은 귀신 ${5 - H.gi}명`);
-  for (const q of H.players.values()) q.pose = 'jump';
-  if (H.gi >= 5) { later(1800, () => { big('🎉 모두 봉인!'); cap('귀신 5명을 모두 봉인했어요! 우리 반 승리!'); sfx.win(); }); later(5500, () => { for (const q of H.players.values()) q.pose = ''; endGame(); }); return; }
-  later(3600, () => { big(''); for (const q of H.players.values()) q.pose = ''; nextRound(); });
+  const st = Math.max(1, H.stepMax - Math.floor(H.mGot * (H.stepMax - 1) / H.mGoal + 1e-9));
+  if (st < H.steps) { H.steps = st; sfx.box(); H.footPop = now(); }
+  pop(p, '🔥', '#ffe08a'); if (H.mode !== 'steps') foot(H.stepMax, H.steps, true); syncAll(true);
 }
+// 🫙 봉인: 세 걸음 대결에서 아무도 안 잡히면! 부적이 날아가 붙고, 귀신이 항아리 속으로 빙글빙글
+function seal() {
+  H.mDone = true; H.won = true; H.gi++; H.fails = 0;
+  clearTimers(); H.cmd = null; H.duck = false; H.sealT = now(); sealStart(); sfx.win(); later(1200, () => sfx.spook()); later(2900, () => { sfx.poof(); sfx.step(); H.shake = .4; }); setMode('stop'); banner(-1); foot(0); big('');
+  for (const q of H.players.values()) q.pose = 'jump';
+  if (H.gi >= 5) { later(3600, () => { big('🎉 모두 봉인!'); cap('귀신 5명을 모두 봉인했어요! 우리 반 승리!'); sfx.win(); }); later(7500, () => { for (const q of H.players.values()) q.pose = ''; endGame(); }); return; }
+  later(4600, () => { big(''); for (const q of H.players.values()) q.pose = ''; nextRound(); });
+}
+// 봉인 장면 준비: 마당 곳곳에서 부적이 날아오고, 땅에서 항아리가 솟아요
+function sealStart() {
+  sealClean(); const G = H.ghost, paper = new THREE.MeshStandardMaterial({color:0xffd84a, emissive:0xa07010, side:THREE.DoubleSide}), ink = new THREE.MeshBasicMaterial({color:0xc0201a, side:THREE.DoubleSide});
+  H.sealBits = [];
+  for (let i = 0; i < 10; i++) { const b = new THREE.Group(); b.add(new THREE.Mesh(new THREE.PlaneGeometry(.3, .55), paper)); const st = new THREE.Mesh(new THREE.PlaneGeometry(.05, .35), ink); st.position.z = .01; b.add(st);
+    const a = rnd(0, Math.PI * 2), from = H.gPos.clone().add(new THREE.Vector3(Math.cos(a) * rnd(6, 11), rnd(2, 6), Math.sin(a) * rnd(4, 9) + 4));
+    const ang = (i / 10 - .5) * 2.4, to = new THREE.Vector3(Math.sin(ang) * .62, rnd(1.3, 3.1), Math.cos(ang) * .62); // 귀신 몸 앞쪽 (귀신 기준 자리)
+    b.position.copy(from); b.userData = {from, to, ang, d:i * 70}; H.S.add(b); H.sealBits.push(b); }
+  const pts = [[0, 0], [.35, 0], [.55, .3], [.6, .6], [.45, .95], [.3, 1.05], [.32, 1.12], [0, 1.12]].map(q => new THREE.Vector2(q[0], q[1]));
+  const jar = new THREE.Group(), jm = new THREE.MeshStandardMaterial({color:0x3a1a10, roughness:.35, emissive:0x100400});
+  const body = new THREE.Mesh(new THREE.LatheGeometry(pts, 20), jm); body.castShadow = true; jar.add(body);
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(.36, .36, .1, 16), jm); lid.position.y = 3; jar.add(lid); jar.userData.lid = lid;
+  const tag = new THREE.Mesh(new THREE.PlaneGeometry(.22, .5), paper); tag.position.set(0, .7, .58); tag.visible = false; jar.add(tag); jar.userData.tag = tag; // 항아리에 붙는 마지막 부적
+  jar.position.copy(H.gPos).setY(0); jar.scale.setScalar(.01); H.S.add(jar); H.jar = jar;
+}
+function sealClean() { for (const b of H.sealBits || []) b.parent && b.parent.remove(b); H.sealBits = []; if (H.jar) H.S.remove(H.jar); H.jar = null; }
 // 🎁 보물 상자: 마당 여기저기 놓여요. 닿으면 열려요
 function makeBoxes(on) {
   for (const b of H.boxes || []) H.S.remove(b.mesh);
@@ -1076,7 +1096,7 @@ function endGame() {
 }
 function backToLobby() { clearTimers(); foot(0); humOff(); H.phase = 'lobby'; setMode('idle'); banner(-1); big(''); cap(''); $('#rank').hidden = true;
   for (const p of [...H.players.values()]) if (!p.online && !p.bot) removePlayer(p.pid);
-  resetPlayers(); H.cmd = null; H.boss = false; setBoss(false); makeBoxes(false); makeMission(null); H.sealT = 0; H.gi = 0; H.cur = 0; H.ghost = H.ghosts[0]; H.gPos.set(0, 0, 0); H.gFaceT = 0; H.reachRing.visible = false; renderCtrl(); renderLobby(); syncAll(true); }
+  resetPlayers(); H.cmd = null; H.boss = false; setBoss(false); makeBoxes(false); makeMission(null); H.sealT = 0; sealClean(); H.gi = 0; H.cur = 0; H.ghost = H.ghosts[0]; H.gPos.set(0, 0, 0); H.gFaceT = 0; H.reachRing.visible = false; renderCtrl(); renderLobby(); syncAll(true); }
 function addBots(k) {
   const names = ['하은', '도윤', '서아', '시우', '지호', '하린', '준우', '수아', '은우', '예린'];
   for (let i = 0; i < k && H.players.size < MAXP; i++) { const n = H.botN++; addPlayer({pid:'bot' + n, bot:true, name:names[n % names.length], ch:Math.floor(Math.random() * NCH)}); }
@@ -1191,7 +1211,22 @@ function render(dt, tn) {
   H.ghosts.forEach((g, i) => { g.visible = i >= H.cur; if (g === G || i < H.cur) return; const pk = H.peek && H.peek.i === i; g.rotation.y = pk ? lerp(g.rotation.y, 0, Math.min(1, dt * 14)) : G.rotation.y; g.position.y = .25 + Math.sin(t * 2 + i * 1.3) * .08; g.userData.glow.intensity = pk ? 3 + Math.sin(t * 20) * .6 : G.userData.glow.intensity;
     g.userData.eyes.forEach(e => e.scale.setScalar(pk ? 1.6 : 1)); g.userData.arms.forEach(a => { a.rotation.x = pk ? -1.1 : -.1; });
     g.position.x = lerp(g.position.x, SLOT[i - H.cur], Math.min(1, dt * 2)); g.position.z = lerp(g.position.z, -1, Math.min(1, dt * 2)); g.scale.setScalar(lerp(g.scale.x, 1.3, Math.min(1, dt * 2))); });
-  if (H.sealT) { const k = Math.min(1, (tn - H.sealT) / 1200); G.scale.setScalar(G.userData.gScale * (1 - clamp((tn - H.sealT - 1500) / 500, 0, 1))); G.position.x += Math.sin(tn / 25) * .06 * (1 - k * .5); G.userData.dress.forEach(m => m.emissive.setRGB(.5 * k, .4 * k, .05 * k)); G.userData.glow.intensity = .2; }
+  if (H.sealT) { const u = tn - H.sealT, k = Math.min(1, u / 1200), sm = x => x * x * (3 - 2 * x);
+    // ① 0~1.2초: 부적이 날아와 몸에 착착 붙고, 귀신이 몸부림쳐요
+    G.rotation.y = 0; G.position.x += Math.sin(tn / 25) * .09 * (u < 1600 ? 1 : 0); G.userData.dress.forEach(m => m.emissive.setRGB(.5 * k, .4 * k, .05 * k)); G.userData.glow.intensity = .2;
+    G.userData.arms.forEach((a, i) => { a.rotation.x = -1.4 + Math.sin(t * 16 + i) * .5; }); G.userData.head.rotation.z = Math.sin(t * 20) * .25;
+    for (const b of H.sealBits) { const d = b.userData, q = clamp((u - d.d) / 700, 0, 1);
+      if (q < 1) { const to = G.localToWorld(d.to.clone()); b.position.lerpVectors(d.from, to, sm(q)); b.position.y += Math.sin(q * Math.PI) * 2; b.rotation.y = d.ang + (1 - q) * 8; }
+      else if (b.parent !== G) { G.attach(b); b.position.copy(d.to); b.rotation.set(0, d.ang, 0); } }
+    // ② 1.2~1.7초: 땅에서 항아리가 쑥!
+    const J = H.jar; if (J) { const js = sm(clamp((u - 1200) / 500, 0, 1)) * 1.7; J.scale.setScalar(Math.max(.01, js)); J.position.x = H.gPos.x; J.position.z = H.gPos.z; J.rotation.z = u > 3000 && u < 3600 ? Math.sin(u / 30) * .12 : 0;
+      // ④ 2.8초: 뚜껑이 쾅! 마지막 부적 착
+      const ld = J.userData.lid; ld.position.y = u < 2700 ? 3 : lerp(3, 1.16, sm(clamp((u - 2700) / 200, 0, 1))); J.userData.tag.visible = u > 3000;
+      // ⑤ 4초부터 항아리가 땅속으로 쑥
+      J.position.y = -sm(clamp((u - 4000) / 600, 0, 1)) * 2.2; }
+    // ③ 1.7~2.8초: 귀신이 빙글빙글 돌며 작아져서 항아리 속으로
+    const v = sm(clamp((u - 1700) / 1100, 0, 1)); if (v > 0) { G.rotation.y = v * Math.PI * 8; G.position.y = lerp(G.position.y, 1.9, v); }
+    G.scale.setScalar(Math.max(.001, G.userData.gScale * (1 - v))); }
   else G.userData.dress.forEach(m => m.emissive.setHex(G.userData.em));
   const grab = H.grab && tn - H.grab < 1500; G.userData.arms.forEach((a, i) => { a.rotation.x = grab ? -1.6 + Math.sin(t * 18) * .2 : angry ? -1.1 : -.1 + Math.sin(t * 1.5 + i) * .08; });
   H.reachRing.position.x = H.gPos.x; H.reachRing.position.z = H.gPos.z; H.reachRing.material.opacity = .5 + Math.sin(t * 8) * .3;
@@ -1222,11 +1257,12 @@ function render(dt, tn) {
   }
   // 카메라: 아이들 뒤에서 따라가요
   const avg = nz ? sumZ / nz : START, fz = clamp(avg + 11, 13, START + 15);
-  H.camPos.lerp(new THREE.Vector3(0, 7.5, fz), Math.min(1, dt * 1.5));
+  const sealing = H.sealT && tn - H.sealT < 4200; // 🫙 봉인 장면에서는 카메라가 귀신 쪽으로 다가가요
+  H.camPos.lerp(sealing ? new THREE.Vector3(H.gPos.x, 4.2, H.gPos.z + 9) : new THREE.Vector3(0, 7.5, fz), Math.min(1, dt * (sealing ? 2.2 : 1.5)));
   H.cam.position.copy(H.camPos);
   if (H.shake > 0) { H.shake -= dt; H.cam.position.x += rnd(-.15, .15); H.cam.position.y += rnd(-.1, .1); }
   const lookZ = H.mode === 'steps' || H.mode === 'stop' ? Math.min(avg - 4, H.gPos.z + 2) : Math.max(1, avg - 9);
-  H.camLook.lerp(new THREE.Vector3(H.mode === 'steps' ? H.gPos.x * .5 : 0, 1.8, lookZ), Math.min(1, dt * 1.5)); H.cam.lookAt(H.camLook);
+  H.camLook.lerp(sealing ? new THREE.Vector3(H.gPos.x, 2, H.gPos.z) : new THREE.Vector3(H.mode === 'steps' ? H.gPos.x * .5 : 0, 1.8, lookZ), Math.min(1, dt * (sealing ? 2.2 : 1.5))); H.cam.lookAt(H.camLook);
   // 귀신이 보는 정도 (등불 어두워짐, 눈빛에 써요)
   const zt = H.mode === 'look' && H.phase === 'play' ? (H.boss ? .35 : 1) : 0;
   H.zoom = lerp(H.zoom || 0, zt, Math.min(1, dt * (zt > (H.zoom || 0) ? .55 : 2.5)));
@@ -1367,8 +1403,7 @@ function onState(m) {
   else if (md === 'steps') setStatus('귀신이 다가와요…', `${m.stp}걸음 안에 닿으면 끝!`);
   else if (md === 'look') setStatus('귀신이 보고 있어!', '절대 움직이지 마요!');
   else if (m.sh && md === 'count') setStatus('🧥 투명 망토가 있어요!', '한 번은 안 잡혀요');
-  else if (m.x >= .999) setStatus('귀신 바로 앞!', '붙잡힌 친구가 생기면 끊을 수 있어요');
-  else setStatus('지금이에요!', m.md2 ? '🎉 우리 반 미션 성공!' : m.ms === 'charm' ? `🔥 부적을 주워 귀신을 봉인해요 (반 전체 ${m.mg})` : '꾹 누르고 걸어요');
+  else setStatus('지금이에요!', m.md2 ? '🎉 우리 반 미션 성공!' : m.ms === 'charm' ? `🔥 부적을 주우면 귀신 걸음이 줄어요 (지금 👣${m.stp})` : '꾹 누르고 걸어요');
 }
 // 귀신이 볼 때 두근두근
 setInterval(() => { if (!P || !P.st || P.st.ph !== 'play' || P.st.ch || P.st.out || !AX) return; const md = P.st.md; if (md === 'look' || md === 'steps') { if (now() - (P.beatT || 0) > 380) { P.beatT = now(); sfx.heart(); } } }, 60);
