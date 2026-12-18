@@ -99,6 +99,9 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--gold);outline-o
 #track span{position:absolute;right:8px;top:-1px;font-size:17px}
 #walkBtn{flex:1;min-height:0;width:100%;border-radius:40px;background:#fff8ee;border:7px solid var(--ink);box-shadow:0 12px 0 var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:clamp(30px,9vw,46px);touch-action:none;color:var(--ink)}
 #walkBtn b{font-size:clamp(70px,22vw,120px);line-height:1}
+#sideRow{display:flex;gap:12px}
+#sideRow button{flex:1;height:clamp(70px,20vw,100px);border-radius:28px;border:6px solid var(--ink);box-shadow:0 9px 0 var(--ink);background:#fff8ee;font-size:clamp(34px,10vw,50px);color:var(--ink);touch-action:none;font-family:Jua,sans-serif}
+#sideRow button.on{transform:translateY(7px);box-shadow:0 2px 0 var(--ink);background:#ffe08a}
 #walkBtn.on{transform:translateY(10px);box-shadow:0 2px 0 var(--ink);background:#ffe08a}
 #cutBtn{flex:1;border-radius:40px;border:7px solid var(--ink);box-shadow:0 12px 0 var(--ink);font-size:clamp(52px,16vw,90px);color:#fff;background:var(--red);font-family:"Black Han Sans",Jua,sans-serif}
 #poseBox{flex:1;display:grid;gap:12px}
@@ -171,6 +174,7 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--gold);outline-o
   <div id="status">연결하는 중…</div>
   <div id="track"><div id="trackFill"></div><span>👻</span></div>
   <button id="walkBtn" aria-label="꾹 누르고 걷기"><b id="walkIco">👣</b><span id="walkTxt">꾹 누르고 걷기</span></button>
+  <div id="sideRow" hidden><button id="leftBtn" aria-label="왼쪽">◀ 왼쪽</button><button id="rightBtn" aria-label="오른쪽">오른쪽 ▶</button></div>
   <button id="cutBtn" hidden>✂️ 끊어!</button>
   <div id="poseBox" hidden></div>
   <button id="spookBtn" hidden>👻 우르르!</button>
@@ -4492,6 +4496,7 @@ const sfx = {
   snore() { if (!AX) return; const t = AX.currentTime; noise(t, .9, .18, 400); osc('sine', 90, t, .8, .15, {to:70, a:.3}); },
   spook() { if (!AX) return; const t = AX.currentTime; osc('sine', 400, t, .7, .15, {to:900, a:.05}); osc('sine', 410, t + .05, .7, .1, {to:300}); },
   box() { if (!AX) return; const t = AX.currentTime; [784, 988, 1175, 1568].forEach((f, i) => osc('triangle', f, t + i * .07, .3, .15)); },
+  flower() { if (!AX) return; const t = AX.currentTime; osc('sine', 1319, t, .25, .14); osc('sine', 1760, t + .08, .3, .12); },
   poof() { if (!AX) return; const t = AX.currentTime; osc('sawtooth', 110, t, .35, .25, {to:60, a:.01}); noise(t, .3, .3, 250); },
   heart() { if (!AX) return; const t = AX.currentTime; osc('sine', 60, t, .18, .6); osc('sine', 55, t + .16, .2, .45); }
 };
@@ -4711,7 +4716,7 @@ function onMsg(cid, m) {
     H.byConn.set(cid, pid); const p = addPlayer({pid, name:m.name, ch:m.ch, conn:cid}); sync(p, true); return;
   }
   const p = H.players.get(H.byConn.get(cid)); if (!p || p.conn !== cid) return;
-  if (m.t === 'w') p.on = !!m.on;
+  if (m.t === 'w') { p.on = !!m.on; p.sx = clamp(+m.sx || 0, -1, 1); }
   else if (m.t === 'cut') cut(p);
   else if (m.t === 'spook') spook(p);
   else if (m.t === 'pose') pose(p, String(m.k));
@@ -4731,7 +4736,7 @@ const playing = () => H.phase === 'play' && (H.mode === 'count' || H.mode === 'l
 const canCut = p => playing() && p.chain < 0 && !p.out && p.t >= .999 && H.chain.length > 0;
 function sync(p, force) {
   if (p.bot || !p.conn) return;
-  const m = {t:'s', ph:H.phase, md:H.mode, x:Math.round(clamp(p.t, 0, 1) * 100) / 100, ch:p.chain >= 0, out:p.out, cut:canCut(p), n:H.players.size, name:p.name, cuts:p.cuts, cn:p.caughtN, saves:p.saves, sn:H.chain.length, st:H.stage || 1, ck:H.cmd ? H.cmd.k : '', an:p.ans || '', sh:!!p.shield, ib:H.mode === 'look' && inBeam(p), sp:p.chain >= 0 && now() >= (p.spookT || 0)};
+  const m = {t:'s', ph:H.phase, md:H.mode, x:Math.round(clamp(p.t, 0, 1) * 100) / 100, ch:p.chain >= 0, out:p.out, cut:canCut(p), n:H.players.size, name:p.name, cuts:p.cuts, cn:p.caughtN, saves:p.saves, sn:H.chain.length, st:H.stage || 1, ck:H.cmd ? H.cmd.k : '', an:p.ans || '', sh:!!p.shield, ib:H.mode === 'look' && inBeam(p), sp:p.chain >= 0 && now() >= (p.spookT || 0), fl:p.stars || 0};
   const k = JSON.stringify(m); if (!force && k === p.last && now() - p.lastT < 1000) return;
   p.last = k; p.lastT = now(); H.net.send(p.conn, m);
 }
@@ -4759,13 +4764,13 @@ const stageOf = r => r <= 5 ? r : 2 + (r - 6) % 4;
 const CMDS = {sit:['앉았습니다', '🙇 앉기'], hands:['만세를 부릅니다', '🙌 만세'], jump:['점프합니다', '🦘 점프'], dance:['춤을 춰요', '💃 춤']};
 function startGame() {
   if (!H.players.size) return; initAudio(); loadVoices(); clearTimers(); $('#rank').hidden = true;
-  for (const p of H.players.values()) Object.assign(p, {cuts:0, caughtN:0, saves:0, items:0});
+  for (const p of H.players.values()) Object.assign(p, {cuts:0, caughtN:0, saves:0, items:0, stars:0});
   H.round = 0; H.phase = 'play'; renderCtrl(); nextRound();
 }
-function resetPlayers() { for (const p of H.players.values()) Object.assign(p, {t:0, v:0, chain:-1, out:false, shield:false, safeT:0, pose:'', ans:'', taps:0, on:p.bot ? false : p.on}); H.chain = []; }
+function resetPlayers() { for (const p of H.players.values()) Object.assign(p, {t:0, v:0, chain:-1, out:false, shield:false, safeT:0, pose:'', ans:'', taps:0, x:null, sx:0, on:p.bot ? false : p.on}); H.chain = []; }
 function nextRound() {
   clearTimers(); H.round++; H.stage = stageOf(H.round); resetPlayers(); H.gTarget = null; H.gPos.set(0, 0, 0); H.reachRing.visible = false; H.cmd = null; H.twist = false;
-  H.boss = H.stage === 5; setBoss(H.boss); makeBoxes(H.stage === 4);
+  H.boss = H.stage === 5; setBoss(H.boss); for (const p of H.players.values()) p.x = laneX(p); makeBoxes(H.stage === 4); makeFlowers(true);
   H.gFaceT = 0; setMode('ready'); banner(-1); cap(STAGE_HINT[H.stage]); big(STAGE_TXT[H.stage]); $('#score').textContent = STAGE_TXT[H.stage];
   if (H.boss) later(900, () => { speak('boss') || sfx.laugh(); H.shake = .6; });
   later(H.boss ? 3200 : 2600, () => { big(''); count(); });
@@ -4869,7 +4874,7 @@ function spook(p) {
 function cut(p) {
   if (!canCut(p)) return;
   clearTimers(); p.cuts++; sfx.cut(); pop(p, '✂️ 끊었다!', '#ffd25a');
-  for (const id of H.chain) { const q = H.players.get(id); if (q) { q.chain = -1; q.t = .97; q.saves++; } }
+  for (const id of H.chain) { const q = H.players.get(id); if (q) { q.chain = -1; q.t = .97; q.x = rnd(-3, 3); q.saves++; } }
   H.chain = []; H.cmd = null; H.gFaceT = 0; banner(-1); big('도망쳐!!', true); cap('버튼을 꾹 누르면 더 빨리 도망!'); setMode('run'); speak('run') || sfx.laugh();
   later(1000, () => big('3')); later(2000, () => big('2')); later(3000, () => big('1'));
   later(4000, () => {
@@ -4906,19 +4911,34 @@ function setBoss(on) {
   H.beam.visible = false;
 }
 const inBeam = p => { if (!H.boss || !p.pos) return false; const a = Math.atan2(p.pos.x - H.gPos.x, p.pos.z - H.gPos.z); return Math.abs(a - H.beamA) < .16; };
-// 🎁 보물 상자: 친구들 길 중간에 놓여요. 지나가면 열려요
+// 마당 폭: 출발선은 넓고 귀신 앞은 좁아요
+const halfW = t => lerp(17, 4, clamp(t, 0, 1));
+// 🌸 무궁화 꽃 줍기: 판마다 마당 여기저기 피어나요. 옆으로 가서 주워요
+function makeFlowers(on) {
+  for (const f of H.flowers || []) H.S.remove(f.mesh);
+  H.flowers = []; if (!on) return;
+  const pet = new THREE.MeshStandardMaterial({color:0xff8ac8, emissive:0x8a2050}), mid = new THREE.MeshStandardMaterial({color:0xffe04a, emissive:0x806010});
+  const n = Math.min(14, 5 + Math.round(list().length / 3));
+  for (let i = 0; i < n; i++) {
+    const g = new THREE.Group(), t = rnd(.08, .9);
+    for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2, m = new THREE.Mesh(new THREE.SphereGeometry(.16, 8, 6), pet); m.scale.set(1, .5, 1); m.position.set(Math.cos(a) * .17, 0, Math.sin(a) * .17); g.add(m); }
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(.1, 8, 6), mid)); g.rotation.x = .9;
+    const w = new THREE.Group(); w.add(g); w.scale.setScalar(2); w.position.set(rnd(-.85, .85) * halfW(t), .5, lerp(START, CUT_Z, t)); H.S.add(w); H.flowers.push({mesh:w, got:0});
+  }
+}
+// 🎁 보물 상자: 마당 여기저기 놓여요. 닿으면 열려요
 function makeBoxes(on) {
   for (const b of H.boxes || []) H.S.remove(b.mesh);
   H.boxes = [];
   if (!on) return;
-  const ps = list(), n = Math.max(2, Math.round(ps.length * .5));
-  for (const p of [...ps].sort(() => Math.random() - .5).slice(0, n)) {
+  const n = Math.max(3, Math.round(list().length * .5) + 1);
+  for (let i = 0; i < n; i++) {
     const g = new THREE.Group(), wood = new THREE.MeshStandardMaterial({color:0x8a5a2a, roughness:.7}), gold = new THREE.MeshStandardMaterial({color:0xffc840, emissive:0x553300, metalness:.4, roughness:.4});
     const base = new THREE.Mesh(new THREE.BoxGeometry(.7, .42, .5), wood); base.position.y = .21; base.castShadow = true; g.add(base);
     const lid = new THREE.Group(); lid.position.set(0, .42, -.25); const lm = new THREE.Mesh(new THREE.BoxGeometry(.72, .16, .52), wood); lm.position.set(0, .08, .25); lid.add(lm);
     const band = new THREE.Mesh(new THREE.BoxGeometry(.12, .18, .54), gold); band.position.set(0, .08, .25); lid.add(band); g.add(lid);
     const lock = new THREE.Mesh(new THREE.BoxGeometry(.14, .14, .04), gold); lock.position.set(0, .36, .26); g.add(lock);
-    H.S.add(g); H.boxes.push({pid:p.pid, t:rnd(.3, .75), open:0, mesh:g, lid});
+    const t = rnd(.25, .75); g.position.set(rnd(-.8, .8) * halfW(t), 0, lerp(START, CUT_Z, t)); H.S.add(g); H.boxes.push({open:0, mesh:g, lid});
   }
 }
 function openBox(b, p) {
@@ -4931,15 +4951,15 @@ function openBox(b, p) {
 }
 function endGame() {
   clearTimers(); H.cmd = null; H.phase = 'win'; setMode('idle'); banner(-1); big(''); cap(''); H.gFaceT = 0; sfx.win(); renderCtrl(); syncAll(true);
-  const ps = list().sort((a, b) => a.caughtN - b.caughtN || b.cuts - a.cuts || b.saves - a.saves);
+  const ps = list().sort((a, b) => a.caughtN - b.caughtN || (b.stars || 0) - (a.stars || 0) || b.cuts - a.cuts || b.saves - a.saves);
   const r = $('#rank'); r.textContent = ''; const h = document.createElement('h2'); h.textContent = '👻 귀신에게 안 잡힌 순위'; const ol = document.createElement('ol');
   ps.slice(0, 10).forEach((p, i) => { const li = document.createElement('li'); const b = document.createElement('b'); b.textContent = ['🥇', '🥈', '🥉'][i] || i + 1 + '등';
-    const s = document.createElement('span'); s.textContent = p.name; const sm = document.createElement('small'); sm.textContent = `잡힘 ${p.caughtN} · 끊기 ${p.cuts}`; li.append(b, s, sm); ol.append(li); });
+    const s = document.createElement('span'); s.textContent = p.name; const sm = document.createElement('small'); sm.textContent = `잡힘 ${p.caughtN} · 🌸 ${p.stars || 0} · 끊기 ${p.cuts}`; li.append(b, s, sm); ol.append(li); });
   r.append(h, ol); r.hidden = false;
 }
 function backToLobby() { clearTimers(); humOff(); H.phase = 'lobby'; setMode('idle'); banner(-1); big(''); cap(''); $('#rank').hidden = true;
   for (const p of [...H.players.values()]) if (!p.online && !p.bot) removePlayer(p.pid);
-  resetPlayers(); H.cmd = null; H.boss = false; setBoss(false); makeBoxes(false); H.gPos.set(0, 0, 0); H.gFaceT = 0; H.reachRing.visible = false; renderCtrl(); renderLobby(); syncAll(true); }
+  resetPlayers(); H.cmd = null; H.boss = false; setBoss(false); makeBoxes(false); makeFlowers(false); H.gPos.set(0, 0, 0); H.gFaceT = 0; H.reachRing.visible = false; renderCtrl(); renderLobby(); syncAll(true); }
 function addBots(k) {
   const names = ['하은', '도윤', '서아', '시우', '지호', '하린', '준우', '수아', '은우', '예린'];
   for (let i = 0; i < k && H.players.size < MAXP; i++) { const n = H.botN++; addPlayer({pid:'bot' + n, bot:true, name:names[n % names.length], ch:Math.floor(Math.random() * KIDS.length)}); }
@@ -4966,8 +4986,8 @@ const _w = new THREE.Vector3();
 function worldOf(p) {
   if (p.chain >= 0) { const i = p.chain, side = i % 2 ? -1 : 1, k = Math.floor(i / 2), row = Math.floor(k / 8), c = k % 8;
     return _w.set(side * (1.3 + c * .8), 0, .6 + row * .9); }
-  const x0 = laneX(p), t = Math.max(-.6, p.t);
-  return _w.set(lerp(x0, x0 * NARROW, t), 0, lerp(START, CUT_Z, t));
+  const t = Math.max(-.6, p.t), hw = halfW(t), x = p.x == null ? laneX(p) : p.x;
+  return _w.set(clamp(x, -hw, hw), 0, lerp(START, CUT_Z, t));
 }
 
 function update(dt, tn) {
@@ -4975,17 +4995,21 @@ function update(dt, tn) {
   if (H.boss) H.beamA = H.mode === 'look' ? Math.sin((tn - H.look0) / 1000 * 1.3) * .55 : 0;
   for (const p of list()) {
     if (p.bot) botThink(p, tn);
-    const t0 = p.t;
+    const t0 = p.t, x0 = p.x == null ? (p.x = laneX(p)) : p.x;
     if (p.chain >= 0 || p.out || H.phase !== 'play') p.v = 0;
     else if (H.mode === 'run') { p.t = Math.max(-.6, p.t - (p.on ? RUN : RUN_AUTO) * dt); }
     else if (playing()) {
       const vm = H.mode === 'sleep' ? VMAX * 1.5 : VMAX; if (p.on) p.v = Math.min(vm, p.v + ACC * (H.mode === 'sleep' ? 1.5 : 1) * dt); else p.v = Math.max(0, p.v - FR * dt);
       p.t = Math.min(1, p.t + p.v * dt); if (p.t >= 1) p.v = 0;
     } else p.v = 0;
-    p.mv = Math.abs(p.t - t0) / Math.max(dt, .001);
+    if (p.chain < 0 && !p.out && H.phase === 'play' && (playing() || H.mode === 'run') && p.sx) p.x += p.sx * (H.mode === 'sleep' || H.mode === 'run' ? 7 : 5) * dt;
+    if (p.chain < 0) { const hw = halfW(p.t); p.x = clamp(p.x, -hw, hw); }
+    p.mv = (Math.abs(p.t - t0) + Math.abs(p.x - x0) / 21) / Math.max(dt, .001);
     if (judge && p.chain < 0 && !p.out && p.mv > MOVED && tn > (p.safeT || 0) && (!H.boss || inBeam(p))) caught(p, H.boss ? '눈빛에 걸렸다!' : '');
   }
-  for (const b of H.boxes) { const p = H.players.get(b.pid); if (!b.open && p && p.chain < 0 && !p.out && p.t >= b.t && H.phase === 'play') openBox(b, p); }
+  if (H.phase === 'play') for (const p of free()) { if (!p.pos) continue;
+    for (const b of H.boxes) if (!b.open && Math.hypot(p.pos.x - b.mesh.position.x, p.pos.z - b.mesh.position.z) < 1.1) openBox(b, p);
+    for (const f of H.flowers) if (!f.got && Math.hypot(p.pos.x - f.mesh.position.x, p.pos.z - f.mesh.position.z) < 1) { f.got = tn; p.stars = (p.stars || 0) + 1; pop(p, '🌸 +1', '#ffb0dc'); sfx.flower(); sync(p, true); } }
   if (tn - H.lastSync > 100) { H.lastSync = tn; syncAll(); }
 }
 function botThink(p, tn) {
@@ -4997,8 +5021,8 @@ function botThink(p, tn) {
   if (H.mode === 'run') { if (!p.runT) p.runT = tn + rnd(0, 900); p.on = tn > p.runT && Math.random() < .97; return; }
   p.runT = 0;
   if (canCut(p)) { if (!p.cutT) p.cutT = tn + rnd(500, 2000); if (tn > p.cutT) { p.cutT = 0; cut(p); } return; }
-  if (H.mode === 'count') { p.reactT = 0; if (!p.nextT || tn > p.nextT) { p.on = Math.random() < .8; p.nextT = tn + rnd(200, 700); } }
-  else if (H.mode === 'look') { if (!p.reactT) p.reactT = tn + (Math.random() < .1 ? rnd(500, 800) : rnd(0, 150)); if (tn > p.reactT) p.on = false; }
+  if (H.mode === 'count') { p.reactT = 0; if (!p.nextT || tn > p.nextT) { p.on = Math.random() < .8; p.sx = Math.random() < .35 ? pick([-1, 1]) : 0; p.nextT = tn + rnd(200, 700); } }
+  else if (H.mode === 'look') { if (!p.reactT) p.reactT = tn + (Math.random() < .1 ? rnd(500, 800) : rnd(0, 150)); if (tn > p.reactT) { p.on = false; p.sx = 0; } }
   else p.on = false;
 }
 
@@ -5019,7 +5043,8 @@ function render(dt, tn) {
   G.userData.head.rotation.z = Math.sin(t * 1.3) * .12 + (H.mode === 'count' ? Math.sin(t * 6) * .05 : 0);
   G.userData.head.rotation.x = lerp(G.userData.head.rotation.x, H.mode === 'sleep' ? .7 + Math.sin(t * 1.5) * .1 : 0, Math.min(1, dt * 4));
   H.beam.visible = !!H.boss && H.phase === 'play' && H.mode === 'look'; H.beam.position.set(H.gPos.x, 3 * G.scale.x / 1.5 + G.position.y, H.gPos.z); H.beam.rotation.y = H.beamA; H.fan.visible = H.beam.visible; H.fan.position.x = H.gPos.x; H.fan.position.z = H.gPos.z; H.fan.rotation.y = H.beamA;
-  for (const b of H.boxes) { const p = H.players.get(b.pid); if (!p) continue; const x0 = laneX(p); b.mesh.position.set(lerp(x0, x0 * NARROW, b.t), 0, lerp(START, CUT_Z, b.t)); b.lid.rotation.x = b.open ? -Math.min(1.9, (tn - b.open) / 150) : Math.sin(t * 4 + b.t * 9) * .05; b.mesh.visible = !b.open || tn - b.open < 2500; }
+  for (const b of H.boxes) { b.lid.rotation.x = b.open ? -Math.min(1.9, (tn - b.open) / 150) : Math.sin(t * 4 + b.mesh.position.x) * .05; b.mesh.visible = !b.open || tn - b.open < 2500; }
+  for (const f of H.flowers || []) { f.mesh.rotation.y = t * 1.5 + f.mesh.position.x; f.mesh.position.y = f.got ? .5 + (tn - f.got) / 300 : .5 + Math.sin(t * 3 + f.mesh.position.z) * .12; f.mesh.visible = !f.got || tn - f.got < 600; }
   const grab = H.grab && tn - H.grab < 1500; G.userData.arms.forEach((a, i) => { a.rotation.x = grab ? -1.6 + Math.sin(t * 18) * .2 : angry ? -1.1 : -.1 + Math.sin(t * 1.5 + i) * .08; });
   H.reachRing.position.x = H.gPos.x; H.reachRing.position.z = H.gPos.z; H.reachRing.material.opacity = .5 + Math.sin(t * 8) * .3;
   H.cutLine.material.color.setHex(H.chain.length ? (Math.sin(t * 6) > 0 ? 0xff3020 : 0x902010) : 0x6a1a12);
@@ -5116,7 +5141,7 @@ function connect() {
     error(type) { lost(type === 'peer-unavailable' ? `방 번호 ${ROOM}을(를) 찾을 수 없어요. 선생님 화면이 켜져 있는지 확인해요.` : type === 'timeout' ? '연결이 너무 오래 걸려요. 와이파이를 확인하고 다시 해 봐요.' : '연결에 문제가 생겼어요.'); }
   });
 }
-function lost(msg) { setStatus(msg, ''); $('#retryBtn').hidden = false; $('#play').className = 'view wait'; $('#walkBtn').hidden = true; $('#cutBtn').hidden = true; $('#poseBox').hidden = true; $('#spookBtn').hidden = true; }
+function lost(msg) { setStatus(msg, ''); $('#retryBtn').hidden = false; $('#play').className = 'view wait'; $('#walkBtn').hidden = true; $('#sideRow').hidden = true; $('#cutBtn').hidden = true; $('#poseBox').hidden = true; $('#spookBtn').hidden = true; }
 $('#retryBtn').onclick = () => connect();
 function setStatus(a, b) { const s = $('#status'); s.textContent = a; if (b) { const sm = document.createElement('small'); sm.textContent = b; s.append(sm); } }
 let prevMd = '', prevCh = false, prevOut = false;
@@ -5139,9 +5164,9 @@ function onState(m) {
   const canWalk = play && !m.ch && !m.out && !m.cut && (md === 'count' || md === 'look' || md === 'run' || md === 'sleep');
   showPoses(play && md === 'cmd' && !m.ch && !m.out ? m.ck : '', m.an);
   const sb = $('#spookBtn'); sb.hidden = !(play && m.ch && (md === 'count' || md === 'sleep')); sb.disabled = !m.sp;
-  $('#walkBtn').hidden = !canWalk; $('#cutBtn').hidden = !(play && m.cut);
+  $('#walkBtn').hidden = !canWalk; $('#sideRow').hidden = !canWalk; $('#cutBtn').hidden = !(play && m.cut);
   $('#walkIco').textContent = md === 'run' ? '🏃' : '👣'; $('#walkTxt').textContent = md === 'run' ? '꾹! 더 빨리 도망' : '꾹 누르고 걷기';
-  if (!canWalk && P.on) setOn(false);
+  if (!canWalk && (P.on || P.sx)) { setOn(false); setSx(0); }
   if (m.ph === 'lobby') setStatus('선생님을 기다려요', `${m.n}명 들어왔어요`);
   else if (m.ph === 'win') setStatus('끝! 큰 화면을 봐요', `잡힘 ${m.cn}번 · 끊기 ${m.cuts}번`);
   else if (m.out) setStatus('으악! 귀신 손에 닿았어요', '다음 판을 기다려요');
@@ -5158,14 +5183,23 @@ function onState(m) {
   else if (md === 'look') setStatus('귀신이 보고 있어!', '절대 움직이지 마요!');
   else if (m.sh && md === 'count') setStatus('🧥 투명 망토가 있어요!', '한 번은 안 잡혀요');
   else if (m.x >= .999) setStatus('귀신 바로 앞!', '붙잡힌 친구가 생기면 끊을 수 있어요');
-  else setStatus('지금이에요!', '꾹 누르고 걸어요');
+  else setStatus('지금이에요!', m.fl ? `🌸 꽃 ${m.fl}개 주웠어요` : '◀ ▶ 로 옆으로 가서 🌸 꽃을 주워요');
 }
 // 귀신이 볼 때 두근두근
 setInterval(() => { if (!P || !P.st || P.st.ph !== 'play' || P.st.ch || P.st.out || !AX) return; const md = P.st.md; if (md === 'look' || md === 'steps') { if (now() - (P.beatT || 0) > 380) { P.beatT = now(); sfx.heart(); } } }, 60);
-const setOn = on => { if (!P || P.on === on) return; P.on = on; $('#walkBtn').classList.toggle('on', on); if (P.net) P.net.send({t:'w', on}); };
+const sendW = () => { if (P && P.net) P.net.send({t:'w', on:P.on, sx:P.sx || 0}); };
+const setOn = on => { if (!P || P.on === on) return; P.on = on; $('#walkBtn').classList.toggle('on', on); sendW(); };
+const setSx = sx => { if (!P || (P.sx || 0) === sx) return; P.sx = sx; $('#leftBtn').classList.toggle('on', sx < 0); $('#rightBtn').classList.toggle('on', sx > 0); sendW(); };
+// 옆으로: ◀ ▶ 버튼을 꾹 누르거나, 걷기 버튼을 누른 채 손가락을 좌우로 밀어요
+for (const [id, d] of [['#leftBtn', -1], ['#rightBtn', 1]]) { const b = $(id);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) {} setSx(d); });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => { if (P && P.sx === d) setSx(0); });
+  b.addEventListener('contextmenu', e => e.preventDefault()); }
 const wb = $('#walkBtn');
-wb.addEventListener('pointerdown', e => { e.preventDefault(); try { wb.setPointerCapture(e.pointerId); } catch (_) {} setOn(true); });
-for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) wb.addEventListener(ev, () => setOn(false));
+let wx0 = 0;
+wb.addEventListener('pointerdown', e => { e.preventDefault(); try { wb.setPointerCapture(e.pointerId); } catch (_) {} wx0 = e.clientX; setOn(true); });
+wb.addEventListener('pointermove', e => { if (!P || !P.on) return; const dx = e.clientX - wx0; setSx(dx < -30 ? -1 : dx > 30 ? 1 : 0); });
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) wb.addEventListener(ev, () => { setOn(false); setSx(0); });
 wb.addEventListener('contextmenu', e => e.preventDefault());
 $('#cutBtn').onclick = () => { if (P && P.net) P.net.send({t:'cut'}); };
 $('#spookBtn').onclick = () => { if (P && P.net) { P.net.send({t:'spook'}); $('#spookBtn').disabled = true; } };
@@ -5180,8 +5214,8 @@ function showPoses(ck, an) {
       b.onclick = () => { if (P && P.net) P.net.send({t:'pose', k}); if (k !== 'dance') b.classList.add('on'); else { b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 90); } }; box.append(b); } }
   for (const b of box.children) if (b.dataset.k !== 'dance') b.classList.toggle('on', b.dataset.k === an);
 }
-addEventListener('blur', () => setOn(false));
-setInterval(() => { if (P && P.net && P.on) P.net.send({t:'w', on:true}); }, 500);
+addEventListener('blur', () => { setOn(false); setSx(0); });
+setInterval(() => { if (P && P.net && (P.on || P.sx)) sendW(); }, 500);
 
 if (ROOM) startPad(); else show('home');
 }
