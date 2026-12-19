@@ -102,6 +102,7 @@ section[hidden],aside[hidden],#after[hidden],#round[hidden]{display:none!importa
   <div class="vs"><div class="slot" id="slotA">파랑 선수</div><b>VS</b><div class="slot" id="slotB">빨강 선수</div></div>
   <button class="btn y" id="bRand">🎲 랜덤 매칭</button>
   <button class="btn" id="bStart" disabled>두 명을 골라 주세요</button>
+  <p class="tip">📈 라운드마다 칸이 늘어나요 (4→6→9→12→16). 오른쪽 위 "시작 칸 수"로 처음 단계를 골라요</p>
   <p class="tip">오른쪽 이름을 눌러 두 명을 골라요 (다시 누르면 취소) · 🎲는 대결을 덜 한 친구부터 뽑아요</p>
 </aside>
 <section id="right">
@@ -128,7 +129,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const LOCK_MS = 1500;
 let LV = +(localStorage.getItem('twin-lv') || 0);
 if (!(LV >= 0 && LV < LEVELS.length)) LV = 0;
-function drawLv() { $('#lvChips').innerHTML = '<span>칸 수</span>' + LEVELS.map((l, i) => `<button data-i="${i}" class="${i === LV ? 'on' : ''}">${l.cells}</button>`).join(''); }
+function drawLv() { $('#lvChips').innerHTML = '<span>시작 칸 수</span>' + LEVELS.map((l, i) => `<button data-i="${i}" class="${i === LV ? 'on' : ''}">${l.cells}</button>`).join(''); }
 
 
 // ---------- 상태 ----------
@@ -209,7 +210,7 @@ $('#bNew').onclick = $('#bBack').onclick = () => { G.ph = 'lobby'; G.lock = {}; 
 function startDuel() {
   sel = sel.filter(alive);
   if (sel.length < 2) return render();
-  [G.a, G.b] = sel; G.sa = G.sb = 0; G.round = 0;
+  [G.a, G.b] = sel; G.sa = G.sb = 0; G.round = 0; G.lv = LV;
   PLAYED[G.a] = (PLAYED[G.a] || 0) + 1; PLAYED[G.b] = (PLAYED[G.b] || 0) + 1;
   nextRound();
 }
@@ -218,7 +219,8 @@ const HINT_MS = 10000;
 function nextRound() {
   clearTimeout(timer); clearTimeout(hintT);
   G.round++; G.win = null; G.lock = {}; G.hint = false;
-  G.B = makeBoard(G.prev, LV); G.prev = G.B.ans;     // 매번 새 그림·새 자리, 바로 전 정답은 빼요
+  if (G.round > 1) G.lv = Math.min(G.lv + 1, LEVELS.length - 1);   // 라운드마다 한 단계씩 어려워져요 (16칸이면 그대로)
+  G.B = makeBoard(G.prev, G.lv); G.prev = G.B.ans;     // 매번 새 그림·새 자리, 바로 전 정답은 빼요
   for (const s of [G.a, G.b]) seenK[s] = kids[s] && kids[s].pick ? kids[s].pick.k : 0;   // 예전에 누른 건 무시
   G.ph = 'count'; G.cd = 3; sTick(1);
   drawBoard(); publish(); render();
@@ -315,7 +317,7 @@ function render() {
     $('#bRand').disabled = on.length < 2;
     return;
   }
-  $('#round').textContent = `${G.round}라운드`;
+  $('#round').textContent = `${G.round}라운드 · ${LEVELS[G.lv].cells}칸`;
   $('#nmA').textContent = '🔵 ' + name(G.a); $('#nmB').textContent = '🔴 ' + name(G.b);
   $('#scA').textContent = G.sa; $('#scB').textContent = G.sb;
   const st = s => G.lock[s] ? '❌ 땡! 잠깐 쉬어요' : G.win === s ? '🎉 찾았다!' : alive(s) ? '' : '📵 연결 끊김';
