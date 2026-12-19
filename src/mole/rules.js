@@ -6,7 +6,13 @@
   var MISS = 0.6;        // 방금 누가 잡았거나 들어간 구멍은 벌칙 없이 "놓쳤어요"
   var GAP = 0.4;         // 같은 구멍에서 다시 나오기까지
   var EMPTY = 0.5, STUN = 2;             // 빈 구멍 / 폭탄·가짜 벌칙
-  var LIFE = [2.0, 1.5, 1.1];            // 쉬움·보통·어려움
+  // 난이도: [쉬움, 보통, 어려움]
+  var LIFE = [3.0, 2.2, 1.5];            // 두더지가 나와 있는 시간
+  var REST = [1.0, .8, .5];              // 들어간 뒤 다음 두더지까지 쉬는 시간
+  var MOST = [4, 4, 5];                  // 한꺼번에 나오는 수
+  // 판이 갈수록 빨라져요 (1판은 느긋하게, 결승은 빠르게)
+  var PACE_LIFE = [1, .9, .8, .75, .6], PACE_REST = [1, .85, .7, .6, .4];
+  var WARM = 10;         // 첫 판 처음 10초는 두 마리까지만
   var FAKE_LIFE = 1.5, FAKE_REST = 4;
   var KINDS = ['normal', 'gold', 'bomb', 'dark'];
   var MIX = {            // 판마다 섞이는 비율
@@ -26,12 +32,15 @@
   }
   function kindOf(i, total) { return i >= total - 1 ? 'final' : KINDS[i]; }
 
-  function newRound(sids, kind, speed, now, rand) {
+  function newRound(sids, kind, speed, now, rand, index) {   // index: 몇 번째 판 (0부터)
     rand = rand || Math.random;
+    if (!(speed >= 0 && speed <= 2)) speed = 1;
+    if (index == null) index = kind === 'final' ? 4 : KINDS.indexOf(kind);
+    var pace = kind === 'final' ? Math.min(4, index + 2) : index;   // 둘이 하면 첫 판이 결승이라 너무 빠르지 않게
     var luck = {};
     sids.forEach(function (s) { luck[s] = rand(); });
-    return { sids: sids.slice(), kind: kind, life: (LIFE[speed] || LIFE[1]) * (kind === 'final' ? .7 : 1),
-      up: Math.max(2, Math.min(6, Math.round(sids.length / 4))), end: now + ROUND,
+    return { sids: sids.slice(), kind: kind, pace: pace, speed: speed, life: LIFE[speed] * PACE_LIFE[pace], wait: REST[speed] * PACE_REST[pace],
+      up: Math.max(2, Math.min(MOST[speed] + (pace >= 2 ? 1 : 0), Math.round(sids.length / 4))), end: now + ROUND,
       score: {}, reach: {}, luck: luck, frozen: {}, moles: [], gone: [], rest: {}, queue: [], nextId: 1 };
   }
 
@@ -86,6 +95,7 @@
     // 가짜
     var most = r.queue.length >= 6 || r.many ? 3 : 2;
     if (r.queue.length >= 6) r.many = true;
+    if (r.speed === 0) most--;
     for (var q = 0; q < r.queue.length && count('fake') < most; q++) {
       var w = r.queue[q];
       if (busy(w.hole)) continue;
@@ -94,7 +104,8 @@
       r.queue.splice(q--, 1);
     }
     // 진짜·황금·폭탄
-    var rush = r.end - now <= RUSH, want = rush ? Math.min(7, r.up + 2) : r.up, life = r.life * (rush ? .85 : 1);
+    var rush = r.end - now <= RUSH, want = r.up + (rush ? (r.speed === 0 || r.pace === 0 ? 1 : 2) : 0), life = r.life * (rush ? .85 : 1);
+    if (r.pace === 0 && r.end - now > ROUND - WARM) want = 2;
     while (r.moles.length - count('fake') < want) {
       var free = [];
       for (var h = 0; h < 9; h++) if (!busy(h)) free.push(h);
@@ -102,7 +113,7 @@
       var mix = MIX[r.kind], k = rand(), type = 'mole';
       if (k < mix.gold) type = 'gold';
       else if (k < mix.gold + mix.bomb && count('bomb') < Math.max(1, Math.floor(want / 3))) type = 'bomb';
-      var up = now + rand() * .5;
+      var up = now + r.wait * (rush ? .6 : 1) * (.5 + rand());
       r.moles.push({ id: r.nextId++, hole: free[Math.min(free.length - 1, Math.floor(rand() * free.length))], type: type,
         up: up, down: Math.max(up, Math.min(r.end, up + life * (type === 'gold' ? .8 : 1))) });
     }

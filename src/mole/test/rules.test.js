@@ -58,7 +58,7 @@ for (let t = 0; t < 42; t += 0.05) {
   A.ok(hs.length <= 9);
   if (t < 29) early = Math.max(early, hs.length); else late = Math.max(late, hs.length);
 }
-A.strictEqual(early, 6); A.ok(late > early); A.strictEqual(r.moles.length, 0);
+A.strictEqual(early, 5); A.ok(late > early); A.strictEqual(r.moles.length, 0);
 A.strictEqual(R.tap(r, 'a', 0, 41).res, 'over');
 A.ok(!R.isOver(r, 39.9) && R.isOver(r, 40.3));
 // 첫 판엔 특별 두더지 없음
@@ -87,4 +87,16 @@ A.deepStrictEqual(R.rank(r), ['b', 'c', 'a', 'd']);
 r = fresh(4);
 A.strictEqual(R.rank(r).length, 4);
 A.strictEqual(R.rank(r, ['c'])[0], 'c');
+
+// 난이도: 첫 판은 느긋, 갈수록 빠르게. 쉬움은 보통보다 늘 느긋
+const big = 'abcdefghijklmnopqrstuvwx'.split('');
+for (const sp of [0, 1, 2]) {
+  const ls = [0, 1, 2, 3, 4].map(i => R.newRound(big, R.kindOf(i, 5), sp, 0, mid, i));
+  for (let i = 1; i < 5; i++) A.ok(ls[i].life < ls[i - 1].life && ls[i].wait < ls[i - 1].wait);
+  if (sp) A.ok(ls[0].life < R.newRound(big, 'normal', sp - 1, 0, mid, 0).life);
+}
+r = R.newRound(big, 'normal', 0, 0, mid, 0); let warm = 0, most = 0;
+for (let t = 0; t < 40; t += 0.05) { R.step(r, t); const n = r.moles.filter(m => m.up <= t).length; if (t < 10) warm = Math.max(warm, n); most = Math.max(most, n); }
+A.ok(warm <= 2 && most <= 5, '쉬움 첫 판: 처음 10초 2마리, 끝까지 5마리 이하');
+A.ok(R.newRound(['a', 'b'], 'final', 0, 0, mid, 0).life > 2, '둘이 할 때 첫 판도 느긋');
 console.log('모두 통과');

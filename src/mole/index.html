@@ -398,7 +398,7 @@ function nextRound() {
   G.run++; G.round++; G.outNow = [];
   const kind = RULES.kindOf(G.round - 1, G.total), K = KIND[kind];
   adm.forEach(s => { P[s].last = ''; P[s].lastAt = -9; });
-  R = RULES.newRound(adm.filter(inGame), kind, SET.spd, now);
+  R = RULES.newRound(adm.filter(inGame), kind, SET.spd, now, Math.random, G.round - 1);
   order = RULES.rank(R, online());
   hits = []; texts = []; parts = []; botActs = []; looks = {}; $('#feed').innerHTML = '';
   G.ph = 'count'; G.cd = 5;
