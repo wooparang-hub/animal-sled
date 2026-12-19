@@ -10,8 +10,8 @@ const twins = (a, b) => a === b || BAD.has(Math.min(a, b) + '-' + Math.max(a, b)
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 // 새 문제판. prev = 바로 전 판 정답 (다시 안 나와요)
-// 단계(선생님이 골라요): 4·6·9칸은 비슷한 그림 없음, 12칸은 조금, 16칸은 많이
-const LEVELS = [{ cells: 4, cols: 2, same: 0 }, { cells: 6, cols: 3, same: 0 }, { cells: 9, cols: 3, same: 0 }, { cells: 12, cols: 4, same: 2 }, { cells: 16, cols: 4, same: 8 }];
+// 단계: 늘 16칸. 1단계는 모두 다른 그림, 단계가 오를수록 무늬만 다른 비슷한 그림이 늘어나요
+const LEVELS = [{ cells: 16, cols: 4, same: 0 }, { cells: 16, cols: 4, same: 1 }, { cells: 16, cols: 4, same: 2 }, { cells: 16, cols: 4, same: 4 }, { cells: 16, cols: 4, same: 8 }];
 function makeBoard(prev, level = 0) {
   const { cells, same } = LEVELS[level] || LEVELS[0];
   const all = ICONS.map((_, i) => i);
