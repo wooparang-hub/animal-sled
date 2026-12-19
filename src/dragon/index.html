@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>꼬마 용 비행 학교</title>
-<meta name="claude:search" content="반 아이들이 폰을 기울여 꼬마 용을 조종하는 3D 비행 게임. 구름 바다와 무지개 계곡을 날며 고리를 통과해 별을 모으고, 마지막에 밤하늘의 빈 별 자리를 한 명씩 채워 북두칠성 같은 별자리를 함께 완성해요. 교실 TV와 학생 폰을 QR로 잇는 파티 게임이에요.">
+<meta name="claude:search" content="반 아이들이 폰을 기울여 꼬마 용을 조종하는 3D 비행 게임. 서울 한강 다리 밑, 에펠탑, 피라미드, 그랜드캐니언 계곡, 금문교, 만리장성을 꼬불꼬불 지나며 고리를 통과해 별을 모으고, 마지막에 밤하늘의 빈 별 자리를 한 명씩 채워 북두칠성 같은 별자리를 함께 완성해요. 교실 TV와 학생 폰을 QR로 잇는 파티 게임이에요.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
 <style>
@@ -812,12 +812,20 @@ function startHost(V) {
   const litStar = c => litTex[c] || (litTex[c] = starTex(c, 'rgba(255,240,170,.95)'));
 
   /* ---------- 코스 ---------- */
+  // 세계 여행: 나라마다 꼬불꼬불한 길(A: 좌우로 흔들리는 폭, lam: 굽이 길이, hw: 길 반폭)을 따라 랜드마크를 지나요
   const STAGES = [
-    {name:'구름 바다', len:380, sky:0x3a9be6, fog:0xd6eeff, color:'#2f80ed', say:'고리 안의 별을 잡아요! 고리를 쏙 통과!'},
-    {name:'무지개 계곡', len:380, sky:0x4f9ae8, fog:0xffd6a8, color:'#ff7a45', say:'고리가 오르락내리락해요!'},
-    {name:'바람 골짜기', len:380, sky:0x4d3f9e, fog:0xf3a6c4, color:'#9b51e0', say:'바람이 옆으로 밀어요. 버텨요!'},
-    {name:'별빛 밤하늘', len:380, sky:0x0a0f33, fog:0x2c376f, color:'#1d3b70', say:'황금 고리는 별 3개!'}];
-  const MODES = [{name:'짧게', k:0.6, txt:'약 40초'}, {name:'보통', k:1, txt:'약 1분'}, {name:'길게', k:1.5, txt:'약 1분 30초'}];
+    {name:'🇰🇷 서울', len:320, A:6, lam:210, hw:18, sky:0x3a9be6, fog:0xd6eeff, color:'#2f80ed', ring:0x4fd8ff, skim:'한강 물 튀기기~', say:'한강 다리 밑으로 쏙! 남산타워가 보여요'},
+    {name:'🇫🇷 파리', len:320, A:9, lam:200, hw:16, sky:0x5aa6ea, fog:0xe6edf5, color:'#5a6cff', ring:0xff9ad5, skim:'잔디 스치기~', say:'에펠탑 다리 사이로, 개선문 안으로!'},
+    {name:'🇪🇬 이집트', len:340, A:12, lam:200, hw:14, sky:0x4fb0f0, fog:0xffe2b0, color:'#e6a23c', ring:0xffb84f, skim:'모래 스치기~', say:'피라미드 사이를 꼬불꼬불!'},
+    {name:'🇺🇸 미국', len:440, A:12, lam:190, hw:11, sky:0x3d8fe0, fog:0xffc9a0, color:'#e2553f', ring:0x8fe8ff, skim:'바위 스치기~', say:'좁은 계곡! 위로 아래로 피해요', canyon:1},
+    {name:'🇨🇳 중국', len:340, A:11, lam:180, hw:11, sky:0x6a8fd8, fog:0xf3d0dc, color:'#d64545', ring:0xff6b6b, skim:'풀잎 스치기~', say:'만리장성을 넘고 산봉우리를 피해요'},
+    {name:'🌌 밤하늘', len:240, A:0, lam:200, hw:20, sky:0x0a0f33, fog:0x2c376f, color:'#1d3b70', ring:0xc18cff, skim:'구름 스치기~', say:'황금 고리는 별 3개!', night:1}];
+  const MODES = [{name:'짧게', k:0.6, txt:'약 50초'}, {name:'보통', k:1, txt:'약 1분 20초'}, {name:'길게', k:1.5, txt:'약 2분'}];
+  // 길: z마다 길 가운데(PX)·반폭(PW)·양옆 바위벽(PWALL). obs는 부딪히는 물건(상자/기둥)
+  let PX = new Float32Array(1), PW = new Float32Array([20]), PWALL = new Uint8Array(1), obs = [];
+  const pIdx = z => clamp(Math.round(-z), 0, PX.length - 1);
+  const cxAt = z => PX[pIdx(z)], hwAt = z => PW[pIdx(z)];
+  const stAt = z => stages.find(st => z <= st.z0 && z > st.z1) || stages[z > 0 ? 0 : stages.length - 1];
   let stages = [], courseSeed = 0, rnd = Math.random, courseGroup = null;
   const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const pick = a => a[Math.floor(rnd() * a.length)];
@@ -853,6 +861,27 @@ function startHost(V) {
     world.add(pm); return pm;
   })();
 
+  // 창문 그림 (건물 옆면용)
+  const winTx = (() => {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, 64, 128); x.fillStyle = '#8ea6c2';
+    for (let r = 0; r < 10; r++) for (let k = 0; k < 4; k++) x.fillRect(5 + k * 15, 6 + r * 12, 9, 7);
+    return new THREE.CanvasTexture(c);
+  })();
+  const winMat = new THREE.MeshLambertMaterial({map:winTx}), roofMat = new THREE.MeshLambertMaterial({color:0xffffff});
+  const BLD_MATS = [winMat, winMat, roofMat, roofMat, winMat, winMat];
+  const PYRG = new THREE.ConeGeometry(1, 1, 4), KARST = new THREE.CylinderGeometry(0.55, 1, 1, 10), OBEL = new THREE.CylinderGeometry(0.62, 1, 1, 4);
+  const ARCQ = new THREE.TorusGeometry(5, 0.14, 4, 10, Math.PI / 2);
+  const jetMat = new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0.55, depthWrite:false});
+  // 같은 모양을 한꺼번에 그려요 (가벼워요). it: [x, y, z, sx, sy, sz, 색, y회전]
+  function inst(g, geo, material, items) {
+    if (!items.length) return;
+    const m = new THREE.InstancedMesh(geo, material, items.length), o = new THREE.Object3D(), c = new THREE.Color();
+    items.forEach((it, i) => { o.position.set(it[0], it[1], it[2]); o.scale.set(it[3], it[4], it[5]); o.rotation.set(0, it[7] || 0, 0); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.set(it[6] || '#ffffff')); });
+    m.instanceColor.needsUpdate = true; g.add(m); return m;
+  }
+  const lam = () => new THREE.MeshLambertMaterial({color:0xffffff});
+
   function buildCourse(seed) {
     courseSeed = seed ?? Math.floor(Math.random() * 1e9); rnd = mulberry(courseSeed);
     if (courseGroup) world.remove(courseGroup);
@@ -860,67 +889,310 @@ function startHost(V) {
     const k = MODES[mode].k; stages = []; let z = 0;
     for (const s of STAGES) { const len = Math.round(s.len * k); stages.push(Object.assign({}, s, {z0:z, z1:z - len})); z -= len; }
     L = -z; ZF = -L - 34;
-    rings = []; winds = [];
-    const dummy = new THREE.Object3D(); let pi = 0;
+    rings = []; winds = []; obs = [];
+    // 꼬불꼬불 길: 흔들림·폭이 나라마다 부드럽게 바뀌어요 (밤하늘에선 가운데로 돌아와요)
+    const n = Math.ceil(L) + 160; PX = new Float32Array(n); PW = new Float32Array(n); PWALL = new Uint8Array(n);
+    let ph = 0, a = 0, w = stages[0].hw;
+    for (let i = 0; i < n; i++) { const st = stAt(-i); a += (st.A - a) * 0.025; w += (st.hw - w) * 0.04; ph += Math.PI * 2 / st.lam; PX[i] = a * Math.sin(ph); PW[i] = w; }
+
+    const box = (x0, x1, y0, y1, z0, z1) => obs.push({x0:Math.min(x0, x1), x1:Math.max(x0, x1), y0, y1, za:Math.min(z0, z1), zb:Math.max(z0, z1)});
+    const solid = (g, c, x, y, z, sx, sy, sz) => { box(x - sx / 2, x + sx / 2, y - sy / 2, y + sy / 2, z - sz / 2, z + sz / 2); return part(BOX, c, x, y, z, sx, sy, sz, g); };
+    const post = (x, z, r, h) => obs.push({cyl:1, x, z, r, y1:h, za:z - r, zb:z + r});
+    const feat = [];
+    function addRing(x, y, z, r, gold, st) {
+      const ring = {x, y0:y, z, r, gold, bob:0, ph:0, y};
+      const rc = gold ? 0xffd23f : st.ring;
+      const m = new THREE.Group(); m.position.set(x, y, z); courseGroup.add(m);
+      const tor = new THREE.Mesh(RINGG, new THREE.MeshBasicMaterial({color:rc})); tor.scale.set(r, r, r); m.add(tor);
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({map:glowTx, color:rc, transparent:true, opacity:0.45, depthWrite:false})); halo.scale.set(r * 3, r * 3, 1); m.add(halo);
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({map:ringStar, color:gold ? 0xffd23f : 0xffffff, transparent:true, depthWrite:false})); s.scale.set(r * 0.9, r * 0.9, 1); m.add(s);
+      ring.m = m; ring.tor = tor; ring.star = s; rings.push(ring); return ring;
+    }
+    // 랜드마크 사이 통과 고리 (황금 고리면 별 3개)
+    const passRing = (x, y, z, r, gold, st) => { feat.push(z); addRing(x, y, z, r, gold, st); };
+    const ringOK = (x, y, z, r) => obs.every(o => {
+      if (z < o.za - r - 1 || z > o.zb + r + 1) return true;
+      if (o.cyl) return Math.hypot(x - o.x, z - o.z) > o.r + r + 1 || y - r > o.y1 + 1;
+      return x + r + 0.8 < o.x0 || x - r - 0.8 > o.x1 || y + r + 0.8 < o.y0 || y - r - 0.8 > o.y1;
+    });
+    const ground = (g, st, c, y = -0.3, wdt = 900) => part(BOX, c, 0, y, (st.z0 + st.z1) / 2, wdt, 0.5, st.z0 - st.z1 + 2, g);
+    const at = (st, t) => st.z0 - (st.z0 - st.z1) * t;
+
+    /* ----- 서울: 한강 다리 둘, 남산타워, 롯데타워, 빌딩 숲 ----- */
+    function seoul(st, g) {
+      ground(g, st, '#86bf6e'); part(BOX, '#3f8fd6', 0, -0.02, (st.z0 + st.z1) / 2, 78, 0.1, st.z0 - st.z1 + 2, g);
+      const blds = [], trees = [], trunks = [];
+      for (let zz = st.z0 - 4; zz > st.z1; zz -= 10) for (const s of [-1, 1]) {
+        for (let row = 0; row < 3; row++) { const h = 10 + rnd() * (row ? 34 : 18), wd = 8 + rnd() * 4; blds.push([s * (48 + row * 15 + rnd() * 4), h / 2, zz - rnd() * 3, wd, h, 8, pick(['#f4f1ea', '#e3ecf5', '#f2e6d8', '#dfe8e1', '#efe0e6'])]); }
+        trees.push([s * (41 + rnd() * 2), 2.6, zz - 5, 1.8, 1.8, 1.8, pick(['#4f9e4a', '#5bb055', '#3f8a44'])]); trunks.push([s * 41, 0.9, zz - 5, 0.35, 1.8, 0.35, '#8b5a3c']);
+      }
+      inst(g, BOX, BLD_MATS, blds); inst(g, SPH, lam(), trees); inst(g, CYL, lam(), trunks);
+      // 한강 다리: 다리 기둥 사이로, 다리 밑으로 (위로 넘어가도 돼요)
+      const bridge = (zb, rainbow) => {
+        box(-70, 70, 7.8, 10.6, zb - 2.6, zb + 2.6);
+        part(BOX, '#ece6da', 0, 8.9, zb, 140, 1.4, 5, g); part(BOX, '#9aa3ad', 0, 7.95, zb, 140, 0.5, 4.2, g);
+        for (const s of [-1, 1]) part(BOX, rainbow ? '#4a6fa5' : '#d0483e', 0, 10.1, zb + s * 2.4, 140, 0.7, 0.25, g);
+        for (let px = -65; px <= 65; px += 10) { solid(g, '#bdb6aa', px, 3.9, zb, 1.4, 7.8, 2.6); part(BOX, '#a39c90', px, 0.4, zb, 2.4, 0.8, 3.4, g); }
+        if (rainbow) {
+          // 반포대교 무지개 분수: 물줄기 사이를 지나가요
+          const jets = [];
+          for (let x = -64; x <= 64; x += 2.4) for (const s of [-1, 1]) jets.push([x, 3.1, zb + s * 2.6, 1, 1, 1, new THREE.Color().setHSL(((x + 64) / 128) % 1, 0.85, 0.7).getStyle(), s > 0 ? -Math.PI / 2 : Math.PI / 2]);
+          inst(g, ARCQ, jetMat, jets);
+        } else {
+          // 아치 다리 (머리 위 높이)
+          for (const s of [-1, 1]) { const ar = new THREE.Mesh(new THREE.TorusGeometry(34, 0.55, 6, 40, Math.PI), mat('#3d6fb3')); ar.scale.y = 0.4; ar.position.set(0, 10.4, zb + s * 2.3); g.add(ar); }
+        }
+        const gx = clamp(Math.round(cxAt(zb) / 10) * 10, -60, 60);
+        passRing(gx, 4.2, zb, 3.1, true, st);
+      };
+      bridge(at(st, 0.34), false); bridge(at(st, 0.74), true);
+      // 남산타워 (언덕 위)
+      const nz = at(st, 0.52), nx = cxAt(nz) - 78;
+      S(g, '#5c9a4c', nx, 0, nz, 30, 1, 0.55, 1);
+      const pines = []; for (let i = 0; i < 26; i++) { const an = rnd() * 6.28, rr = 8 + rnd() * 18; pines.push([nx + Math.cos(an) * rr, 16.5 * Math.sqrt(1 - (rr / 30) ** 2) + 1.4, nz + Math.sin(an) * rr, 1.6, 3.4, 1.6, pick(['#2f7a3d', '#3c8a45'])]); }
+      inst(g, CONE, lam(), pines);
+      part(BOX, '#e9e4dc', nx, 17.5, nz, 7, 3, 7, g);
+      part(CYL, '#f4f2ee', nx, 33, nz, 1.2, 30, 1.2, g);
+      part(CYL, '#f7f5f0', nx, 44.5, nz, 4.2, 3.4, 4.2, g); part(CYL, '#7fb0dc', nx, 45, nz, 4.4, 1.2, 4.4, g); part(CYL, '#e8e4dc', nx, 47, nz, 3, 1.2, 3, g);
+      for (let i = 0; i < 8; i++) part(CYL, i % 2 ? '#ffffff' : '#e53935', nx, 48.5 + i * 1.6, nz, 0.4 - i * 0.03, 1.6, 0.4 - i * 0.03, g);
+      // 롯데월드타워 (멀리 강 건너)
+      const lz = at(st, 0.18), lx = cxAt(lz) + 92;
+      const lt = part(OBEL, '#c8d6e4', lx, 48, lz, 8, 96, 8, g); lt.rotation.y = Math.PI / 4;
+      part(CYL, '#e6eef6', lx, 99, lz, 0.5, 6, 0.5, g);
+    }
+
+    /* ----- 파리: 에펠탑 다리 사이, 개선문 안으로 ----- */
+    function paris(st, g) {
+      ground(g, st, '#8cc477');
+      const blds = [], roofs = [], trees = [];
+      for (let zz = st.z0 - 4; zz > st.z1; zz -= 11) for (const s of [-1, 1]) {
+        for (let row = 0; row < 3; row++) { const h = 11 + rnd() * 4, x = s * (32 + row * 13 + rnd() * 2), zq = zz - rnd() * 2; blds.push([x, h / 2, zq, 10, h, 9, pick(['#f1e4c6', '#eadbbb', '#f5ecd8'])]); roofs.push([x, h + 1.4, zq, 9.4, 2.8, 8.4, '#7d8a9a']); }
+        trees.push([s * (25 + rnd()), 3, zz - 5, 2, 2.2, 2, pick(['#5d9b4a', '#6aa955'])]);
+      }
+      inst(g, BOX, BLD_MATS, blds); inst(g, BOX, lam(), roofs); inst(g, SPH, lam(), trees);
+      // 에펠탑: 네 다리 사이 아래로 지나가요
+      const ez = at(st, 0.36), ex = cxAt(ez), EC = '#8b6b52', B = 13;
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        bone(g, EC, ex + sx * 13.6, 0, ez + sz * 13.6, ex + sx * 9.4, 12.6, ez + sz * 9.4, 1.5);
+        bone(g, EC, ex + sx * 9.4, 13.8, ez + sz * 9.4, ex + sx * 3.8, 30, ez + sz * 3.8, 0.9);
+        bone(g, EC, ex + sx * 3.4, 31, ez + sz * 3.4, ex + sx * 0.8, 56, ez + sz * 0.8, 0.55);
+        part(BOX, '#a08060', ex + sx * 13.8, 0.5, ez + sz * 13.8, 4.5, 1, 4.5, g);
+        for (let kk = 0; kk < 3; kk++) { const d = B - kk * 1.5 - 0.6; box(ex + sx * d - 1.8, ex + sx * d + 1.8, kk * 4, kk * 4 + 4.4, ez + sz * d - 1.8, ez + sz * d + 1.8); }
+      }
+      // 옆면 X자 버팀대 (길 방향 면에만 → 앞을 막지 않아요)
+      for (const sx of [-1, 1]) {
+        bone(g, EC, ex + sx * 13, 1, ez + 13, ex + sx * 10, 11, ez - 10, 0.35); bone(g, EC, ex + sx * 13, 1, ez - 13, ex + sx * 10, 11, ez + 10, 0.35);
+        for (const sz of [-1, 1]) bone(g, EC, ex - 7, 18 + sz * 4, ez + sx * 7.5, ex + 7, 18 - sz * 4, ez + sx * 7.5, 0.25);
+      }
+      for (let i = 0; i < 4; i++) { const ar = new THREE.Mesh(new THREE.TorusGeometry(9.3, 0.5, 6, 26, Math.PI), mat(EC)); ar.position.set(ex + (i === 2 ? 11 : i === 3 ? -11 : 0), 2.8, ez + (i === 0 ? 11 : i === 1 ? -11 : 0)); if (i > 1) ar.rotation.y = Math.PI / 2; g.add(ar); }
+      solid(g, '#7a5c46', ex, 13.3, ez, 23, 1.6, 23); part(BOX, '#d9b25a', ex, 14.3, ez, 23.4, 0.4, 23.4, g);
+      box(ex - 6, ex + 6, 14, 70, ez - 6, ez + 6);
+      part(BOX, '#7a5c46', ex, 30.5, ez, 9.5, 1.2, 9.5, g); part(BOX, '#7a5c46', ex, 56.5, ez, 2.6, 1.6, 2.6, g);
+      for (let yy = 18; yy < 30; yy += 4) { const sc = 9.4 - (yy - 14) * 0.35; part(BOX, EC, ex, yy, ez, sc * 2, 0.3, sc * 2, g); }
+      part(CYL, '#9a7a60', ex, 61, ez, 0.35, 8, 0.35, g); S(g, '#ffe680', ex, 65.4, ez, 0.6);
+      passRing(ex, 6, ez, 3.4, true, st);
+      // 개선문: 가운데 문으로 쏙
+      const az = at(st, 0.76), ax = cxAt(az), AC = '#eadfc4';
+      for (const s of [-1, 1]) { solid(g, AC, ax + s * 11, 13, az, 10, 26, 9); part(BOX, '#d6c8a8', ax + s * 11, 9, az + 4.6, 6, 8, 0.4, g); part(BOX, '#d6c8a8', ax + s * 11, 9, az - 4.6, 6, 8, 0.4, g); }
+      solid(g, AC, ax, 20.5, az, 12, 11, 9);
+      part(BOX, '#f3ead6', ax, 22, az, 33, 1, 10, g); part(BOX, '#d8cba9', ax, 27.6, az, 31, 3.2, 8.4, g); part(BOX, '#f3ead6', ax, 26, az, 32.4, 0.8, 9.6, g);
+      const arc = new THREE.Mesh(new THREE.TorusGeometry(6, 0.7, 6, 20, Math.PI), mat('#f3ead6')); arc.position.set(ax, 13.4, az + 4.6); g.add(arc);
+      const arc2 = arc.clone(); arc2.position.z = az - 4.6; g.add(arc2);
+      passRing(ax, 6.6, az, 3.4, true, st);
+    }
+
+    /* ----- 이집트: 피라미드, 신전 문, 오벨리스크, 스핑크스 ----- */
+    function egypt(st, g) {
+      ground(g, st, '#e6c27e');
+      const dunes = [], palms = [], leaves = [];
+      for (let i = 0; i < 40; i++) { const zz = st.z0 - rnd() * (st.z0 - st.z1), s = rnd() < 0.5 ? -1 : 1; dunes.push([cxAt(zz) + s * (70 + rnd() * 160), 0, zz, 14 + rnd() * 20, 3 + rnd() * 5, 10 + rnd() * 14, pick(['#e9c98a', '#dcb36c', '#f0d49c'])]); }
+      inst(g, SPH, lam(), dunes);
+      // 나일강과 야자수 (왼쪽 멀리)
+      part(BOX, '#3d8bc9', -150, -0.02, (st.z0 + st.z1) / 2, 40, 0.1, st.z0 - st.z1 + 2, g);
+      for (let zz = st.z0; zz > st.z1; zz -= 9) for (const xx of [-127, -173]) { const h = 6 + rnd() * 3; palms.push([xx + rnd() * 4, h / 2, zz, 0.35, h, 0.35, '#9b6b43']); for (let j = 0; j < 5; j++) leaves.push([xx + Math.cos(j * 1.26) * 1.4, h + 0.2, zz + Math.sin(j * 1.26) * 1.4, 1.6, 0.35, 0.6, '#3f9a4a', j * 1.26]); }
+      inst(g, CYL, lam(), palms); inst(g, SPH, lam(), leaves);
+      const pyramid = (x, zz, half) => {
+        const h = half * 1.3, pm = part(PYRG, '#d9b26a', x, h / 2, zz, half * 1.414, h, half * 1.414, g); pm.rotation.y = Math.PI / 4;
+        const cap = part(PYRG, '#ffd54a', x, h * 0.955, zz, half * 0.13, h * 0.09, half * 0.13, g); cap.rotation.y = Math.PI / 4;
+      };
+      [[0.12, -1, 14], [0.27, 1, 28], [0.38, -1, 22], [0.5, 1, 20], [0.58, 1, 10], [0.72, -1, 26], [0.92, 1, 16]].forEach(([t, s, half]) => { const zz = at(st, t); pyramid(cxAt(zz) + s * (st.hw + half + 16), zz, half); });
+      // 신전 문: 가운데 문 아래로 (위로 넘어가도 돼요)
+      const tz = at(st, 0.44), tx = cxAt(tz);
+      for (const s of [-1, 1]) {
+        solid(g, '#e8cf9a', tx + s * 14, 11, tz, 16, 22, 6);
+        for (let b = 0; b < 3; b++) part(BOX, ['#3b6ea5', '#c9a227', '#b5452f'][b], tx + s * 14, 15 + b * 2.2, tz + 3.05, 12, 0.8, 0.2, g);
+        part(BOX, '#d9bd84', tx + s * 14, 22.4, tz, 17, 0.8, 7, g);
+      }
+      solid(g, '#e8cf9a', tx, 16, tz, 12, 4, 6); part(BOX, '#3b6ea5', tx, 16, tz + 3.05, 8, 1, 0.2, g);
+      S(g, '#c9a227', tx, 16, tz + 3.2, 0.9, 2.2, 0.6, 0.2);
+      passRing(tx, 7, tz, 3.4, true, st);
+      // 오벨리스크: 왼쪽 오른쪽 번갈아 피해요
+      [0.2, 0.62, 0.84].forEach((t, i) => {
+        const oz = at(st, t), ox = cxAt(oz) + (i % 2 ? 5 : -5);
+        post(ox, oz, 1.3, 24); const ob = part(OBEL, '#e2c48c', ox, 10, oz, 1.8, 20, 1.8, g); ob.rotation.y = Math.PI / 4;
+        const tp = part(PYRG, '#ffd54a', ox, 21, oz, 1.15, 2, 1.15, g); tp.rotation.y = Math.PI / 4; part(BOX, '#cfae74', ox, 0.5, oz, 3.6, 1, 3.6, g);
+      });
+      // 스핑크스
+      const sz = at(st, 0.68), sxp = cxAt(sz) + st.hw + 22, SC = '#d8b57a';
+      part(BOX, SC, sxp, 3, sz - 3, 6, 6, 18, g); part(BOX, SC, sxp - 1.6, 1, sz + 8, 1.6, 2, 6, g); part(BOX, SC, sxp + 1.6, 1, sz + 8, 1.6, 2, 6, g);
+      part(BOX, SC, sxp, 8, sz + 4, 4, 5, 4, g); part(BOX, '#3b6ea5', sxp, 8.6, sz + 3.6, 6, 4, 2.6, g); part(BOX, '#c9a227', sxp, 8.6, sz + 3.4, 6.1, 0.6, 2.7, g);
+      part(BOX, SC, sxp, 7.6, sz + 6.1, 2.8, 3.2, 0.4, g);
+    }
+
+    /* ----- 미국: 그랜드캐니언 계곡 → 금문교 → 자유의 여신상 ----- */
+    function usa(st, g) {
+      const tEnd = 0.62, zC = at(st, tEnd);
+      ground(g, st, '#2f7fc4', -0.25);
+      part(BOX, '#c46a3c', 0, -0.2, (st.z0 + zC) / 2, 900, 0.5, st.z0 - zC + 2, g);
+      // 계곡 벽: 길을 따라 굽이굽이 (층층이 다른 색 바위)
+      const rocks = [], RCOL = ['#b84f2c', '#d9783f', '#a8452a', '#e3a066'];
+      for (let zz = st.z0 + 6; zz > zC; zz -= 6) {
+        const c = cxAt(zz), w = hwAt(zz);
+        for (const s of [-1, 1]) for (let lv = 0; lv < 3; lv++) rocks.push([c + s * (w + 5 + lv * 1.2 + rnd() * 1.5), 7 + lv * 14, zz, 9, 14.2, 7.6, RCOL[(lv + (rnd() < 0.3 ? 1 : 0)) % 4]]);
+      }
+      inst(g, BOX, lam(), rocks);
+      for (let i = pIdx(st.z0); i <= pIdx(zC); i++) PWALL[i] = 1;
+      // 바위 다리(위가 막혀요 → 아래로) / 바위 턱(아래가 막혀요 → 위로)
+      const lumps = [];
+      const arch = zz => { const c = cxAt(zz), w = hwAt(zz); solid(g, '#b5502e', c, 15.5, zz, (w + 7) * 2, 5, 9); for (let i = 0; i < 6; i++) lumps.push([c + (rnd() - 0.5) * w * 2, 18 + rnd() * 1.5, zz + (rnd() - 0.5) * 6, 3 + rnd() * 2, 2, 3, '#c2603a']); passRing(c, 6, zz, 3.3, false, st); };
+      const ledge = zz => { const c = cxAt(zz), w = hwAt(zz); solid(g, '#a8452a', c, 5.5, zz, (w + 7) * 2, 11, 7); for (let i = 0; i < 6; i++) lumps.push([c + (rnd() - 0.5) * w * 2, 11, zz + (rnd() - 0.5) * 4, 2.5 + rnd() * 2, 1.4, 2.5, '#b84f2c']); passRing(c, 17, zz, 3.3, false, st); };
+      arch(at(st, 0.1)); ledge(at(st, 0.2)); arch(at(st, 0.3)); ledge(at(st, 0.4)); arch(at(st, 0.5));
+      inst(g, SPH, lam(), lumps);
+      // 가운데 바위 기둥 (후두)
+      const hz = at(st, 0.45), hx = cxAt(hz) + 4.5;
+      post(hx, hz, 2.4, 60); for (let i = 0; i < 4; i++) part(CYL, RCOL[i], hx, 4 + i * 8, hz, 2.4 - i * 0.15, 8, 2.4 - i * 0.15, g); part(CYL, '#7a3a24', hx, 33, hz, 3.4, 2, 3.4, g);
+      // 계곡 끝 절벽
+      for (const s of [-1, 1]) part(BOX, '#b84f2c', cxAt(zC) + s * 60, 18, zC + 3, 100, 36, 6, g);
+      // 금문교: 빨간 탑 사이로, 다리 밑으로
+      const gz = at(st, 0.8), gx = cxAt(gz), GC = '#c0362c', TOP = 44;
+      box(gx - 75, gx + 75, 7.6, 10.6, gz - 2.6, gz + 2.6);
+      part(BOX, GC, gx, 9.9, gz, 150, 1.4, 5, g); part(BOX, '#9c2a22', gx, 8.3, gz, 150, 1.4, 4.2, g);
+      for (const s of [-1, 1]) {
+        const tx = gx + s * 11; box(tx - 1.3, tx + 1.3, 0, TOP + 1, gz - 3.8, gz + 3.8);
+        for (const q of [-1, 1]) part(BOX, GC, tx, TOP / 2, gz + q * 2.7, 1.9, TOP, 1.7, g);
+        for (const yy of [14, 25, 35, 43]) part(BOX, GC, tx, yy, gz, 1.7, 1.6, 7, g);
+        part(BOX, '#8a8f96', tx, 1, gz, 4, 2, 9, g);
+      }
+      const cy = x => { const d = Math.abs(x - gx); return d <= 11 ? 12 + (TOP - 12) * (d / 11) ** 2 : 9.6 + (TOP - 9.6) * ((62 - d) / 51) ** 2; };
+      const sus = [];
+      for (const q of [-1, 1]) {
+        const pts = []; for (let x = gx - 62; x <= gx + 62; x += 2) pts.push(new THREE.Vector3(x, cy(x), gz + q * 2.7));
+        g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 120, 0.3, 5), mat(GC)));
+        for (let x = gx - 60; x <= gx + 60; x += 2.5) sus.push(x, cy(x), gz + q * 2.7, x, 10.6, gz + q * 2.7);
+      }
+      const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sus, 3));
+      g.add(new THREE.LineSegments(sg, new THREE.LineBasicMaterial({color:0xd8574c})));
+      passRing(gx, 4.3, gz, 3.1, true, st);
+      // 자유의 여신상 (섬 위)
+      const lz = at(st, 0.93), lx = cxAt(lz) + 40, LC = '#6fae96';
+      part(CYL, '#7cb36a', lx, 0.6, lz, 13, 1.4, 13, g);
+      const fort = part(BOX, '#b9b1a0', lx, 2, lz, 13, 2.4, 13, g); fort.rotation.y = Math.PI / 4;
+      part(BOX, '#cfc6b0', lx, 7, lz, 8, 8, 8, g); part(BOX, '#d9d1bd', lx, 12, lz, 6.4, 3, 6.4, g);
+      part(TAPER, LC, lx, 21, lz, 2.6, 15, 2.6, g); part(TAPER, '#5f9e86', lx, 15.4, lz, 3.2, 3, 3.2, g);
+      S(g, LC, lx, 29.6, lz, 1.7); part(CYL, LC, lx, 28.4, lz, 0.9, 1.4, 0.9, g);
+      for (let i = 0; i < 7; i++) { const an = -Math.PI / 2 + (i - 3) * 0.42, sp = part(CONE, LC, lx + Math.sin(an + Math.PI / 2) * 1.9, 31.4 + Math.cos(an + Math.PI / 2) * 0.2, lz + 0.3, 0.25, 1.6, 0.25, g); sp.rotation.z = -(i - 3) * 0.42; }
+      bone(g, LC, lx + 1.6, 26.5, lz, lx + 2.4, 35.5, lz, 0.6);
+      part(CYL, '#d9b44a', lx + 2.45, 36.4, lz, 0.55, 1.6, 0.55, g);
+      const fl = new THREE.Sprite(new THREE.SpriteMaterial({map:glowTx, color:0xffb030, transparent:true, depthWrite:false})); fl.position.set(lx + 2.45, 37.8, lz); fl.scale.set(3.4, 4.2, 1); g.add(fl);
+      part(BOX, '#5f9e86', lx - 1.7, 22, lz + 1, 1.4, 3.2, 0.5, g);
+    }
+
+    /* ----- 중국: 만리장성(넘기 또는 문으로), 계림 봉우리 사이 ----- */
+    function china(st, g) {
+      ground(g, st, '#6aa85a');
+      const kb = [], kc = [];
+      for (let zz = st.z0; zz > st.z1; zz -= 12) for (const s of [-1, 1]) {
+        const r = 6 + rnd() * 7, h = 24 + rnd() * 46, x = cxAt(zz) + s * (st.hw + 12 + r + rnd() * 70), zq = zz - rnd() * 8, c = pick(['#4f8f4a', '#5fa055', '#467f42', '#6b9c5a']);
+        kb.push([x, h / 2, zq, r, h, r, c]); kc.push([x, h, zq, r * 0.56, r * 0.5, r * 0.56, c]);
+      }
+      inst(g, KARST, lam(), kb); inst(g, SPH, lam(), kc);
+      const WC = '#b9a98a', ROOF = '#2f5d4a';
+      const tower = (x, y0, zz, wd, ht) => { part(BOX, '#a99878', x, y0 + ht / 2, zz, wd, ht, wd, g); const r = part(PYRG, ROOF, x, y0 + ht + 1.6, zz, wd * 0.95, 3.2, wd * 0.95, g); r.rotation.y = Math.PI / 4; };
+      const wall = zz => {
+        const x0 = cxAt(zz), w = hwAt(zz), bat = [];
+        // 길 안쪽: 성벽(넘어가요) + 가운데 문루(문 아래로)
+        for (const s of [-1, 1]) {
+          const xa = x0 + s * 6, xb = x0 + s * (w + 4);
+          solid(g, WC, (xa + xb) / 2, 4, zz, Math.abs(xb - xa), 8, 5);
+          for (let x = Math.min(xa, xb) + 0.8; x < Math.max(xa, xb); x += 1.8) for (const q of [-1, 1]) bat.push([x, 8.5, zz + q * 2.2, 0.9, 1, 0.6, '#a99878']);
+          solid(g, '#a99878', x0 + s * 4.5, 8, zz, 3, 16, 7);
+          // 길 밖: 산등성이를 타고 올라가는 성벽
+          for (let kk = 1; kk <= 14; kk++) { const x = x0 + s * (w + 4 + kk * 5.5), y0 = kk * 2.2; part(BOX, WC, x, y0 + 4, zz, 6, 8, 5, g); bat.push([x, y0 + 8.5, zz + 2.2, 0.9, 1, 0.6, '#a99878'], [x, y0 + 8.5, zz - 2.2, 0.9, 1, 0.6, '#a99878']); if (kk % 7 === 0) tower(x, y0 + 8, zz, 7, 5); }
+          S(g, '#5c9a4c', x0 + s * (w + 44), 0, zz, 40, 1, 0.8, 0.5);
+        }
+        solid(g, '#a99878', x0, 11.5, zz, 6, 9, 7);
+        box(x0 - 7, x0 + 7, 16, 22, zz - 4, zz + 4);
+        part(BOX, '#c0392b', x0, 17.5, zz, 11, 3, 6, g); const rf = part(PYRG, ROOF, x0, 20.6, zz, 9, 3.6, 7, g); rf.rotation.y = Math.PI / 4;
+        inst(g, BOX, lam(), bat);
+        passRing(x0, 3.9, zz, 2.4, true, st);
+        addRing(x0 + (rnd() < 0.5 ? -1 : 1) * 8.6, 12.5, zz, 2.3, false, st);
+      };
+      wall(at(st, 0.2)); wall(at(st, 0.68));
+      // 강 위로 솟은 봉우리: 지그재그로 피해요
+      [0.38, 0.46, 0.54, 0.84].forEach((t, i) => {
+        const zz = at(st, t), x = cxAt(zz) + (i % 2 ? 5 : -5);
+        post(x, zz, 3.2, 80); part(KARST, '#6f8f5f', x, 24, zz, 3.6, 48, 3.6, g); S(g, '#4f8f4a', x, 48, zz, 2.2); S(g, '#5fa055', x + 1.5, 30, zz + 1, 1.4, 1, 0.6, 1);
+        feat.push(zz);
+      });
+      // 탑 (옆)
+      const pz = at(st, 0.9), px = cxAt(pz) - (st.hw + 20);
+      for (let i = 0; i < 5; i++) { const wd = 8 - i * 1.2, y = i * 5.2; part(BOX, i % 2 ? '#d84a3a' : '#c0392b', px, y + 2, pz, wd, 4, wd, g); const r = part(PYRG, ROOF, px, y + 4.6, pz, wd * 1.05, 1.6, wd * 1.05, g); r.rotation.y = Math.PI / 4; }
+      part(CYL, '#d9b44a', px, 29, pz, 0.3, 4, 0.3, g);
+    }
+
+    const BUILD = [seoul, paris, egypt, usa, china, null];
     stages.forEach((st, si) => {
-      let rz = st.z0 - (si === 0 ? 40 : 18), n = 0;
+      st.g = new THREE.Group(); courseGroup.add(st.g);
+      feat.length = 0;
+      if (BUILD[si]) BUILD[si](st, st.g);
+      // 길 따라 고리 채우기 (랜드마크 근처는 비우고, 물건과 겹치지 않게)
+      let rz = st.z0 - (si === 0 ? 40 : 16), nn = 0;
       while (rz > st.z1 + 10) {
-        const gold = si === 3 && n % 3 === 2;
-        const r = si === 0 ? 3.9 : gold ? 2.9 : 3.4;
-        const ring = {x:(rnd() * 2 - 1) * (HW - 6), y0:5 + rnd() * 15, z:rz, r, gold, bob:si === 1 ? 3.5 + rnd() * 2 : 0, ph:rnd() * 6, si};
-        const rc = gold ? 0xffd23f : [0x4fd8ff, 0xff9a5c, 0xc18cff, 0x8fe8ff][si];
-        const m = new THREE.Group(); m.position.set(ring.x, ring.y0, rz); courseGroup.add(m);
-        const tor = new THREE.Mesh(RINGG, new THREE.MeshBasicMaterial({color:rc})); tor.scale.set(r, r, r); m.add(tor);
-        const halo = new THREE.Sprite(new THREE.SpriteMaterial({map:glowTx, color:rc, transparent:true, opacity:0.45, depthWrite:false})); halo.scale.set(r * 3, r * 3, 1); m.add(halo);
-        const st = new THREE.Sprite(new THREE.SpriteMaterial({map:ringStar, color:gold ? 0xffd23f : 0xffffff, transparent:true, depthWrite:false})); st.scale.set(r * 0.9, r * 0.9, 1); m.add(st);
-        ring.m = m; ring.tor = tor; ring.star = st; ring.y = ring.y0;
-        rings.push(ring); rz -= 30 + rnd() * 10; n++;
-      }
-      if (si === 2) {
-        for (let wz = st.z0 - 30; wz > st.z1 + 40; wz -= 95) {
-          const w = {z0:wz, z1:wz - 55, dir:rnd() < 0.5 ? -1 : 1};
-          winds.push(w);
-          for (let i = 0; i < 14; i++) {
-            const s = new THREE.Mesh(BOX, new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0.55}));
-            s.scale.set(3 + rnd() * 4, 0.12, 0.12); s.position.set((rnd() * 2 - 1) * HW, 3 + rnd() * 20, w.z0 - rnd() * 55);
-            s.userData = {w, sp:10 + rnd() * 8}; courseGroup.add(s); (w.streaks = w.streaks || []).push(s);
-          }
+        if (!feat.some(f => Math.abs(f - rz) < 16)) {
+          const c = cxAt(rz), hw = hwAt(rz), r = st.night && nn % 3 === 2 ? 2.9 : 3.4;
+          const x = c + (rnd() * 2 - 1) * Math.max(0, hw - 4) * 0.6;
+          const y = [4.5 + rnd() * 13, 16, 5, 10].find(yy => ringOK(x, yy, rz, r));
+          if (y != null) { addRing(x, y, rz, r, st.night && nn % 3 === 2, st); nn++; }
         }
-      }
-      // 꾸미기: 떠 있는 섬, 무지개, 구름 덩어리
-      for (let dz = st.z0; dz > st.z1; dz -= 60) {
-        if (rnd() < 0.55) {
-          const side = rnd() < 0.5 ? -1 : 1, ig = new THREE.Group();
-          part(CONE, '#9b6b43', 0, -2.4, 0, 4, 5, 4, ig).rotation.x = Math.PI;
-          part(CYL, '#6cc24a', 0, 0.1, 0, 4.2, 0.6, 4.2, ig);
-          part(CYL, '#8b5a3c', 1, 1.6, 0.5, 0.25, 2.6, 0.25, ig); S(ig, '#3fae5a', 1, 3.4, 0.5, 1.3);
-          if (si === 1) S(ig, '#ff7eb6', -1.5, 0.8, -1, 0.5);
-          ig.position.set(side * (HW + 12 + rnd() * 30), 4 + rnd() * 18, dz - rnd() * 50); courseGroup.add(ig);
-        }
-        if (si === 1 && rnd() < 0.35) {
-          const rb = new THREE.Group();
-          ['#ff4d4d', '#ff9f1c', '#ffe066', '#5ee07a', '#4fc3ff', '#5a6cff', '#b06bff'].forEach((c, i) => {
-            const t = new THREE.Mesh(new THREE.TorusGeometry(26 - i * 1.3, 0.65, 6, 40, Math.PI), new THREE.MeshBasicMaterial({color:c, transparent:true, opacity:0.75}));
-            rb.add(t);
-          });
-          rb.position.set((rnd() < 0.5 ? -1 : 1) * 45, -2, dz - 30); courseGroup.add(rb);
-        }
+        rz -= 28 + rnd() * 10;
       }
     });
-    // 구름 바다: 아래엔 솜구름을 촘촘히, 옆 하늘엔 뭉게구름 덩어리를 띄워요
+    // 아래 솜구름은 밤하늘에만, 옆 하늘엔 뭉게구름 덩어리
+    const nz0 = stages[stages.length - 1].z0;
     cloudLayers.forEach((pm, li) => {
       const a = pm.geometry.attributes.position.array, n = pm.userData.n;
       for (let i = 0; i < n; i++) {
-        if (li < 3) { a[i * 3] = (rnd() * 2 - 1) * 130; a[i * 3 + 1] = -2.5 + li * 0.6 + rnd() * 1.6; a[i * 3 + 2] = 80 - rnd() * (L + 260); }
+        if (li < 3) { a[i * 3] = (rnd() * 2 - 1) * 130; a[i * 3 + 1] = -2.5 + li * 0.6 + rnd() * 1.6; a[i * 3 + 2] = nz0 + 20 - rnd() * (nz0 - ZF + 160); }
         else {
           const c = Math.floor(i / 5), cr = mulberry(courseSeed + c * 7919), side = cr() < 0.5 ? -1 : 1;
-          const cx0 = side * (HW + 14 + cr() * 70), cy0 = 14 + cr() * 34, cz0 = 40 - cr() * (L + 200);
+          const cz0 = 40 - cr() * (L + 200), cx0 = cxAt(cz0) + side * (60 + cr() * 80), cy0 = 40 + cr() * 30;
           a[i * 3] = cx0 + (rnd() - 0.5) * 16; a[i * 3 + 1] = cy0 + (rnd() - 0.5) * 5; a[i * 3 + 2] = cz0 + (rnd() - 0.5) * 8;
         }
       }
       pm.geometry.attributes.position.needsUpdate = true;
     });
     buildSky();
+  }
+  // 부딪힘: 물건 밖으로 밀어내요. 앞에서 박으면 뒤로 살짝 튕기고 가까운 빈 쪽(위·아래·옆)으로 비켜 줘요
+  const PR = 0.9;
+  function hitObs(p, dt) {
+    let hit = 0;
+    for (const o of obs) {
+      if (p.z < o.za - PR || p.z > o.zb + PR) continue;
+      if (o.cyl) {
+        if (p.y > o.y1 + PR) continue;
+        const dx = p.x - o.x, dz = p.z - o.z, R = o.r + PR;
+        if (dx * dx + dz * dz >= R * R) continue;
+        p.x = o.x + (dx >= 0 ? 1 : -1) * Math.sqrt(R * R - dz * dz); p.vx *= 0.4; hit = Math.max(hit, 1); continue;
+      }
+      if (p.x < o.x0 - PR || p.x > o.x1 + PR || p.y < o.y0 - PR || p.y > o.y1 + PR) continue;
+      const pen = [p.x - (o.x0 - PR), o.x1 + PR - p.x, o.y0 - PR < YMIN ? 99 : p.y - (o.y0 - PR), o.y1 + PR > YMAX ? 99 : o.y1 + PR - p.y];
+      const side = pen.indexOf(Math.min(...pen)), front = o.zb + PR - p.z;
+      const mv = (i, d) => { if (i === 0) p.x -= d; else if (i === 1) p.x += d; else if (i === 2) p.y -= d; else p.y += d; if (i < 2) p.vx = 0; else p.vy = 0; };
+      if (front < pen[side] && front < 2.5) { p.z = o.zb + PR; p.speed *= 0.35; mv(side, Math.min(pen[side], 14 * dt)); hit = 2; }
+      else { mv(side, pen[side]); hit = Math.max(hit, 1); }
+    }
+    return hit;
   }
   // 밤하늘 별자리: 선 위에 인원 수만큼 별 자리를 고르게 놓아요
   let skyGroup = null, guideLines = [];
@@ -1233,7 +1505,7 @@ function startHost(V) {
 
   // 봇과 도우미 바람: 다음 고리, 별자리에서는 가까운 빈 자리로 가요
   function autoCtl(p, dt, k) {
-    let tx = p.x, ty = 10;
+    let tx = cxAt(p.z - 25), ty = 10;
     if (!p.fin) {
       const r = rings.find(r => r.z < p.z - 4 && !p.got.has(r) && r.z > p.z - 70);
       if (r && p.aim !== r) { p.aim = r; p.aimOk = !p.bot || Math.random() < 0.35 + p.skill * 0.55; p.aimDx = (Math.random() - 0.5) * 9; }
@@ -1278,12 +1550,14 @@ function startHost(V) {
   function skyAt(z) {
     // 구간에 따라 하늘색이 바뀌어요 (낮 → 노을 → 보랏빛 → 밤)
     if (!stages.length) return [STAGES[0].sky, STAGES[0].fog, 0];
-    let i = stages.findIndex(st => z <= st.z0 && z > st.z1); if (i < 0) i = z > 0 ? 0 : 3;
-    const st = stages[i], nx = stages[Math.min(3, i + 1)], t = clamp((st.z0 - z) / (st.z0 - st.z1), 0, 1), b = clamp((t - 0.75) / 0.25, 0, 1);
+    let i = stages.findIndex(st => z <= st.z0 && z > st.z1); if (i < 0) i = z > 0 ? 0 : stages.length - 1;
+    const st = stages[i], nx = stages[Math.min(stages.length - 1, i + 1)], t = clamp((st.z0 - z) / (st.z0 - st.z1), 0, 1), b = clamp((t - 0.75) / 0.25, 0, 1);
     tmpC.setHex(st.sky).lerp(new THREE.Color(nx.sky), b); tmpF.setHex(st.fog).lerp(new THREE.Color(nx.fog), b);
-    return [tmpC.getHex(), tmpF.getHex(), i === 3 ? 1 : i === 2 ? b : 0];
+    return [tmpC.getHex(), tmpF.getHex(), st.night ? 1 : nx.night ? b : 0];
   }
   let rankTimer = 0, hudTimer = 0;
+  // 쿵! 부딪히면 잠깐 느려져요 (떨어지거나 지지는 않아요)
+  function bonk(p) { if (raceT - (p.bonkT || -9) < 1.2) return; p.bonkT = raceT; p.bumpT = 0.8; popText(p, '쿵!', '#ffb3b3', 'bump'); puff(p.x, p.y, p.z, '#ffffff', 5, 2, 0.7); }
   function step(dt, t) {
     const list = rosterList.length && phase !== 'lobby' ? rosterList.filter(p => !p.late) : [...players.values()];
     if (VIEW) viewUpdate(dt);
@@ -1311,8 +1585,11 @@ function startHost(V) {
           const pz = p.z; p.z -= p.speed * dt;
           // 바람 골짜기: 옆으로 밀어요
           let wind = 0; for (const w of winds) if (p.z < w.z0 && p.z > w.z1) wind = w.dir * 6;
-          p.vx = (p.vx || 0) + (steer * 14 + wind - (p.vx || 0)) * Math.min(1, dt * 2.5);
-          p.x += p.vx * dt; if (Math.abs(p.x) > HW) { p.x = Math.sign(p.x) * HW; p.vx *= 0.5; }
+          p.vx = (p.vx || 0) + (steer * 17 + wind - (p.vx || 0)) * Math.min(1, dt * 2.5);
+          p.x += p.vx * dt;
+          // 꼬불꼬불 길 밖으로는 못 나가요 (계곡에선 바위벽에 쿵)
+          const pc = cxAt(p.z), pw = hwAt(p.z);
+          if (Math.abs(p.x - pc) > pw) { p.x = pc + Math.sign(p.x - pc) * pw; p.vx *= 0.5; if (PWALL[pIdx(p.z)]) bonk(p); }
           for (const r of rings) {
             if (!p.got.has(r) && pz > r.z && p.z <= r.z && Math.hypot(p.x - r.x, p.y - r.y) < r.r) {
               p.got.add(r);
@@ -1347,9 +1624,10 @@ function startHost(V) {
           if (p.y < YMIN) {
             p.y = YMIN; p.vy = Math.max(p.vy, 0);
             // 구름을 스치면 잠깐 느려져요 (흔들리지는 않아요)
-            if (!p.fin && p.bumpT <= 0 && raceT - (p.skimT || -9) > 4) { p.skimT = raceT; p.bumpT = 0.7; popText(p, '구름 스치기~', '#ffffff', 'bump'); puff(p.x, 0.8, p.z + 1, '#ffffff', 4, 3, 0.8, true); }
+            if (!p.fin && p.bumpT <= 0 && raceT - (p.skimT || -9) > 4) { p.skimT = raceT; p.bumpT = 0.7; popText(p, stAt(p.z).skim, '#ffffff', 'bump'); puff(p.x, 0.8, p.z + 1, '#ffffff', 4, 3, 0.8, true); }
           }
           if (p.y > YMAX) { p.y = YMAX; p.vy = Math.min(0, p.vy); }
+          if (!p.fin && hitObs(p, dt)) bonk(p);
         }
         p.vis = {climb};
       }
@@ -1360,7 +1638,7 @@ function startHost(V) {
         if (d > 0.01 && d < 2.6) { const push = (2.6 - d) * Math.min(1, dt * 3); a.x -= dx / d * push; b.x += dx / d * push; a.y -= dy / d * push * 0.4; b.y += dy / d * push * 0.4; }
       }
       const si = stages.findIndex(st => leadZ <= st.z0 && leadZ > st.z1);
-      if (si > stageIdx) { stageIdx = si; showToast(`${si + 1}구간 ${stages[si].name}: ${stages[si].say}`, stages[si].color); if (si === 2) SND.play('wind'); }
+      if (si > stageIdx) { stageIdx = si; showToast(`${si + 1}구간 ${stages[si].name}: ${stages[si].say}`, stages[si].color); if (stages[si].canyon) SND.play('wind'); }
       if (firstFin && !skyT) {
         skyT = raceT; $('#prog').hidden = true; $('#skyCard').hidden = false;
         showToast(`⭐ ${SHAPES[shape].name}을 완성해요!`, '#1d3b70');
@@ -1451,7 +1729,10 @@ function startHost(V) {
       if (m0.fin) { pos = new THREE.Vector3(m0.x, m0.y + 2.6, m0.z + 11); look = new THREE.Vector3(m0.x * 0.8, Math.max(m0.y + 1, 8), ZF - 14); }
       else {
         camAX += (m0.x - camAX) * Math.min(1, dt * 1.8); camAX = clamp(camAX, m0.x - 4, m0.x + 4);
-        pos = new THREE.Vector3(camAX, m0.y + 3.6, m0.z + 9.5 + speedK * 3);
+        // 다리·바위 밑을 지날 땐 카메라도 낮춰서 천장 속에 묻히지 않게 해요
+        let cy = m0.y + 3.6;
+        for (const o of obs) if (!o.cyl && o.y0 > m0.y && o.za < m0.z + 14 && o.zb > m0.z - 2 && camAX > o.x0 - 1 && camAX < o.x1 + 1) cy = Math.min(cy, Math.max(m0.y + 0.6, o.y0 - 0.7));
+        pos = new THREE.Vector3(camAX, cy, m0.z + 9.5 + speedK * 3);
         look = new THREE.Vector3(camAX * 0.4 + m0.x * 0.6, m0.y + 0.6, m0.z - 20);
       }
     } else if (phase === 'lobby') { pos = Q.get('cam') === 'near' ? new THREE.Vector3(-9, 6.5, 13) : Q.get('cam') === 'side' ? new THREE.Vector3(-22, 8, -2) : new THREE.Vector3(0, 12, 34); look = Q.get('cam') === 'side' ? new THREE.Vector3(-8, 6, 4) : new THREE.Vector3(0, 7, 0); focusZ = 0; }
@@ -1482,6 +1763,7 @@ function startHost(V) {
         alt.firstChild.style.display = nr ? '' : 'none'; if (nr) { alt.firstChild.style.bottom = altPos(nr.y); alt.firstChild.textContent = nr.y > me.y + 2.5 ? '⭐⬆' : nr.y < me.y - 2.5 ? '⭐⬇' : '⭐'; }
       }
     }
+    for (const st of stages) if (st.g) st.g.visible = st.z1 < focusZ + 90 && st.z0 > focusZ - 340;
     const [sk, fg, night] = skyAt(focusZ);
     skyU.top.value.setHex(sk); skyU.hor.value.setHex(fg); scene.fog.color.setHex(fg);
     skyDome.position.copy(camera.position);
