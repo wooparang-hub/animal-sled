@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>똑같은 그림 찾기 - 내 폰</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="net.js"></script>
+<script src="icons.js"></script>
+<style>
+:root{--ink:#24324a;--sun:#ffd23f;--blue:#3d8bff;--red:#ff5a6e;--paper:#fffdf6;--muted:#7a8399;--leaf:#33b46b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;color:var(--ink);font-family:Jua,'Malgun Gothic',sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+body{background:linear-gradient(#bfe6ff,#7cbdf0);display:flex;flex-direction:column;padding:3vmin;gap:2vmin}
+body.me-a{background:linear-gradient(#a9cbff,#3d8bff)}
+body.me-b{background:linear-gradient(#ffc0c8,#ff5a6e)}
+body.bad{background:linear-gradient(#c3c3cc,#83838f)}
+body.win{background:linear-gradient(#ffe066,#ff9f1a)}
+button{font-family:inherit}
+#top{display:flex;align-items:center;gap:2vmin;color:#fff;text-shadow:0 0 1vmin rgba(0,0,0,.3)}
+#me{font-size:6vmin;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#conn{margin-left:auto;flex:none;font-size:3.6vmin;background:rgba(255,255,255,.9);color:var(--ink);text-shadow:none;border-radius:99px;padding:.6vmin 2.4vmin}
+main{flex:1;min-height:0;display:flex;flex-direction:column}
+main[hidden],#game[hidden]{display:none}
+.panel{background:var(--paper);border-radius:4vmin;padding:3.5vmin 4vmin;box-shadow:0 1.2vmin 0 rgba(0,0,0,.15)}
+.wait{flex:1;display:grid;place-content:center;text-align:center;gap:2vmin}
+.wait .em{font-size:20vmin;line-height:1}
+.wait h1{font-weight:400;font-size:8.5vmin;margin:0;word-break:keep-all;line-height:1.2}
+.wait p{font-size:5vmin;color:var(--muted);margin:0;word-break:keep-all;line-height:1.4}
+.join{flex:1;display:flex;flex-direction:column;gap:3vmin;justify-content:center}
+.join h2{margin:0;font-weight:400;font-size:6vmin}
+.join input{font:inherit;font-size:8vmin;padding:2vmin 3vmin;border-radius:2.5vmin;border:.6vmin solid #dfe6f2;width:100%;color:var(--ink);background:#fff}
+.join input:focus{outline:none;border-color:var(--blue)}
+.go{font-size:7vmin;border:0;border-radius:3vmin;padding:2.4vmin;background:var(--leaf);color:#fff;box-shadow:0 1vmin 0 #217a47}
+.go:disabled{opacity:.45}
+.change{font-size:4vmin;color:var(--muted);background:none;border:0;text-decoration:underline;padding:1vmin;font-family:inherit}
+#game{flex:1;min-height:0;display:flex;flex-direction:column;gap:2.5vmin}
+.score{display:flex;justify-content:center;align-items:center;gap:3vmin;font-size:6vmin;background:var(--paper);border-radius:99px;padding:1vmin 3vmin;box-shadow:0 .8vmin 0 rgba(0,0,0,.15)}
+.score .n{font-size:8vmin}
+.score .A{color:var(--blue)}.score .B{color:var(--red)}
+.score span.nm{max-width:26vmin;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.msg{text-align:center;font-size:8vmin;color:#fff;text-shadow:0 .4vmin 0 rgba(0,0,0,.25),0 0 1.4vmin rgba(0,0,0,.3);min-height:11vmin;display:grid;place-items:center;word-break:keep-all;line-height:1.15}
+.msg.big{font-size:30vmin}
+#grid{width:min(94vw,100%);aspect-ratio:1;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:1.6vmin;padding:2vmin;background:var(--paper);border-radius:4vmin;box-shadow:0 1vmin 0 rgba(0,0,0,.15)}
+#grid button{border:.6vmin solid #e8eef8;border-radius:2.6vmin;background:#fff;padding:0;position:relative;overflow:hidden;touch-action:none}
+#grid button i{position:absolute;inset:6%;mix-blend-mode:multiply;background-repeat:no-repeat;pointer-events:none}
+#grid button.on{border-color:var(--sun);background:#fff3b0;transform:scale(.94)}
+#grid button.hit{border-color:#ffc400;background:#fff3b0;animation:pop .5s infinite alternate}
+#grid button.dim{opacity:.3}
+#grid.off{filter:grayscale(.7);opacity:.6}
+#grid.hide i{visibility:hidden}
+#grid.shake{animation:shake .4s}
+@keyframes pop{to{transform:scale(1.08)}}
+@keyframes shake{20%,60%{transform:translateX(-3vmin)}40%,80%{transform:translateX(3vmin)}}
+</style>
+</head>
+<body>
+<div id="top"><span id="me">🔬 똑같은 그림 찾기</span><span id="conn">연결하는 중…</span></div>
+<main id="main"></main>
+<div id="game" hidden>
+  <div class="score"><span class="nm A" id="nA"></span><span class="n A" id="sA">0</span>:<span class="n B" id="sB">0</span><span class="nm B" id="nB"></span></div>
+  <div class="msg" id="msg"></div>
+  <div id="grid"></div>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const room = new URLSearchParams(location.search).get('room');
+const store = NET.mode === 'local' ? sessionStorage : localStorage;   // 한 컴퓨터 탭끼리 시험할 때는 탭마다 다른 아이
+const saved = JSON.parse(store.getItem('twin-me') || '{}');
+const my = { sid: saved.sid || Math.random().toString(36).slice(2), name: saved.name || '', pick: { k: 0 }, at: 0 };
+let st = null, screenKey = '', joining = false, chosen = [], boardKey = '';
+const save = () => store.setItem('twin-me', JSON.stringify({ sid: my.sid, name: my.name }));
+const send = () => { if (my.name && !joining) { my.at = Date.now(); NET.set(`rooms/${room}/k/${my.sid}`, Object.assign({}, my)); } };
+const wait = (em, h, p, extra) => `<div class="panel wait"><div class="em">${em}</div><h1>${h}</h1><p>${p}</p>${extra || ''}</div>`;
+const changeBtn = `<button class="change" onclick="joinScreen()">이름 바꾸기</button>`;
+function show(key, html, tone) {
+  $('#main').hidden = false; $('#game').hidden = true; document.body.className = tone || '';
+  if (key === screenKey) return; screenKey = key; $('#main').innerHTML = html;
+}
+
+// ---------- 이름 ----------
+function joinScreen() {
+  joining = true; screenKey = 'join'; $('#main').hidden = false; $('#game').hidden = true;
+  $('#main').innerHTML = `<div class="panel join"><div class="wait" style="flex:none"><div class="em">🔬</div></div>
+    <h2>✏️ 내 이름</h2><input id="nm" maxlength="6" placeholder="이름 (6글자까지)" value="${esc(my.name)}" autocomplete="off">
+    <button class="go" id="enter">들어가기 ▶</button></div>`;
+  const nm = $('#nm'), btn = $('#enter');
+  const upd = () => { btn.disabled = !nm.value.trim(); };
+  nm.oninput = upd; upd();
+  btn.onclick = () => {
+    if (!nm.value.trim()) return;
+    my.name = nm.value.trim().slice(0, 6); joining = false; save(); send(); screenKey = ''; render();
+  };
+}
+
+// ---------- 문제판 ----------
+const grid = $('#grid');
+grid.innerHTML = Array.from({ length: 16 }, (_, i) => `<button data-i="${i}" aria-label="${i + 1}번 칸"><i></i></button>`).join('');
+const cells = [...grid.children];
+function render() {
+  if (joining) return;
+  if (!my.name) return joinScreen();
+  $('#me').textContent = '🔬 ' + my.name;
+  if (!st) return show('conn', wait('📡', 'TV와 연결하는 중…', 'TV 화면이 켜져 있는지 확인해요'));
+  $('#conn').textContent = `🙋 ${Object.keys(st.p).length}명`;
+  const meP = st.p[my.sid];
+  const side = st.a === my.sid ? 'a' : st.b === my.sid ? 'b' : null;
+  if (st.ph === 'lobby' || !side) {
+    if (!meP) return show('enter', wait('🔬', '들어가는 중…', '잠깐만 기다려요'));
+    if (st.ph === 'lobby') return show('lobby' + meP.w, wait('🙌', '들어왔어요!', `선생님이 대결할 친구를 골라요${meP.w ? `<br>지금까지 ⭐ ${meP.w}번 이겼어요` : ''}`, changeBtn));
+    const pa = st.p[st.a], pb = st.p[st.b];
+    return show('watch' + st.a + st.b, wait('👀', `${esc(pa ? pa.name : '?')} vs ${esc(pb ? pb.name : '?')}`, '대결 중이에요!<br>TV를 보면서 같이 찾아봐요'));
+  }
+  // 대결하는 두 친구
+  screenKey = 'game'; $('#main').hidden = true; $('#game').hidden = false;
+  const other = st.p[side === 'a' ? st.b : st.a];
+  $('#nA').textContent = side === 'a' ? '나' : (other ? other.name : '?');
+  $('#nB').textContent = side === 'b' ? '나' : (other ? other.name : '?');
+  $('#sA').textContent = st.sa; $('#sB').textContent = st.sb;
+  const locked = st.lock.includes(my.sid);
+  let msg = '', tone = 'me-' + side, big = false;
+  if (st.ph === 'count') { msg = st.cd; big = true; }
+  else if (st.ph === 'play') msg = locked ? '❌ 땡! 잠깐 쉬어요' : chosen.length ? '하나 더 콕!' : '똑같은 그림 두 개를 콕콕!';
+  else if (st.ph === 'done') { const w = st.win === my.sid; msg = w ? '🎉 내가 먼저 찾았다!' : '아깝다! 친구가 먼저 😅'; if (w) tone = 'win'; }
+  if (locked) tone = 'bad';
+  document.body.className = tone;
+  const m = $('#msg'); m.textContent = msg; m.classList.toggle('big', big);
+  // 새 판이면 그림을 바꿔요
+  const key = st.round + ':' + (st.board ? st.board.join(',') : '');
+  if (key !== boardKey) {
+    boardKey = key; chosen = [];
+    cells.forEach((b, i) => { b.firstChild.setAttribute('style', st.board ? iconStyle(st.board[i]) : ''); });
+  }
+  grid.classList.toggle('hide', !st.board);
+  grid.classList.toggle('off', st.ph === 'play' && locked);
+  cells.forEach((b, i) => {
+    b.classList.toggle('on', st.ph === 'play' && chosen.includes(i));
+    b.classList.toggle('hit', st.ph === 'done' && st.pair.includes(i));
+    b.classList.toggle('dim', st.ph === 'done' && !st.pair.includes(i));
+  });
+}
+
+// ---------- 누르기 ----------
+let lastLock = false;
+grid.addEventListener('pointerdown', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  e.preventDefault(); wake();
+  if (!st || st.ph !== 'play' || st.lock.includes(my.sid) || (st.a !== my.sid && st.b !== my.sid)) return;
+  const i = +b.dataset.i;
+  chosen = chosen.includes(i) ? chosen.filter(x => x !== i) : chosen.concat(i);
+  if (navigator.vibrate) navigator.vibrate(20);
+  if (chosen.length === 2) {
+    my.pick = { k: my.pick.k + 1, a: chosen[0], b: chosen[1] }; send();
+    setTimeout(() => { chosen = []; render(); }, 250);
+  }
+  render();
+});
+document.addEventListener('contextmenu', e => e.preventDefault());
+let wl = null;
+function wake() { if (!wl && navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { wl = l; l.onrelease = () => wl = null; }).catch(() => {}); }   // 화면 꺼짐 방지
+document.addEventListener('pointerdown', wake);
+
+// ---------- 시작 ----------
+if (!room) {
+  $('#main').innerHTML = wait('🙈', 'QR 코드를 다시 찍어 주세요', 'TV 화면의 QR 코드를 찍으면 들어올 수 있어요');
+} else {
+  render();
+  NET.onError = () => { $('#conn').textContent = '⚠️ 연결이 안 돼요'; };
+  NET.on(`rooms/${room}/s`, v => {
+    const nowLock = v.lock.includes(my.sid);
+    if (nowLock && !lastLock) { grid.classList.remove('shake'); void grid.offsetWidth; grid.classList.add('shake'); if (navigator.vibrate) navigator.vibrate([60, 40, 60]); }
+    lastLock = nowLock; st = v; render();
+  });
+  NET.join(room, false);
+  setInterval(send, 2000);   // "저 여기 있어요"
+}
+</script>
+</body>
+</html>
