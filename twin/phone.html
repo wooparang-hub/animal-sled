@@ -50,6 +50,8 @@ main[hidden],#game[hidden]{display:none}
 #grid button.on{border-color:var(--sun);background:#fff3b0;transform:scale(.94)}
 #grid button.hit{border-color:#ffc400;background:#fff3b0;animation:pop .5s infinite alternate}
 #grid button.dim{opacity:.3}
+#grid button.hint{animation:glow 1s ease-in-out infinite alternate}
+@keyframes glow{to{background:#fff3b0;border-color:#ffc400;box-shadow:0 0 3vmin #ffd23f}}
 #grid.off{filter:grayscale(.7);opacity:.6}
 #grid.hide i{visibility:hidden}
 #grid.shake{animation:shake .4s}
@@ -154,6 +156,7 @@ function render() {
     b.classList.toggle('on', st.ph === 'play' && chosen.includes(i));
     b.classList.toggle('hit', st.ph === 'done' && st.pair.includes(i));
     b.classList.toggle('dim', st.ph === 'done' && !st.pair.includes(i));
+    b.classList.toggle('hint', st.ph === 'play' && !!st.hint && st.hint.includes(i));
   });
 }
 

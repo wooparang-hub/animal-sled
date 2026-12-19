@@ -71,6 +71,8 @@ section[hidden],aside[hidden],#after[hidden],#round[hidden]{display:none!importa
 .cell i{position:absolute;inset:4%;mix-blend-mode:multiply;background-repeat:no-repeat}
 .cell.hit{background:#fff3b0;border-color:#ffc400;animation:pop .6s cubic-bezier(.3,1.6,.5,1) infinite alternate}
 .cell.dim{opacity:.35}
+.cell.hint{animation:glow 1s ease-in-out infinite alternate}
+@keyframes glow{to{background:#fff3b0;border-color:#ffc400;box-shadow:0 0 2vh #ffd23f}}
 @keyframes pop{to{transform:scale(1.07)}}
 #big{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font-size:22vh;color:#fff;text-shadow:0 .6vh 0 rgba(0,0,0,.25),0 0 3vh rgba(0,0,0,.25);text-align:center;line-height:1.1}
 #big small{display:block;font-size:6vh}
@@ -167,7 +169,7 @@ function publish() {
   for (const s in kids) if (alive(s)) p[s] = { name: kids[s].name, w: W[s] || 0 };
   const show = G.ph === 'play' || G.ph === 'done';
   NET.set(ROOM + '/s', {
-    ph: G.ph, p, a: G.a, b: G.b, sa: G.sa, sb: G.sb, round: G.round, cd: G.cd, win: G.win,
+    ph: G.ph, p, a: G.a, b: G.b, sa: G.sa, sb: G.sb, round: G.round, cd: G.cd, win: G.win, hint: G.hint ? G.B.pair : null,
     board: show ? G.B.board : null, pair: G.ph === 'done' ? G.B.pair : null,
     lock: Object.keys(G.lock), t: Date.now(),
   });
@@ -211,10 +213,11 @@ function startDuel() {
   PLAYED[G.a] = (PLAYED[G.a] || 0) + 1; PLAYED[G.b] = (PLAYED[G.b] || 0) + 1;
   nextRound();
 }
-let timer = null;
+let timer = null, hintT = null;
+const HINT_MS = 10000;
 function nextRound() {
-  clearTimeout(timer);
-  G.round++; G.win = null; G.lock = {};
+  clearTimeout(timer); clearTimeout(hintT);
+  G.round++; G.win = null; G.lock = {}; G.hint = false;
   G.B = makeBoard(G.prev, LV); G.prev = G.B.ans;     // 매번 새 그림·새 자리, 바로 전 정답은 빼요
   for (const s of [G.a, G.b]) seenK[s] = kids[s] && kids[s].pick ? kids[s].pick.k : 0;   // 예전에 누른 건 무시
   G.ph = 'count'; G.cd = 3; sTick(1);
@@ -222,7 +225,11 @@ function nextRound() {
   const tick = () => {
     G.cd--;
     if (G.cd > 0) { sTick(1); publish(); render(); timer = setTimeout(tick, 800); }
-    else { sTick(0); G.ph = 'play'; publish(); render(); botsPlay(); }
+    else {
+      sTick(0); G.ph = 'play'; publish(); render(); botsPlay();
+      const r = G.round;   // 10초 동안 아무도 못 찾으면 정답 두 칸이 반짝여요
+      hintT = setTimeout(() => { if (G.ph === 'play' && G.round === r) { G.hint = true; beep(880, .2, 'triangle', .15); drawBoard(); publish(); } }, HINT_MS);
+    }
   };
   timer = setTimeout(tick, 800);
 }
@@ -272,7 +279,7 @@ function botsPlay() {
 function drawBoard() {
   const B = G.B, done = G.ph === 'done';
   $('#board').innerHTML = B.board.map((id, i) =>
-    `<div class="cell ${done ? (B.pair.includes(i) ? 'hit' : 'dim') : ''}"><i style="${iconStyle(id)}"></i></div>`).join('');
+    `<div class="cell ${done ? (B.pair.includes(i) ? 'hit' : 'dim') : G.hint && B.pair.includes(i) ? 'hint' : ''}"><i style="${iconStyle(id)}"></i></div>`).join('');
   fitBoard();
 }
 // 판을 가운데 칸에 꽉 차게 (칸 수에 따라 줄·칸이 바뀌어요)
