@@ -3,9 +3,9 @@
 // 같은 컴퓨터 탭끼리 시험할 때는 주소 끝에 ?local 을 붙여요.
 const NET = (() => {
   const PREFIX = 'wooparang-mole-';
-  const LOCAL = new URLSearchParams(location.search).has('local') || typeof Peer === 'undefined';
+  const LOCAL = new URLSearchParams(location.search).has('local');
   const api = { mode: LOCAL ? 'local' : 'peer', error: '', connected: false, onError: null };
-  const fail = msg => { api.error = msg; if (api.onError) api.onError(msg); };
+  const fail = msg => { api.error = msg; if (api.onError) api.onError(msg); };   // 빈 글자면 "이제 괜찮아요"
   const subs = [], last = {};   // last: 내가 보낸 마지막 소식 (새로 붙은 쪽에 다시 보내 줘요)
   let send = () => {};
   const deliver = (p, v) => {
@@ -26,6 +26,8 @@ const NET = (() => {
       bc.postMessage({ hello: 1 }); api.connected = true;
       return;
     }
+    if (typeof Peer === 'undefined') return fail('게임 파일을 다 못 받았어요. 새로고침해 주세요');
+    setTimeout(() => { if (!api.connected && !api.error) fail(host ? '인터넷이 막혀 있어요' : 'TV와 이어지지 않아요'); }, 12000);
     const others = new Set();
     const resend = c => Object.entries(last).forEach(([p, v]) => { try { c.send({ p, v }); } catch (_) {} });
     send = (p, v) => others.forEach(c => { if (c.open) try { c.send({ p, v }); } catch (_) {} });
@@ -38,7 +40,7 @@ const NET = (() => {
     const start = () => {
       if (host) {
         peer = new Peer(PREFIX + room, { debug: 0 });
-        peer.on('open', () => { api.connected = true; api.error = ''; });
+        peer.on('open', () => { api.connected = true; fail(''); });
         peer.on('connection', c => {
           c.on('open', () => { others.add(c); resend(c); });
           c.on('data', d => d && d.p && deliver(d.p, d.v));
@@ -48,19 +50,19 @@ const NET = (() => {
         peer.on('disconnected', () => { if (!peer.destroyed) setTimeout(() => { try { peer.reconnect(); } catch (_) {} }, 1500); });
         peer.on('error', e => {
           if (e.type === 'unavailable-id') return retry(3000);   // 새로고침 직후 예전 방이 아직 남아 있을 때
-          if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) { fail('인터넷 연결을 확인해 주세요'); retry(3000); }
+          if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) { fail('인터넷이 막혔거나 끊겼어요'); retry(3000); }
         });
       } else {
         peer = new Peer({ debug: 0 });
         peer.on('open', () => {
           const c = peer.connect(PREFIX + room, { serialization: 'json', reliable: true });
-          c.on('open', () => { others.clear(); others.add(c); api.connected = true; api.error = ''; resend(c); });
+          c.on('open', () => { others.clear(); others.add(c); api.connected = true; fail(''); resend(c); });
           c.on('data', d => d && d.p && deliver(d.p, d.v));
           c.on('close', () => retry(2000));
           c.on('error', () => retry(2000));
         });
         peer.on('error', e => {
-          if (e.type !== 'peer-unavailable') fail('인터넷 연결을 확인해 주세요');   // TV가 아직 안 켜졌으면 조용히 기다려요
+          if (e.type !== 'peer-unavailable') fail('인터넷이 막혔거나 끊겼어요');   // TV가 아직 안 켜졌으면 조용히 기다려요
           retry(2000);
         });
       }

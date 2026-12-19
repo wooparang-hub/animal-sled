@@ -1,86 +1,90 @@
 // node mole/test/rules.test.js
-const assert = require('assert');
-const RULES = require('../rules.js');
+const A = require('assert');
+const R = require('../rules.js');
+const mid = () => 0.5;
 
-// 탈락 인원
-[[30,6],[12,2],[7,1],[5,1],[2,1],[1,0],[0,0]].forEach(([n, e]) =>
-  assert.strictEqual(RULES.eliminateCount(n), e, 'eliminateCount(' + n + ')'));
-
-// 새 판
-let r = RULES.newRound(['a','b','c','d','e'], 1, 0);
-assert.strictEqual(r.need, 4);
-assert.strictEqual(r.life, 1.4);
-assert.strictEqual(RULES.newRound(['a','b'], 0, 0).life, 1.8);
-assert.strictEqual(RULES.newRound(['a','b'], 2, 0).life, 1.0);
-assert.strictEqual(RULES.newRound(['a','b'], 1, 0).need, 1);
-
-// 같은 두더지를 둘이 누름: 먼저 온 한 명만
-r = RULES.newRound(['a','b','c','d','e'], 1, 0);
-r.moles.push({ id: 1, hole: 4, up: 0, down: 1.4 });
-assert.strictEqual(RULES.tap(r, 'a', 4, 1), 'caught');
-assert.strictEqual(r.caught.a, 4);
-assert.strictEqual(RULES.tap(r, 'b', 4, 1.01), 'missed');
-assert.ok(!r.frozen.b, '늦은 아이는 벌칙 없음');
-// 잡은 아이 다시 누름
-r.moles.push({ id: 2, hole: 0, up: 1, down: 2.4 });
-assert.strictEqual(RULES.tap(r, 'a', 0, 1.1), 'already');
-assert.strictEqual(r.moles.length, 1, 'already 는 두더지를 안 잡음');
-
-// 빈 구멍 → 1초 쉼
-assert.strictEqual(RULES.tap(r, 'c', 8, 2), 'empty');
-assert.strictEqual(r.frozen.c, 3);
-assert.strictEqual(RULES.tap(r, 'c', 0, 2.5), 'frozen');
-assert.strictEqual(r.moles.length, 1, 'frozen 은 두더지를 안 잡음');
-assert.strictEqual(RULES.tap(r, 'c', 0, 2.41 + 0.6), 'empty', '1초 지나면 다시 누를 수 있음(두더지는 이미 들어감)');
-
-// 막 들어간 두더지: 0.25초 유예
-r = RULES.newRound(['a','b','c'], 1, 0);
-r.moles.push({ id: 1, hole: 2, up: 0, down: 1 });
-assert.strictEqual(RULES.tap(r, 'a', 2, 1.2), 'caught', 'step 전 0.2초 늦은 누름');
-r.moles.push({ id: 2, hole: 3, up: 0, down: 1 });
-RULES.step(r, 1.1, () => 0.5);
-assert.strictEqual(RULES.tap(r, 'b', 3, 1.2), 'caught', 'step 뒤 0.2초 늦은 누름');
-r = RULES.newRound(['a','b','c'], 1, 0);
-r.moles.push({ id: 1, hole: 2, up: 0, down: 1 });
-RULES.step(r, 1.05, () => 0.99);
-assert.strictEqual(RULES.tap(r, 'a', 2, 1.3), 'empty', '0.3초 늦으면 빈 구멍');
-
-// step: 한 번에 3마리 이하, 남은 자리 이하
-r = RULES.newRound('abcdefghijkl'.split(''), 1, 0); // 12명 → need 10
-for (let t = 0; t < 20; t += 0.1) {
-  RULES.step(r, t);
-  const up = r.moles.filter(m => m.up <= t && t <= m.down).length;
-  assert.ok(r.moles.length <= 3, '3마리 이하');
-  assert.ok(r.moles.length <= r.need - Object.keys(r.caught).length, '남은 자리 이하');
-  const holes = r.moles.map(m => m.hole);
-  assert.strictEqual(new Set(holes).size, holes.length, '한 구멍에 한 마리');
-  holes.forEach(h => assert.ok(h >= 0 && h <= 8));
+// 판마다 남는 인원
+A.deepStrictEqual(R.targets(24), [18, 12, 7, 3, 1]);
+A.deepStrictEqual(R.targets(6), [5, 3, 2, 1]);
+A.deepStrictEqual(R.targets(2), [1]);
+for (let n = 2; n <= 30; n++) {
+  const t = R.targets(n); let p = n;
+  t.forEach(x => { A.ok(x < p && x >= 1, n + '명: 판마다 줄어야 함'); p = x; });
+  A.strictEqual(p, 1);
 }
-r = RULES.newRound(['a','b'], 1, 0);
-RULES.step(r, 0);
-assert.strictEqual(r.moles.length, 1, '두 명이면 한 마리');
-r = RULES.newRound(['a','b','c','d','e'], 1, 0);
-r.caught = { a: 1, b: 2, c: 3 };
-RULES.step(r, 0);
-assert.strictEqual(r.moles.length, 1, '남은 자리 하나면 한 마리');
+A.deepStrictEqual([0, 1, 2, 3, 4].map(i => R.kindOf(i, 5)), ['normal', 'gold', 'bomb', 'dark', 'final']);
+A.strictEqual(R.kindOf(0, 1), 'final');
 
-// 판 끝
-r = RULES.newRound(['a','b','c','d','e'], 1, 0);
-assert.strictEqual(RULES.isOver(r, ['a','b','c','d','e']), false);
-r.caught = { a: 1, b: 2, c: 3, d: 4 };
-assert.strictEqual(RULES.isOver(r, ['a','b','c','d','e']), true);
-r.caught = { a: 1, b: 2 };
-assert.strictEqual(RULES.isOver(r, ['a','b']), true, '연결된 아이 모두 잡음');
-assert.strictEqual(RULES.isOver(r, ['a','b','c']), false);
-assert.deepStrictEqual(RULES.losers(r, ['a','b','c','d','e']), ['c','d','e']);
+const put = (r, o) => { const m = Object.assign({ id: r.nextId++, type: 'mole', up: 0, down: 2 }, o); r.moles.push(m); return m; };
+const fresh = (n = 5, kind = 'normal') => R.newRound('abcdefghijklmnopqrstuvwxyzABCD'.slice(0, n).split(''), kind, 1, 0, mid);
 
-// 폰을 두고 자리를 뜬 아이가 있어도 판이 끝나야 함: 10초 동안 아무도 못 잡으면 끝
-r = RULES.newRound(['a','b','c','d','e'], 1, 0);
-r.lastCatch = 0;
-r.moles.push({ id: 1, hole: 4, up: 4, down: 5.4 });
-assert.strictEqual(RULES.tap(r, 'a', 4, 5), 'caught');
-assert.strictEqual(RULES.isOver(r, ['a','b','c','d','e'], 14), false, '잡은 지 9초');
-assert.strictEqual(RULES.isOver(r, ['a','b','c','d','e'], 15.5), true, '잡은 지 10초 넘음');
-assert.strictEqual(RULES.isOver(r, ['a','b','c','d','e']), false, 'now 없이 부르면 시간 검사 안 함');
+// 여러 마리 잡기, 먼저 누른 한 명만
+let r = fresh();
+put(r, { hole: 4 }); put(r, { hole: 5 });
+A.strictEqual(R.tap(r, 'a', 4, 1).res, 'caught');
+A.strictEqual(R.tap(r, 'b', 4, 1.1).res, 'missed');
+A.ok(!r.frozen.b, '늦은 아이는 벌칙 없음');
+A.strictEqual(R.tap(r, 'a', 5, 1.2).res, 'caught');
+A.strictEqual(r.score.a, 2);
 
+// 빈 구멍 0.5초
+A.strictEqual(R.tap(r, 'c', 8, 2).res, 'empty');
+A.strictEqual(R.tap(r, 'c', 8, 2.4).res, 'frozen');
+A.strictEqual(R.tap(r, 'c', 8, 2.6).res, 'empty');
+
+// 황금 3점, 폭탄 2초(수는 그대로), 가짜 2초 + 속인 친구
+r = fresh();
+put(r, { hole: 0, type: 'gold' }); put(r, { hole: 1, type: 'bomb' }); put(r, { hole: 2, type: 'fake', by: 'z' });
+A.strictEqual(R.tap(r, 'a', 0, 1).res, 'gold'); A.strictEqual(r.score.a, 3);
+A.strictEqual(R.tap(r, 'a', 1, 1.1).res, 'bomb'); A.strictEqual(r.score.a, 3);
+A.strictEqual(R.tap(r, 'a', 0, 3).res, 'frozen');
+let f = R.tap(r, 'b', 2, 1);
+A.strictEqual(f.res, 'fooled'); A.strictEqual(f.mole.by, 'z');
+
+// 늦게 도착한 누름: 진짜는 0.25초 봐주고, 폭탄·가짜는 벌 없음
+r = fresh();
+put(r, { hole: 0, down: 1 }); put(r, { hole: 1, type: 'bomb', down: 1 }); put(r, { hole: 2, down: 1 });
+A.strictEqual(R.tap(r, 'a', 0, 1.2).res, 'caught', 'step 전');
+R.step(r, 1.1, mid);
+A.strictEqual(R.tap(r, 'a', 2, 1.2).res, 'caught', 'step 뒤');
+A.strictEqual(R.tap(r, 'b', 1, 1.2).res, 'missed'); A.ok(!r.frozen.b);
+
+// 나오는 수와 겹침, 마지막 10초엔 더 많이, 끝난 뒤엔 안 나옴
+r = fresh(24, 'final'); let early = 0, late = 0;
+for (let t = 0; t < 42; t += 0.05) {
+  R.step(r, t);
+  const hs = r.moles.map(m => m.hole);
+  A.strictEqual(new Set(hs).size, hs.length, '한 구멍에 하나');
+  A.ok(hs.length <= 9);
+  if (t < 29) early = Math.max(early, hs.length); else late = Math.max(late, hs.length);
+}
+A.strictEqual(early, 6); A.ok(late > early); A.strictEqual(r.moles.length, 0);
+A.strictEqual(R.tap(r, 'a', 0, 41).res, 'over');
+A.ok(!R.isOver(r, 39.9) && R.isOver(r, 40.3));
+// 첫 판엔 특별 두더지 없음
+r = fresh(24, 'normal');
+for (let t = 0; t < 40; t += 0.1) { R.step(r, t); A.ok(r.moles.every(m => m.type === 'mole')); }
+
+// 방해꾼: 4초 쉬기, 한꺼번에 2마리, 20명이 몰려도 모두 차례가 옴
+r = fresh(3, 'final');
+A.strictEqual(R.fake(r, 'z', 3, 0), 'ok'); A.strictEqual(R.fake(r, 'z', 4, 1), 'wait');
+R.step(r, 0.1, mid);
+A.strictEqual(r.moles.filter(m => m.type === 'fake').length, 1);
+r = fresh(3, 'final');
+const seen = new Set(), ks = [...Array(20)].map((_, i) => 't' + i);
+for (let t = 0; t < 40; t += 0.05) {
+  ks.forEach((k, i) => R.fake(r, k, i % 9, t));
+  R.step(r, t);
+  const fk = r.moles.filter(m => m.type === 'fake');
+  A.ok(fk.length <= 3); fk.forEach(m => seen.add(m.by));
+}
+A.strictEqual(seen.size, 20);
+
+// 순위: 많이 잡은 순, 같으면 먼저 채운 순, 0마리뿐이어도 순서가 나옴, 연결된 아이 먼저
+r = fresh(4);
+r.score = { a: 2, b: 3, c: 2, d: 0 }; r.reach = { a: 9, b: 5, c: 4 };
+A.deepStrictEqual(R.rank(r), ['b', 'c', 'a', 'd']);
+r = fresh(4);
+A.strictEqual(R.rank(r).length, 4);
+A.strictEqual(R.rank(r, ['c'])[0], 'c');
 console.log('모두 통과');

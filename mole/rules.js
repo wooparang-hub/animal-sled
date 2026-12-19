@@ -1,92 +1,125 @@
-// 두더지 뺏기 판 규칙 (화면과 상관없는 순수 함수). 시간 단위: 초.
+// 두더지 마구 잡기 판 규칙 (화면과 상관없는 순수 함수). 시간 단위: 초.
 (function (root) {
-  var GRACE = 0.25;   // 두더지가 들어간 뒤에도 잡은 것으로 쳐 주는 시간 (폰-TV 지연)
-  var MISS = 0.6;     // 친구가 방금 잡은 구멍을 누르면 벌칙 없이 "놓쳤어요"
-  var FREEZE = 1;     // 빈 구멍 벌칙
-  var LIFE = [1.8, 1.4, 1.0];
-  var MAX_UP = 3;
-  var IDLE = 10;      // 이만큼 아무도 못 잡으면 판 끝 (폰을 두고 자리를 뜬 아이 때문에 안 끝나는 것 막기)
+  var ROUND = 40;        // 한 판
+  var RUSH = 10;         // 마지막 우르르
+  var GRACE = 0.25;      // 두더지가 들어간 뒤에도 잡은 것으로 쳐 주는 시간 (폰-TV 지연)
+  var MISS = 0.6;        // 방금 누가 잡았거나 들어간 구멍은 벌칙 없이 "놓쳤어요"
+  var GAP = 0.4;         // 같은 구멍에서 다시 나오기까지
+  var EMPTY = 0.5, STUN = 2;             // 빈 구멍 / 폭탄·가짜 벌칙
+  var LIFE = [2.0, 1.5, 1.1];            // 쉬움·보통·어려움
+  var FAKE_LIFE = 1.5, FAKE_REST = 4;
+  var KINDS = ['normal', 'gold', 'bomb', 'dark'];
+  var MIX = {            // 판마다 섞이는 비율
+    normal: { gold: 0, bomb: 0 }, gold: { gold: .2, bomb: 0 }, bomb: { gold: .12, bomb: .22 },
+    dark: { gold: .12, bomb: .15 }, final: { gold: .15, bomb: .15 }
+  };
 
-  function eliminateCount(alive) {
-    if (alive <= 1) return 0;
-    return Math.max(1, Math.round(alive / 5));
+  function targets(n) {
+    var out = [], prev = n;
+    [.75, .5, .3, .125].some(function (f) {
+      var t = Math.min(prev - 1, Math.round(n * f));
+      if (t <= 1) return true;
+      out.push(t); prev = t;
+    });
+    out.push(1);
+    return out;
   }
+  function kindOf(i, total) { return i >= total - 1 ? 'final' : KINDS[i]; }
 
-  function newRound(sids, speed, now) {
-    var n = sids.length;
-    return {
-      need: Math.max(1, n - eliminateCount(n)),
-      life: LIFE[speed] != null ? LIFE[speed] : LIFE[1],
-      caught: {}, moles: [], frozen: {}, gone: [], nextId: 1, start: now, lastCatch: now
-    };
+  function newRound(sids, kind, speed, now, rand) {
+    rand = rand || Math.random;
+    var luck = {};
+    sids.forEach(function (s) { luck[s] = rand(); });
+    return { sids: sids.slice(), kind: kind, life: (LIFE[speed] || LIFE[1]) * (kind === 'final' ? .7 : 1),
+      up: Math.max(2, Math.min(6, Math.round(sids.length / 4))), end: now + ROUND,
+      score: {}, reach: {}, luck: luck, frozen: {}, moles: [], gone: [], rest: {}, queue: [], nextId: 1 };
   }
-
-  function caughtCount(r) { return Object.keys(r.caught).length; }
 
   function tap(r, sid, hole, now) {
-    if (r.caught[sid] != null) return 'already';
-    if (r.frozen[sid] && now < r.frozen[sid]) return 'frozen';
-    var i, m;
-    for (i = 0; i < r.moles.length; i++) {
-      m = r.moles[i];
-      if (m.hole === hole && m.up <= now && now <= m.down + GRACE) {
-        r.moles.splice(i, 1);
-        r.caught[sid] = hole; r.lastCatch = now;
-        r.gone.push({ hole: hole, down: now, by: sid });
-        return 'caught';
-      }
+    if (now > r.end + GRACE) return { res: 'over' };
+    if (r.frozen[sid] > now) return { res: 'frozen' };
+    var i, m = null, late = false;
+    for (i = 0; i < r.moles.length; i++) if (r.moles[i].hole === hole && r.moles[i].up <= now) { m = r.moles[i]; break; }
+    if (m) late = now > m.down;
+    else for (i = r.gone.length - 1; i >= 0; i--) if (r.gone[i].hole === hole) {
+      if (!r.gone[i].taken && now - r.gone[i].down <= GRACE) { m = r.gone[i]; late = true; break; }
+      if (now - r.gone[i].down <= MISS) return { res: 'missed' };
     }
-    for (i = r.gone.length - 1; i >= 0; i--) {
-      var g = r.gone[i];
-      if (g.hole !== hole) continue;
-      if (g.by && now - g.down <= MISS) return 'missed';
-      if (!g.by && now - g.down <= GRACE) {
-        r.gone.splice(i, 1);
-        r.caught[sid] = hole; r.lastCatch = now;
-        r.gone.push({ hole: hole, down: now, by: sid });
-        return 'caught';
-      }
+    if (!m) { r.frozen[sid] = now + EMPTY; return { res: 'empty' }; }
+    var good = m.type === 'mole' || m.type === 'gold';
+    if (late && (!good || now - m.down > GRACE)) return { res: 'missed' };
+    r.moles = r.moles.filter(function (x) { return x !== m; });
+    r.gone = r.gone.filter(function (x) { return x !== m; });
+    m.down = now; m.taken = true; r.gone.push(m);
+    if (good) {
+      r.score[sid] = (r.score[sid] || 0) + (m.type === 'gold' ? 3 : 1);
+      r.reach[sid] = now;
+      return { res: m.type === 'gold' ? 'gold' : 'caught', mole: m };
     }
-    r.frozen[sid] = now + FREEZE;
-    return 'empty';
+    r.frozen[sid] = now + STUN;
+    return { res: m.type === 'bomb' ? 'bomb' : 'fooled', mole: m };
+  }
+
+  // 방해꾼이 가짜를 부탁해요. 자리가 나면 step이 차례대로 올려요.
+  function fake(r, sid, hole, now) {
+    if (now > r.end - 1) return 'over';
+    if (r.rest[sid] > now) return 'wait';
+    for (var i = 0; i < r.queue.length; i++) if (r.queue[i].by === sid) { r.queue[i].hole = hole; return 'queued'; }
+    r.queue.push({ by: sid, hole: hole });
+    r.rest[sid] = now + FAKE_REST;
+    return 'ok';
   }
 
   function step(r, now, rand) {
     rand = rand || Math.random;
-    var i;
-    for (i = r.moles.length - 1; i >= 0; i--) {
-      if (now > r.moles[i].down) {
-        r.gone.push({ hole: r.moles[i].hole, down: r.moles[i].down });
-        r.moles.splice(i, 1);
-      }
-    }
+    r.moles = r.moles.filter(function (m) {
+      if (now <= m.down) return true;
+      r.gone.push(m); return false;
+    });
     r.gone = r.gone.filter(function (g) { return now - g.down < 1; });
-    var room = Math.min(MAX_UP, r.need - caughtCount(r));
-    while (r.moles.length < room) {
+    if (now >= r.end) return;
+    var busy = function (h) {
+      return r.moles.some(function (m) { return m.hole === h; }) ||
+             r.gone.some(function (g) { return g.hole === h && now - g.down < GAP; });
+    };
+    var count = function (t) { return r.moles.filter(function (m) { return m.type === t; }).length; };
+    // 가짜
+    var most = r.queue.length >= 6 || r.many ? 3 : 2;
+    if (r.queue.length >= 6) r.many = true;
+    for (var q = 0; q < r.queue.length && count('fake') < most; q++) {
+      var w = r.queue[q];
+      if (busy(w.hole)) continue;
+      r.moles.push({ id: r.nextId++, hole: w.hole, type: 'fake', by: w.by, up: now, down: Math.min(r.end, now + FAKE_LIFE) });
+      r.rest[w.by] = now + FAKE_REST;
+      r.queue.splice(q--, 1);
+    }
+    // 진짜·황금·폭탄
+    var rush = r.end - now <= RUSH, want = rush ? Math.min(7, r.up + 2) : r.up, life = r.life * (rush ? .85 : 1);
+    while (r.moles.length - count('fake') < want) {
       var free = [];
-      for (var h = 0; h < 9; h++) {
-        var busy = r.moles.some(function (m) { return m.hole === h; }) ||
-                   r.gone.some(function (g) { return g.hole === h && now - g.down < 0.5; });
-        if (!busy) free.push(h);
-      }
+      for (var h = 0; h < 9; h++) if (!busy(h)) free.push(h);
       if (!free.length) break;
-      var hole = free[Math.min(free.length - 1, Math.floor(rand() * free.length))];
-      r.moles.push({ id: r.nextId++, hole: hole, up: now, down: now + r.life });
+      var mix = MIX[r.kind], k = rand(), type = 'mole';
+      if (k < mix.gold) type = 'gold';
+      else if (k < mix.gold + mix.bomb && count('bomb') < Math.max(1, Math.floor(want / 3))) type = 'bomb';
+      var up = now + rand() * .5;
+      r.moles.push({ id: r.nextId++, hole: free[Math.min(free.length - 1, Math.floor(rand() * free.length))], type: type,
+        up: up, down: Math.max(up, Math.min(r.end, up + life * (type === 'gold' ? .8 : 1))) });
     }
   }
 
-  function isOver(r, connected, now) {
-    if (caughtCount(r) >= r.need) return true;
-    if (now != null && now - r.lastCatch > IDLE) return true;
-    return connected.every(function (s) { return r.caught[s] != null; });
+  function isOver(r, now) { return now > r.end + GRACE; }
+
+  function rank(r, connected) {
+    var on = function (s) { return !connected || connected.indexOf(s) >= 0 ? 0 : 1; };
+    return r.sids.slice().sort(function (a, b) {
+      return (r.score[b] || 0) - (r.score[a] || 0) || on(a) - on(b) ||
+             (r.reach[a] || 0) - (r.reach[b] || 0) || r.luck[a] - r.luck[b];
+    });
   }
 
-  function losers(r, sids) {
-    return sids.filter(function (s) { return r.caught[s] == null; });
-  }
-
-  var RULES = { eliminateCount: eliminateCount, newRound: newRound, tap: tap,
-                step: step, isOver: isOver, losers: losers, caughtCount: caughtCount };
+  var RULES = { ROUND: ROUND, RUSH: RUSH, targets: targets, kindOf: kindOf, newRound: newRound, tap: tap,
+                fake: fake, step: step, isOver: isOver, rank: rank };
   if (typeof module !== 'undefined' && module.exports) module.exports = RULES;
   else root.RULES = RULES;
 })(this);

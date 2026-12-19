@@ -44,10 +44,11 @@ function drawHoleFront(ctx, x, y, r) {
 }
 
 // 두더지. o: { fur, acc, rise(0~1), face:'happy'|'dizzy'|'scared', t(초), squash(0~1) }
+// type: 'gold' 황금, 'bomb' 폭탄, 'fake' 콧수염 가짜
 function drawMole(ctx, x, y, r, o) {
   const rise = Math.max(0, Math.min(1, o.rise));
   if (rise <= .01) return;
-  const F = FURS[o.fur] || FURS[0];
+  const F = o.type === 'gold' ? { c: '#ffc91f', d: '#c98a00' } : o.type === 'bomb' ? { c: '#3a3542', d: '#1d1a24' } : FURS[o.fur] || FURS[0];
   const w = r * .78, h = r * 1.95;
   const sq = o.squash || 0;
   const top = y - h * rise * (1 - sq * .45);
@@ -96,7 +97,25 @@ function drawMole(ctx, x, y, r, o) {
   for (const s of [-1, 1]) for (const k of [-1, 0, 1]) {
     ctx.beginPath(); ctx.moveTo(s * w * .3, ey + er * 1.5 + k * er * .25); ctx.lineTo(s * w * 1.05, ey + er * 1.3 + k * er * .55); ctx.stroke();
   }
-  drawAcc(ctx, o.acc, w, r);
+  if (o.type === 'fake') {   // 콧수염 (가짜라는 표시)
+    ctx.fillStyle = '#1d1209';
+    const my = ey + er * 1.95;
+    for (const s of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(0, my - w * .1);
+      ctx.bezierCurveTo(s * w * .25, my - w * .25, s * w * .5, my + w * .12, s * w * .78, my - w * .2);
+      ctx.bezierCurveTo(s * w * .66, my + w * .3, s * w * .2, my + w * .3, 0, my + w * .06); ctx.fill();
+    }
+  }
+  drawAcc(ctx, o.type === 'gold' ? 2 : o.acc, w, r);
+  if (o.type === 'bomb') {   // 심지와 불꽃, 화난 눈썹
+    ctx.strokeStyle = '#d9b98a'; ctx.lineWidth = r * .09; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, w * .06); ctx.quadraticCurveTo(0, -w * .35, w * .32, -w * .4); ctx.stroke();
+    const k = 1 + Math.sin(o.t * 30) * .25;
+    ctx.fillStyle = '#ff5a1f'; ctx.beginPath(); ctx.arc(w * .34, -w * .42, w * .2 * k, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ffe066'; ctx.beginPath(); ctx.arc(w * .34, -w * .42, w * .1 * k, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#ff5a4e'; ctx.lineWidth = r * .08;
+    for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * w * .12, ey - er * .75); ctx.lineTo(s * w * .66, ey - er * 1.5); ctx.stroke(); }
+  }
   ctx.restore();
   // 앞발 (구멍 테두리에 걸쳐요)
   if (rise > .55 && sq < .5) {
@@ -104,6 +123,20 @@ function drawMole(ctx, x, y, r, o) {
     for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(x + s * w * .62, y - r * .1, w * .26, w * .19, s * .3, 0, Math.PI * 2); ctx.fill(); }
     ctx.restore();
   }
+}
+
+// 불 꺼진 판: 눈만 보여요. 가짜는 치켜뜬 눈, 황금은 노란 눈, 폭탄은 빨간 눈
+function drawEyes(ctx, x, y, r, o) {
+  const rise = Math.max(0, Math.min(1, o.rise)); if (rise < .3) return;
+  const w = r * .78, ey = y - r * 1.95 * rise + r * .585, c = o.type === 'gold' ? '#ffd91f' : o.type === 'bomb' ? '#ff3b30' : '#fff';
+  ctx.save(); ctx.shadowColor = c; ctx.shadowBlur = r * .35;
+  for (const s of [-1, 1]) {
+    ctx.save(); ctx.translate(x + s * w * .4, ey); if (o.type === 'fake') ctx.rotate(s * -.55);
+    ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(0, 0, w * .3, w * (o.type === 'fake' ? .13 : .3), 0, 0, 7); ctx.fill();
+    ctx.shadowBlur = 0; ctx.fillStyle = '#0a0d20'; ctx.beginPath(); ctx.arc(0, 0, w * .12, 0, 7); ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
 }
 
 function drawAcc(ctx, acc, w, r) {
@@ -160,15 +193,5 @@ function drawHammer(ctx, x, y, r, lift, alpha) {
   ctx.fillStyle = '#ffd9b0';
   ctx.beginPath(); ctx.ellipse(0, r * .3, r * .62, r * .2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   ctx.fillStyle = 'rgba(255,255,255,.35)'; rrect(ctx, -r * .45, -r * .8, r * .25, r * .9, r * .1); ctx.fill();
-  ctx.restore();
-}
-
-function drawCarrot(ctx, x, y, s, gold, t) {
-  ctx.save(); ctx.translate(x, y + Math.sin(t * 5) * s * .08); ctx.rotate(.5);
-  ctx.fillStyle = gold ? '#ffd23f' : '#ff8a2a'; ctx.strokeStyle = gold ? '#c9961a' : '#c45a10'; ctx.lineWidth = s * .06;
-  ctx.beginPath(); ctx.moveTo(-s * .28, -s * .4); ctx.quadraticCurveTo(0, -s * .55, s * .28, -s * .4); ctx.lineTo(0, s * .6); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#4fc25a';
-  for (const a of [-.5, 0, .5]) { ctx.beginPath(); ctx.ellipse(Math.sin(a) * s * .25, -s * .6, s * .09, s * .25, a, 0, Math.PI * 2); ctx.fill(); }
-  if (gold) { ctx.fillStyle = '#fff'; ctx.font = `${s * .5}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText('✨', s * .35, -s * .5); }
   ctx.restore();
 }
