@@ -9,22 +9,27 @@ const BAD = new Set(LOOKALIKE.map(([a, b]) => a + '-' + b));
 const twins = (a, b) => a === b || BAD.has(Math.min(a, b) + '-' + Math.max(a, b));
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-// 새 문제판: 16칸 중 정답 1쌍 + 서로 다른 오답 14개. prev = 바로 전 판 정답 (다시 안 나와요)
-function makeBoard(prev, cells = 16) {
+// 새 문제판. prev = 바로 전 판 정답 (다시 안 나와요)
+// 단계(선생님이 골라요): 4·6·9칸은 비슷한 그림 없음, 12칸은 조금, 16칸은 많이
+const LEVELS = [{ cells: 4, cols: 2, same: 0 }, { cells: 6, cols: 3, same: 0 }, { cells: 9, cols: 3, same: 0 }, { cells: 12, cols: 4, same: 2 }, { cells: 16, cols: 4, same: 8 }];
+function makeBoard(prev, level = 0) {
+  const { cells, same } = LEVELS[level] || LEVELS[0];
   const all = ICONS.map((_, i) => i);
   const ans = shuffle(all.filter(i => prev == null || !twins(i, prev)))[0];
   const [, , , kind, cat] = ICONS[ans];
   const rest = all.filter(i => i !== ans);
   // 같은 종류(무늬만 다른 플라스크 등) → 같은 묶음 → 나머지 순서로 골라요
   const order = [
-    ...shuffle(rest.filter(i => ICONS[i][3] === kind)).slice(0, 8),
-    ...shuffle(rest.filter(i => ICONS[i][3] !== kind && ICONS[i][4] === cat)),
-    ...shuffle(rest.filter(i => ICONS[i][4] !== cat)),
+    ...shuffle(rest.filter(i => ICONS[i][3] === kind)).slice(0, same),
+    ...shuffle(rest.filter(i => ICONS[i][3] !== kind && ICONS[i][4] === cat)).slice(0, same ? 99 : 2),
+    ...shuffle(rest.filter(i => ICONS[i][3] !== kind && ICONS[i][4] !== cat)),
   ];
   const pick = [];
   for (const i of order) {
     if (pick.length === cells - 2) break;
-    if (!twins(i, ans) && pick.every(p => !twins(i, p))) pick.push(i);
+    if (twins(i, ans) || pick.some(p => twins(i, p))) continue;
+    if (ICONS[i][3] !== kind && pick.filter(p => ICONS[p][3] === ICONS[i][3]).length >= Math.max(1, same)) continue;   // 다른 종류도 너무 겹치지 않게
+    pick.push(i);
   }
   const board = shuffle([ans, ans, ...pick]);
   const pair = board.reduce((a, v, i) => (v === ans ? a.concat(i) : a), []);
@@ -36,4 +41,4 @@ function iconStyle(id) {
   const [s, r, c] = ICONS[id], n = SHEETS[s];
   return `background-image:url(sheet${s}.png);background-size:${n * 100}% ${n * 100}%;background-position:${c / (n - 1) * 100}% ${r / (n - 1) * 100}%`;
 }
-if (typeof module !== 'undefined') module.exports = { ICONS, makeBoard, twins };
+if (typeof module !== 'undefined') module.exports = { ICONS, LEVELS, makeBoard, twins };

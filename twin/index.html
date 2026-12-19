@@ -55,28 +55,32 @@ section[hidden],aside[hidden],#after[hidden],#round[hidden]{display:none!importa
 .kid.b{background:var(--red);border-color:var(--red);color:#fff}
 .kid.a small,.kid.b small{color:#fff}
 /* 대결 */
-#duel{position:fixed;inset:8vh 1.4vw 11vh;display:grid;grid-template-columns:20vw 1fr 20vw;gap:1.4vw;align-items:center}
+#duel{position:fixed;inset:7.5vh 1vw 1.5vh;display:grid;grid-template-columns:16vw 1fr 16vw;gap:1vw;align-items:center}
 .side{background:var(--paper);border-radius:1.6vw;padding:2vh 1vw;text-align:center;box-shadow:0 .7vw 0 rgba(0,0,0,.15);border:.5vw solid transparent;transition:transform .3s}
 .side.A{border-color:var(--blue)}.side.B{border-color:var(--red)}
-.side .nm{font-size:2.8vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.side .sc{font-size:9vw;line-height:1.1}
+.side .nm{font-size:2.4vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side .sc{font-size:8vw;line-height:1.1}
 .side.A .sc{color:var(--blue)}.side.B .sc{color:var(--red)}
 .side .st{font-size:1.6vw;min-height:2.4vw;color:var(--muted)}
 .side.win{transform:scale(1.08);background:#fff6cc}
 .side.bad{animation:shake .4s}
 @keyframes shake{20%,60%{transform:translateX(-1vw)}40%,80%{transform:translateX(1vw)}}
 #boardWrap{position:relative;height:100%;display:grid;place-items:center}
-#board{height:min(80vh,56vw);aspect-ratio:1;display:grid;grid-template-columns:repeat(4,1fr);gap:1vh;padding:1.4vh;background:var(--paper);border-radius:2vw;box-shadow:0 .8vw 0 rgba(0,0,0,.15)}
+#board{display:grid;gap:1vh;padding:1.2vh;background:var(--paper);border-radius:2vw;box-shadow:0 .8vw 0 rgba(0,0,0,.15)}
 .cell{border-radius:1.2vw;background:#fff;border:.3vh solid #e8eef8;position:relative;overflow:hidden}
-.cell i{position:absolute;inset:6%;mix-blend-mode:multiply;background-repeat:no-repeat}
+.cell i{position:absolute;inset:4%;mix-blend-mode:multiply;background-repeat:no-repeat}
 .cell.hit{background:#fff3b0;border-color:#ffc400;animation:pop .6s cubic-bezier(.3,1.6,.5,1) infinite alternate}
 .cell.dim{opacity:.35}
 @keyframes pop{to{transform:scale(1.07)}}
 #big{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font-size:22vh;color:#fff;text-shadow:0 .6vh 0 rgba(0,0,0,.25),0 0 3vh rgba(0,0,0,.25);text-align:center;line-height:1.1}
 #big small{display:block;font-size:6vh}
 #round{position:fixed;top:1vh;left:50%;transform:translateX(-50%);font-size:2.3vw;background:#fff;border-radius:1.2vw;padding:.2vw 1.6vw;box-shadow:0 .35vw 0 rgba(0,0,0,.15);z-index:4}
-#after{position:fixed;left:50%;bottom:1.5vh;transform:translateX(-50%);display:flex;gap:1vw;z-index:4}
-#after .btn{font-size:2vw;padding:.8vw 2.2vw}
+#after{position:fixed;left:1vw;bottom:2vh;width:16vw;display:flex;flex-direction:column;gap:1.4vh;z-index:4}
+#after .btn{font-size:1.7vw;padding:.8vw .6vw}
+.lv{display:flex;gap:.4vw;align-items:center;background:rgba(255,255,255,.9);border-radius:99px;padding:.25vw .5vw;box-shadow:0 .25vw 0 rgba(0,0,0,.12)}
+.lv span{font-size:1.2vw;padding:0 .4vw}
+.lv button{font-size:1.3vw;border:0;border-radius:99px;padding:.2vw .8vw;background:transparent;color:var(--ink)}
+.lv button.on{background:var(--sun)}
 </style>
 </head>
 <body>
@@ -85,6 +89,7 @@ section[hidden],aside[hidden],#after[hidden],#round[hidden]{display:none!importa
   <span class="pill" id="kidsPill">🙋 0명</span>
   <span id="conn"></span>
   <div class="ctrls">
+    <div class="lv" id="lvChips" title="다음 판부터 바뀌어요"></div>
     <button id="bBot" title="폰 없이 연습할 도우미를 넣어요">🤖 도우미 +2</button>
     <button id="bBack" hidden>⏹ 대결 그만</button>
   </div>
@@ -99,7 +104,7 @@ section[hidden],aside[hidden],#after[hidden],#round[hidden]{display:none!importa
 </aside>
 <section id="right">
   <div class="guide">
-    <div class="card"><div class="em">🧪🔍🧲</div><p>16칸 중에<br><b>똑같은 그림 딱 1쌍</b></p></div>
+    <div class="card"><div class="em">🧪🔍🧲</div><p>그림 중에<br><b>똑같은 그림 딱 1쌍</b></p></div>
     <div class="card"><div class="em">👆👆</div><p>내 폰에서<br><b>두 칸을 콕콕!</b></p></div>
     <div class="card"><div class="em">🏆</div><p><b>먼저 찾으면 +1점</b><br>틀리면 1.5초 쉬어요</p></div>
   </div>
@@ -119,6 +124,10 @@ section[hidden],aside[hidden],#after[hidden],#round[hidden]{display:none!importa
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const LOCK_MS = 1500;
+let LV = +(localStorage.getItem('twin-lv') || 0);
+if (!(LV >= 0 && LV < LEVELS.length)) LV = 0;
+function drawLv() { $('#lvChips').innerHTML = '<span>칸 수</span>' + LEVELS.map((l, i) => `<button data-i="${i}" class="${i === LV ? 'on' : ''}">${l.cells}</button>`).join(''); }
+
 
 // ---------- 상태 ----------
 // ph: lobby → count → play → done → (count …)
@@ -206,7 +215,7 @@ let timer = null;
 function nextRound() {
   clearTimeout(timer);
   G.round++; G.win = null; G.lock = {};
-  G.B = makeBoard(G.prev); G.prev = G.B.ans;     // 매번 새 그림·새 자리, 바로 전 정답은 빼요
+  G.B = makeBoard(G.prev, LV); G.prev = G.B.ans;     // 매번 새 그림·새 자리, 바로 전 정답은 빼요
   for (const s of [G.a, G.b]) seenK[s] = kids[s] && kids[s].pick ? kids[s].pick.k : 0;   // 예전에 누른 건 무시
   G.ph = 'count'; G.cd = 3; sTick(1);
   drawBoard(); publish(); render();
@@ -252,7 +261,7 @@ function botsPlay() {
     setTimeout(function go() {
       if (G.ph !== 'play' || G.round !== r) return;
       const p = G.B.pair, right = Math.random() < .6, k = kids[s].pick.k + 1;
-      kids[s].pick = right ? { k, a: p[0], b: p[1] } : { k, a: (p[0] + 1) % 16, b: (p[0] + 5) % 16 };
+      kids[s].pick = right ? { k, a: p[0], b: p[1] } : { k, a: p[0], b: [...G.B.board.keys()].find(i => !p.includes(i)) };
       checkPick(s);
       if (G.ph === 'play' && G.round === r) setTimeout(go, LOCK_MS + 1500 + Math.random() * 3000);
     }, 3000 + Math.random() * 6000);
@@ -264,7 +273,20 @@ function drawBoard() {
   const B = G.B, done = G.ph === 'done';
   $('#board').innerHTML = B.board.map((id, i) =>
     `<div class="cell ${done ? (B.pair.includes(i) ? 'hit' : 'dim') : ''}"><i style="${iconStyle(id)}"></i></div>`).join('');
+  fitBoard();
 }
+// 판을 가운데 칸에 꽉 차게 (칸 수에 따라 줄·칸이 바뀌어요)
+function fitBoard() {
+  if (!G.B) return;
+  const n = G.B.board.length, cols = (LEVELS.find(l => l.cells === n) || { cols: 4 }).cols, rows = Math.ceil(n / cols);
+  const w = $('#boardWrap'), size = Math.min(w.clientWidth / cols, w.clientHeight / rows);
+  const b = $('#board');
+  b.style.gridTemplateColumns = `repeat(${cols},1fr)`;
+  b.style.width = size * cols + 'px'; b.style.height = size * rows + 'px';
+}
+addEventListener('resize', fitBoard);
+$('#lvChips').onclick = e => { const b = e.target.closest('button'); if (b) { LV = +b.dataset.i; localStorage.setItem('twin-lv', LV); drawLv(); } };
+drawLv();
 function render() {
   const on = Object.keys(kids).filter(alive);
   $('#kidsPill').textContent = `🙋 ${on.length}명`;
@@ -293,6 +315,7 @@ function render() {
   $('#stA').textContent = st(G.a); $('#stB').textContent = st(G.b);
   $('#sideA').classList.toggle('win', G.win === G.a); $('#sideB').classList.toggle('win', G.win === G.b);
   $('#board').style.visibility = G.ph === 'count' ? 'hidden' : '';
+  fitBoard();
   $('#big').textContent = G.ph === 'count' ? G.cd : '';
 }
 render();

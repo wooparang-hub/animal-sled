@@ -43,9 +43,10 @@ main[hidden],#game[hidden]{display:none}
 .score span.nm{max-width:26vmin;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .msg{text-align:center;font-size:8vmin;color:#fff;text-shadow:0 .4vmin 0 rgba(0,0,0,.25),0 0 1.4vmin rgba(0,0,0,.3);min-height:11vmin;display:grid;place-items:center;word-break:keep-all;line-height:1.15}
 .msg.big{font-size:30vmin}
-#grid{width:min(94vw,100%);aspect-ratio:1;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:1.6vmin;padding:2vmin;background:var(--paper);border-radius:4vmin;box-shadow:0 1vmin 0 rgba(0,0,0,.15)}
+#gwrap{flex:1;min-height:0;display:grid;place-items:center}
+#grid{display:grid;gap:1.6vmin;padding:2vmin;background:var(--paper);border-radius:4vmin;box-shadow:0 1vmin 0 rgba(0,0,0,.15)}
 #grid button{border:.6vmin solid #e8eef8;border-radius:2.6vmin;background:#fff;padding:0;position:relative;overflow:hidden;touch-action:none}
-#grid button i{position:absolute;inset:6%;mix-blend-mode:multiply;background-repeat:no-repeat;pointer-events:none}
+#grid button i{position:absolute;inset:4%;mix-blend-mode:multiply;background-repeat:no-repeat;pointer-events:none}
 #grid button.on{border-color:var(--sun);background:#fff3b0;transform:scale(.94)}
 #grid button.hit{border-color:#ffc400;background:#fff3b0;animation:pop .5s infinite alternate}
 #grid button.dim{opacity:.3}
@@ -62,7 +63,7 @@ main[hidden],#game[hidden]{display:none}
 <div id="game" hidden>
   <div class="score"><span class="nm A" id="nA"></span><span class="n A" id="sA">0</span>:<span class="n B" id="sB">0</span><span class="nm B" id="nB"></span></div>
   <div class="msg" id="msg"></div>
-  <div id="grid"></div>
+  <div id="gwrap"><div id="grid"></div></div>
 </div>
 <script>
 const $ = s => document.querySelector(s);
@@ -98,8 +99,20 @@ function joinScreen() {
 
 // ---------- 문제판 ----------
 const grid = $('#grid');
-grid.innerHTML = Array.from({ length: 16 }, (_, i) => `<button data-i="${i}" aria-label="${i + 1}번 칸"><i></i></button>`).join('');
-const cells = [...grid.children];
+let cells = [];
+function makeCells(n) {   // 칸 수가 바뀌면 칸을 새로 만들고 화면에 꽉 차게
+  if (cells.length !== n) {
+    grid.innerHTML = Array.from({ length: n }, (_, i) => `<button data-i="${i}" aria-label="${i + 1}번 칸"><i></i></button>`).join('');
+    cells = [...grid.children];
+  }
+  let cols = (LEVELS.find(l => l.cells === n) || { cols: 4 }).cols, rows = Math.ceil(n / cols);
+  const w = $('#gwrap');
+  if (w.clientHeight > w.clientWidth && rows < cols) [cols, rows] = [rows, cols];   // 세로 폰이면 세로로 길게
+  const size = Math.min(w.clientWidth / cols, w.clientHeight / rows);
+  grid.style.gridTemplateColumns = `repeat(${cols},1fr)`;
+  grid.style.width = size * cols + 'px'; grid.style.height = size * rows + 'px';
+}
+addEventListener('resize', () => st && st.board && makeCells(st.board.length));
 function render() {
   if (joining) return;
   if (!my.name) return joinScreen();
@@ -130,6 +143,7 @@ function render() {
   const m = $('#msg'); m.textContent = msg; m.classList.toggle('big', big);
   // 새 판이면 그림을 바꿔요
   const key = st.round + ':' + (st.board ? st.board.join(',') : '');
+  if (st.board) makeCells(st.board.length);
   if (key !== boardKey) {
     boardKey = key; chosen = [];
     cells.forEach((b, i) => { b.firstChild.setAttribute('style', st.board ? iconStyle(st.board[i]) : ''); });
