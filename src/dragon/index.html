@@ -834,7 +834,6 @@ function startHost(V) {
   const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const pick = a => a[Math.floor(rnd() * a.length)];
   const RINGG = new THREE.TorusGeometry(1, 0.13, 10, 40);
-  const cloudBall = new THREE.SphereGeometry(1, 12, 9), cloudMat = new THREE.MeshLambertMaterial({color:0xffffff, emissive:0x8899aa, transparent:true, opacity:0.93});
   const ringStar = (() => {
     const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
     const gr = x.createRadialGradient(64, 64, 4, 64, 64, 60); gr.addColorStop(0, 'rgba(255,245,180,.9)'); gr.addColorStop(1, 'rgba(255,245,180,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
@@ -1502,6 +1501,12 @@ function startHost(V) {
   }
   // 부딪힘: 날개 끝까지 쳐서 물건 밖으로 밀어내요. 부딪히면 1(옆을 스침) 또는 2(앞에서 박음)
   const PRX = 2.2, PRY = 1.0, PRZ = 1.3;
+  // 비켜 갈 쪽 고르기: 가장 가까운 쪽이지만, 길 밖(옆 벽)이나 하늘·땅 밖으로 나가는 쪽은 빼요
+  function escSide(p, pen, x0, x1, y0, y1) {
+    const pc = cxAt(p.z), lim = hwAt(p.z) - 1.6, ok = [x0 > pc - lim, x1 < pc + lim, y0 > YMIN, y1 < YMAX];
+    let k = -1; for (let i = 0; i < 4; i++) if (ok[i] && (k < 0 || pen[i] < pen[k])) k = i;
+    return k < 0 ? pen.indexOf(Math.min(...pen)) : k;
+  }
   function hitObs(p, dt) {
     let hit = 0;
     for (const o of obs) {
@@ -1510,13 +1515,17 @@ function startHost(V) {
         if (p.y > o.y1 + PRY) continue;
         const dx = p.x - o.x, dz = p.z - o.z, R = o.r + PRX;
         if (dx * dx + dz * dz >= R * R) continue;
-        p.x = o.x + (dx >= 0 ? 1 : -1) * Math.sqrt(R * R - dz * dz); p.vx = 0; p.hitDir = dx >= 0 ? 1 : -1; hit = 2; continue;
+        let sg = dx >= 0 ? 1 : -1; const pc = cxAt(p.z), lim = hwAt(p.z) - 1.6; if (Math.abs(o.x + sg * R - pc) > lim) sg = -sg;
+        // 기둥 앞에 닿으면 스르륵 옆으로 돌아가요 (뚫고 지나가지 않게 앞에서 기다리며)
+        if (dz > 0) { p.x += sg * Math.min(Math.abs(o.x + sg * R - p.x), 30 * dt); const ex = p.x - o.x; if (ex * ex < R * R) p.z = o.z + Math.sqrt(R * R - ex * ex); }
+        else p.x = o.x + sg * Math.sqrt(R * R - dz * dz);
+        hit = 2; continue;
       }
       if (p.x < o.x0 - PRX || p.x > o.x1 + PRX || p.y < o.y0 - PRY || p.y > o.y1 + PRY) continue;
       const pen = [p.x - (o.x0 - PRX), o.x1 + PRX - p.x, o.y0 - PRY < YMIN ? 99 : p.y - (o.y0 - PRY), o.y1 + PRY > YMAX ? 99 : o.y1 + PRY - p.y];
-      const side = pen.indexOf(Math.min(...pen)), front = o.zb + PRZ - p.z;
-      if (front < pen[side] && front < 2.5) { p.z = o.zb + PRZ; p.hitDir = side === 0 ? -1 : side === 1 ? 1 : 0; p.hitFront = 1; hit = 2; }
-      else { if (side === 0) p.x -= pen[0]; else if (side === 1) p.x += pen[1]; else if (side === 2) p.y -= pen[2]; else p.y += pen[3]; if (side < 2) p.vx = 0; else p.vy = 0; p.hitDir = side === 0 ? -1 : side === 1 ? 1 : 0; hit = Math.max(hit, 1); }
+      const side = escSide(p, pen, o.x0 - PRX, o.x1 + PRX, o.y0 - PRY, o.y1 + PRY), front = o.zb + PRZ - p.z;
+      if (front < pen[side] && front < 2.5) { p.z = o.zb + PRZ; const k = Math.min(pen[side], 30 * dt); if (side === 0) p.x -= k; else if (side === 1) p.x += k; else if (side === 2) p.y -= k; else p.y += k; hit = 2; }
+      else { if (side === 0) p.x -= pen[0]; else if (side === 1) p.x += pen[1]; else if (side === 2) p.y -= pen[2]; else p.y += pen[3]; hit = Math.max(hit, 1); }
     }
     return hit;
   }
@@ -1882,28 +1891,22 @@ function startHost(V) {
     return [tmpC.getHex(), tmpF.getHex(), st.night ? 1 : nx.night ? b : 0];
   }
   let rankTimer = 0, hudTimer = 0;
-  // 구름에 쏙! 부딪히면 폭신한 구름에 1.5초 갇혀 멈췄다가, 구름이 펑 터지면 다시 날아요
-  function crash(p, dir) {
-    if (p.cloudT > 0 || p.safeT > 0) return;
-    p.cloudT = 1.5; p.speed = 0; p.boostT = 0; p.vx = dir * 2; p.vy = 0;
-    popText(p, '구름에 쏙! ☁️', '#ffffff', 'bump'); puff(p.x, p.y, p.z, '#ffffff', 8, 2.5, 0.6);
-  }
-  // 자동 비켜 날기: 앞에 기둥·벽이 있으면 용이 스스로 살짝 비켜요 (자동차 차선 도움처럼)
+  // 볼링 범퍼처럼: 앞에 기둥·벽·바위가 있으면 용이 스스로 스르륵 비켜 날아요 (멈춤·튕김 없음)
   function assist(p) {
-    let ax = 0, ay = 0; const D = 6 + p.speed * 0.9;
+    let ax = 0, ay = 0; const D = 10 + p.speed * 1.3;
     for (const o of obs) {
       if (o.zb < p.z - D || o.za > p.z + 0.5) continue;
       const w = 1 - Math.max(0, p.z - o.zb) / D;
-      if (o.cyl) { const R = o.r + PRX + 1.2, dx = p.x - o.x; if (Math.abs(dx) < R && p.y < o.y1 + PRY + 0.5) ax += (dx >= 0 ? 1 : -1) * (R - Math.abs(dx)) * w; continue; }
-      const mx = PRX + 1, my = PRY + 0.8;
+      if (o.cyl) { const R = o.r + PRX + 2, dx = p.x - o.x; if (Math.abs(dx) < R && p.y < o.y1 + PRY + 0.5) { let sg = dx >= 0 ? 1 : -1; const pc = cxAt(p.z), lim = hwAt(p.z) - 1.6; if (Math.abs(o.x + sg * R - pc) > lim) sg = -sg; ax += sg * Math.abs(o.x + sg * R - p.x) * w; } continue; }
+      const mx = PRX + 1.8, my = PRY + 1.5;
       if (p.x < o.x0 - mx || p.x > o.x1 + mx || p.y < o.y0 - my || p.y > o.y1 + my) continue;
       const pen = [p.x - (o.x0 - mx), o.x1 + mx - p.x, o.y0 - my < YMIN ? 99 : p.y - (o.y0 - my), o.y1 + my > YMAX ? 99 : o.y1 + my - p.y];
-      const k = pen.indexOf(Math.min(...pen)), m = Math.min(pen[k], 6) * w;
+      const k = escSide(p, pen, o.x0 - mx, o.x1 + mx, o.y0 - my, o.y1 + my), m = Math.min(pen[k], 8) * w;
       if (k === 0) ax -= m; else if (k === 1) ax += m; else if (k === 2) ay -= m; else ay += m;
     }
     const z4 = p.z - 4, pc = cxAt(z4), wall = PWH[pIdx(z4)] > p.y, lim = (wall ? hwAt(z4) - 1.6 : hwAt(z4)) - 2.5, d = Math.abs(p.x - pc) - lim;
     if (wall && d > 0) ax -= Math.sign(p.x - pc) * d;
-    return [clamp(ax, -6, 6), clamp(ay, -6, 6)];
+    return [clamp(ax, -8, 8), clamp(ay, -8, 8)];
   }
   // 카메라가 바위·기둥·다리 속으로 들어가지 않게 바깥으로 살짝 밀어내요
   function camClear(c, ty) {
@@ -1947,24 +1950,23 @@ function startHost(V) {
         if (p.help && !p.bot) [steer, climb] = autoCtl(p, dt, 0.9);
         if (p.help && raceT - p.finT > 40 && !p.target) autoCtl(p, dt, 1);
         if (p.help && raceT - p.finT > 40 && p.target && !p.target.who) { p.x += (p.target.x - p.x) * Math.min(1, dt * 2); p.y += (p.target.y - p.y) * Math.min(1, dt * 2); }
-        p.boostT = Math.max(0, p.boostT - dt); p.bumpT = Math.max(0, p.bumpT - dt); p.safeT = Math.max(0, (p.safeT || 0) - dt);
+        p.boostT = Math.max(0, p.boostT - dt); p.bumpT = Math.max(0, p.bumpT - dt);
         let av = [0, 0]; if (!p.fin && !p.help) av = assist(p);
-        if (p.cloudT > 0) { p.cloudT -= dt; steer = 0; climb = 0; av = [0, 0]; p.speed = 0; if (p.cloudT <= 0) { p.safeT = 1.2; puff(p.x, p.y, p.z, '#ffffff', 10, 4, 0.7); } }
         if (!p.fin) {
-          if (p.z - leadZ > 55 && !(p.cloudT > 0)) { p.z = leadZ + 42; p.speed = VF * stAt(p.z).spd * 1.3; popText(p, '따라잡기!', '#ffd23f', 'ring'); p.boostT = 1; }
+          if (p.z - leadZ > 55) { p.z = leadZ + 42; p.speed = VF * stAt(p.z).spd * 1.3; popText(p, '따라잡기!', '#ffd23f', 'ring'); p.boostT = 1; }
           const catchUp = 1 + Math.min(Math.max(p.z - leadZ, 0) / 80, 0.4);
           // 나라마다 빠르기: 서울은 천천히, 뒤로 갈수록 조금씩 빨라져요
           const sp = VF * stAt(p.z).spd;
-          const vmax = p.cloudT > 0 ? 0 : sp * catchUp * (p.boostT > 0 ? 1.5 : 1) * (p.bumpT > 0 ? 0.8 : 1);
+          const vmax = sp * catchUp * (p.boostT > 0 ? 1.5 : 1) * (p.bumpT > 0 ? 0.8 : 1);
           p.speed += (vmax - p.speed) * Math.min(1, (p.speed > vmax ? 0.8 : 1.6) * dt);
           const pz = p.z; p.z -= p.speed * dt;
           // 바람 골짜기: 옆으로 밀어요
           let wind = 0; for (const w of winds) if (p.z < w.z0 && p.z > w.z1) wind = w.dir * 6;
-          p.vx = (p.vx || 0) + (steer * 15 + wind + av[0] * 5 - (p.vx || 0)) * Math.min(1, dt * 2.5);
+          p.vx = (p.vx || 0) + (steer * 15 + wind + av[0] * 9 - (p.vx || 0)) * Math.min(1, dt * 2.5);
           p.x += p.vx * dt;
           // 꼬불꼬불 길 밖으로는 못 나가요. 벽(절벽·건물)이 있으면 날개가 닿는 순간 쿵!
           const pc = cxAt(p.z), pw = hwAt(p.z), wall = PWH[pIdx(p.z)] > p.y, lim = wall ? pw - 1.6 : pw;
-          if (Math.abs(p.x - pc) > lim) { p.x = pc + Math.sign(p.x - pc) * lim; p.vx = 0; if (wall) { p.hitFront = 0; crash(p, -Math.sign(p.x - pc)); } }
+          if (Math.abs(p.x - pc) > lim) { p.x = pc + Math.sign(p.x - pc) * lim; p.vx = 0; }
           for (const r of rings) {
             if (!p.got.has(r) && pz > r.z && p.z <= r.z && Math.hypot(p.x - r.x, p.y - r.y) < r.r) {
               p.got.add(r);
@@ -1994,15 +1996,15 @@ function startHost(V) {
         if (p.slot < 0) {
           // 날갯짓하면 부드럽게 올라가고, 놓으면 천천히 미끄러지듯 내려와요
           const want = climb > 0 ? climb * 8 : climb < 0 ? climb * 8.5 - 0.25 : -0.25;
-          if (p.cloudT > 0) p.vy *= Math.pow(0.05, dt); else p.vy += (want + av[1] * 4 - p.vy) * Math.min(1, dt * 2.8);
+          p.vy += (want + av[1] * 7 - p.vy) * Math.min(1, dt * 2.8);
           p.y += p.vy * dt;
           if (p.y < YMIN) {
             p.y = YMIN; p.vy = Math.max(p.vy, 0);
             // 구름을 스치면 잠깐 느려져요 (흔들리지는 않아요)
-            if (!p.fin && !(p.cloudT > 0) && p.bumpT <= 0 && raceT - (p.skimT || -9) > 4) { p.skimT = raceT; p.bumpT = 0.7; popText(p, stAt(p.z).skim, '#ffffff', 'bump'); puff(p.x, 0.8, p.z + 1, '#ffffff', 4, 3, 0.8, true); }
+            if (!p.fin && p.bumpT <= 0 && raceT - (p.skimT || -9) > 4) { p.skimT = raceT; p.bumpT = 0.7; popText(p, stAt(p.z).skim, '#ffffff', 'bump'); puff(p.x, 0.8, p.z + 1, '#ffffff', 4, 3, 0.8, true); }
           }
           if (p.y > YMAX) { p.y = YMAX; p.vy = Math.min(0, p.vy); }
-          p.hitFront = 0; if (!p.fin && !(p.safeT > 0) && hitObs(p, dt)) crash(p, p.hitDir || 0);
+          if (!p.fin) hitObs(p, dt);
         }
         p.vis = {climb};
       }
@@ -2090,17 +2092,10 @@ function startHost(V) {
         const bankT = VIEW && p === me && !p.fin ? -clamp(myIn.v, -1, 1) * 0.95 : clamp(-(p.vx || 0) / 12, -1, 1) * 0.85;
         p.bank = (p.bank || 0) + (bankT - (p.bank || 0)) * Math.min(1, dt * (VIEW && p === me ? 6 : 3.5));
         p.pitch = (p.pitch || 0) + (clamp((p.vy || 0) * 0.05, -0.38, 0.38) - (p.pitch || 0)) * sk;
-        // 구름에 갇히면 폭신한 구름 덩어리가 용을 감싸고 몽글몽글, 풀려난 뒤 잠깐은 반짝반짝 (그동안은 안 부딪혀요)
-        if (p.cloudT > 0) {
-          if (!p.cloud) { p.cloud = new THREE.Group(); for (let i = 0; i < 9; i++) { const b = new THREE.Mesh(cloudBall, cloudMat); const a = i * 2.4; b.position.set(Math.cos(a) * 1.9, Math.sin(i * 1.7) * 0.9 + 0.6, Math.sin(a) * 1.4); b.userData.s = 1 + (i % 3) * 0.35; p.cloud.add(b); } p.mesh.add(p.cloud); }
-          const g = Math.min(1, (1.5 - p.cloudT) * 6, p.cloudT * 5 + 0.3);
-          p.cloud.children.forEach((b, i) => b.scale.setScalar(b.userData.s * g * (1 + Math.sin(t * 5 + i) * 0.08)));
-          p.cloud.rotation.y = t * 0.8; p.spin = Math.sin(t * 6) * 0.08;
-        } else { if (p.cloud) { p.mesh.remove(p.cloud); p.cloud = null; } p.spin = 0; }
         // TV 카메라 바로 앞에 붙은 용은 잠깐 숨겨요 (날개가 화면을 덮지 않게)
-        p.mesh.visible = (!(p.safeT > 0) || Math.sin(t * 28) > -0.5) && (VIEW || phase !== 'fly' || camPos.distanceTo(p.mesh.position) > (p.cloudT > 0 ? 11 : 6));
+        p.mesh.visible = VIEW || phase !== 'fly' || camPos.distanceTo(p.mesh.position) > 6;
         const yaw = -Math.atan2(p.vx || 0, Math.max(10, p.speed || VF)) * 1.1;
-        p.mesh.rotation.z = p.bank + (p.spin || 0) + Math.sin(t * 1.6 + p.x) * 0.05; p.mesh.rotation.x = p.pitch + Math.sin(t * 1.3 + p.x) * 0.03; p.mesh.rotation.y = yaw;
+        p.mesh.rotation.z = p.bank + Math.sin(t * 1.6 + p.x) * 0.05; p.mesh.rotation.x = p.pitch + Math.sin(t * 1.3 + p.x) * 0.03; p.mesh.rotation.y = yaw;
         p.mesh.position.y += (p.bodyBob || 0) + Math.sin(t * 1.1 + p.x) * 0.08;
       }
       if (p.boostT > 0 && !lobby) { puff(p.x, p.y + 1.1, p.z + 3.5, Math.random() < 0.5 ? '#fff6c0' : p.color, 1, 0.5, 0.45); if (Math.random() < 0.5) puff(p.x + (Math.random() < 0.5 ? -2.6 : 2.6), p.y + 1.6, p.z + 1.5, '#ffffff', 1, 0.2, 0.25); }
@@ -2121,16 +2116,14 @@ function startHost(V) {
         // 다리·바위 밑을 지날 땐 카메라도 낮춰서 천장 속에 묻히지 않게 해요
         let cy = m0.y + 3.6 - vy * 0.16;
         for (const o of obs) if (!o.cyl && o.y0 > m0.y && o.za < m0.z + 14 && o.zb > m0.z - 2 && m0.x > o.x0 - 1 && m0.x < o.x1 + 1) cy = Math.min(cy, Math.max(m0.y + 0.6, o.y0 - 0.7));
-        const sh = m0.cloudT > 0 && m0.cloudT > 1.3 ? 0.15 : 0;
-        pos = new THREE.Vector3(m0.x - fx * back + (Math.random() - 0.5) * sh, cy + (Math.random() - 0.5) * sh, m0.z - fz * back);
+        pos = new THREE.Vector3(m0.x - fx * back, cy, m0.z - fz * back);
         look = new THREE.Vector3(m0.x + fx * 20, m0.y + 0.6 + vy * 0.55, m0.z + fz * 20);
         camTgt.set(m0.x, m0.y + 1, m0.z);
       }
     } else if (phase === 'lobby') { pos = Q.get('cam') === 'near' ? new THREE.Vector3(-9, 6.5, 13) : Q.get('cam') === 'side' ? new THREE.Vector3(-22, 8, -2) : new THREE.Vector3(0, 12, 34); look = Q.get('cam') === 'side' ? new THREE.Vector3(-8, 6, 4) : new THREE.Vector3(0, 7, 0); focusZ = 0; }
     else if (skyT || (phase === 'done' && firstFin)) { pos = new THREE.Vector3(0, 15, ZF + 54); look = new THREE.Vector3(0, 15, ZF - 6); focusZ = ZF; }
     else {
-      // 구름에 갇힌 용은 빼고 따라가요 (카메라가 구름에 파묻히지 않게)
-      let r = list.filter(p => !p.fin && !(p.cloudT > 0)); if (!r.length) r = list.filter(p => !p.fin); r.sort((a, b) => a.z - b.z);
+      const r = list.filter(p => !p.fin).sort((a, b) => a.z - b.z);
       let lead = 0, tail = 10, ax = 0, ay = 10;
       if (r.length) { lead = r[0].z; tail = r[r.length - 1].z; ax = r.reduce((s, p) => s + p.x, 0) / r.length; ay = r.reduce((s, p) => s + p.y, 0) / r.length; }
       if (phase === 'count') { lead = 0; tail = 20; }
@@ -2205,7 +2198,7 @@ function startHost(V) {
     const a = [];
     for (const p of rosterList) {
       const v = p.vis || {climb:0};
-      const f = (p.boostT > 0 ? 2 : 0) | (p.bumpT > 0 ? 4 : 0) | (p.fin ? 8 : 0) | (p.cloudT > 0 ? 16 : 0);
+      const f = (p.boostT > 0 ? 2 : 0) | (p.bumpT > 0 ? 4 : 0) | (p.fin ? 8 : 0);
       a.push(r2(p.x), r2(p.y), r2(p.z), r2(p.vx || 0), r2(p.vy || 0), f, p.slot, r2(v.climb || 0));
     }
     tellAll({t:'s', T:r2(raceT), p:a, d:doneT ? 1 : 0});
@@ -2252,7 +2245,7 @@ function startHost(V) {
     renderer.render(scene, camera); requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
-  if (Q.has('debug')) window.__dbg = () => ({me:me && [me.x, me.y, me.z, me.fin], ps:[...players.values()].map(p => [p.name, p.x | 0, p.y | 0, p.z | 0, (p.speed || 0) | 0, p.cloudT > 0 ? 1 : 0]), ZF, L, cam:camera.position.toArray(), slots:slots.length, phase});
+  if (Q.has('debug')) window.__dbg = () => ({me:me && [me.x, me.y, me.z, me.fin], ps:[...players.values()].map(p => [p.name, p.x | 0, p.y | 0, p.z | 0, (p.speed || 0) | 0]), ZF, L, cam:camera.position.toArray(), slots:slots.length, phase});
   if (!VIEW) { buildCourse(); openRoom(); drawLobby(); return; }
   return {
     solo(o) {
@@ -2276,7 +2269,7 @@ function startHost(V) {
         const b = i * 8; if (a[b + 7] == null) return;
         p.tx = a[b]; p.ty = a[b + 1]; p.tz = a[b + 2];
         if (p !== me || p.slot >= 0) { p.vx = a[b + 3]; p.vy = a[b + 4]; p.vis = {climb:a[b + 7]}; }
-        const f = a[b + 5]; p.boostT = f & 2 ? 0.2 : 0; p.bumpT = f & 4 ? 0.2 : 0; p.fin = !!(f & 8); if (f & 16) p.cloudT = Math.max(p.cloudT || 0, 0.2); else if (p.cloudT > 0 && p.cloudT < 1) p.cloudT = 0;
+        const f = a[b + 5]; p.boostT = f & 2 ? 0.2 : 0; p.bumpT = f & 4 ? 0.2 : 0; p.fin = !!(f & 8);
         p.speed = p.fin ? 0 : VF * (p.boostT ? 1.75 : 1);
         const sl = a[b + 6];
         if (sl >= 0 && slots[sl] && slots[sl].who !== p) { slots[sl].who = p; slots[sl].pulse = 1; slots[sl].s.material = new THREE.SpriteMaterial({map:litStar(p.color), transparent:true, depthWrite:false}); }
