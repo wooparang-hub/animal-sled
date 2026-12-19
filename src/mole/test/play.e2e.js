@@ -1,7 +1,7 @@
-// NODE_PATH=$(npm root -g) node mole/test/play.e2e.js  (도우미 21명 + 폰 3개로 한 게임을 끝까지)
+// NODE_PATH=$(npm root -g) node src/mole/test/play.e2e.js  (도우미 21명 + 폰 3개로 한 게임을 끝까지)
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path'), assert = require('assert');
-const ROOT = path.resolve(__dirname, '../..'), OUT = require('os').tmpdir() + '/mole-';
+const ROOT = path.resolve(__dirname, '../../..'), OUT = require('os').tmpdir() + '/mole-';
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 1280, height: 720 } });
@@ -24,6 +24,14 @@ const ROOT = path.resolve(__dirname, '../..'), OUT = require('os').tmpdir() + '/
   }
   await tv.evaluate(() => addBots(21)); await tv.bringToFront(); await tv.waitForTimeout(700);
   await tv.screenshot({ path: OUT + 'lobby.png' });
+  for (const [width, height] of [[360, 560], [390, 300], [780, 360], [820, 1180], [1180, 820]]) {
+    const c = await b.newContext({ viewport: { width, height } }), f = await c.newPage();
+    await f.route('**/*', r => r.request().url().includes('phone.html') ? r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'mole/phone.html')), contentType: 'text/html; charset=utf-8' }) : r.abort());
+    await f.goto('http://game.test/mole/phone.html?room=1&local');
+    const [bottom, hit] = await f.evaluate(() => { const r = document.querySelector('#enter').getBoundingClientRect(); return [r.bottom, document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.id]; });
+    assert.ok(bottom <= height && hit === 'enter', `들어가기 버튼이 안 보임 ${width}x${height}`);
+    await f.screenshot({ path: OUT + 'join' + width + '.png' }); await c.close();
+  }
   const all = () => tv.evaluate(() => ({ ph: G.ph, round: G.round, live: adm.filter(inGame).length, kind: R && R.kind, fr: performance.now() }));
   const t0 = Date.now(); await tv.click('#bStart');
   const me = pg => pg.evaluate(() => document.querySelector('#msg').innerText.replace(/\s+/g, ' ') + ' / ' + document.body.className);

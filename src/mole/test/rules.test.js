@@ -1,4 +1,4 @@
-// node mole/test/rules.test.js
+// node src/mole/test/rules.test.js
 const A = require('assert');
 const R = require('../rules.js');
 const mid = () => 0.5;
