@@ -4699,7 +4699,7 @@ let H = null;
 // 길: 출발선(START) → 귀신 앞 줄(CUT_Z). t: 0=출발, 1=귀신 앞
 const START = 24, CUT_Z = 2.6, NARROW = .45;
 const VMAX = .075, ACC = .14, FR = .45, RUN = .16, RUN_AUTO = .07, MOVED = .004, GRACE = 450;
-const STEP = 3.4, REACH = 1.8;
+const STEP = 2.8, REACH = 1.8; // 열심히 도망친 아이는 5걸음에 딱 아슬아슬하게 안 닿아요
 const PHRASE = '무궁화 꽃이 피었습니다';
 
 function startHost() {
@@ -5226,14 +5226,15 @@ const CMDS = {sit:['앉았습니다', '🙇 앉기'], hands:['만세를 부릅�
 function startGame() {
   if (!H.players.size) return; initAudio(); loadVoices(); clearTimers(); $('#rank').hidden = true;
   for (const p of H.players.values()) Object.assign(p, {cuts:0, caughtN:0, saves:0, items:0, stars:0});
-  H.round = 0; H.gi = 0; H.fails = 0; H.won = false; H.phase = 'play'; renderCtrl(); nextRound();
+  H.round = 0; H.gi = 0; H.fails = 0; H.sealed = new Set(); H.won = false; H.phase = 'play'; renderCtrl(); nextRound();
 }
 function resetPlayers() { for (const p of H.players.values()) Object.assign(p, {t:0, v:0, chain:-1, out:false, shield:false, safeT:0, pose:'', ans:'', taps:0, x:null, sx:0, on:p.bot ? false : p.on}); H.chain = []; }
 function nextRound() {
-  if (H.round && !H.won) H.fails++; H.won = false; // 봉인 못 하면 같은 귀신이 다시 와요
+  if (H.round && !H.won) H.gi++; H.won = false; // 봉인을 못 해도 다음 귀신 판으로! 못 봉인한 귀신은 남아서 같이 레이저를 쏴요
+  if (H.gi >= 5) { endGame(); return; }
   clearTimers(); H.round++; H.stage = H.gi + 1; resetPlayers(); H.gTarget = null; H.reachRing.visible = false; H.cmd = null; H.twist = false;
   if (H.cur !== H.gi) { H.cur = H.gi; H.ghost = H.ghosts[H.cur]; H.gPos.copy(H.ghost.position).setY(0); } else H.gPos.set(0, 0, 0); // 다음 귀신이 가운데로 걸어 나와요
-  H.stepMax = H.fails >= 2 ? 4 : 5; H.steps = H.stepMax; H.sealT = 0; sealClean(); foot(H.stepMax, H.steps, true);
+  H.stepMax = 5; H.steps = H.stepMax; H.sealT = 0; sealClean(); foot(H.stepMax, H.steps, true);
   H.boss = H.stage === 5; setBoss(H.boss); for (const p of H.players.values()) p.x = laneX(p); makeBoxes(H.stage === 4); makeMission('charm');
   H.gFaceT = 0; setMode('ready'); banner(-1); cap((H.fails >= 2 ? '부적이 조금만 있어도 봉인돼요! ' : '') + `이번 귀신은 ${H.steps}걸음! ` + STAGE_HINT[H.stage]); big(STAGE_TXT[H.stage]); $('#score').textContent = STAGE_TXT[H.stage];
   if (H.boss) later(900, () => { speak('boss') || sfx.laugh(); H.shake = .6; });
@@ -5394,7 +5395,7 @@ function setBoss(on) {
 const ZAP_SP = [1.25, 1.7, 1.05, 2.0, 1.45], ZAP_PH = [-Math.PI / 2, 0, Math.PI / 2, Math.PI, Math.PI / 4];
 const zapOrigin = i => i === H.cur ? H.gPos : H.ghosts[i].position;
 // 레이저 수 = 판 번호 (1판 1개 … 5판 5개). 남은 귀신이 술래부터 차례로 하나씩 나눠 가져요
-const zappers = () => { const left = H.ghosts.map((g, i) => i).filter(i => i >= H.cur && H.ghosts[i].visible); if (!left.length) return []; return Array.from({length:H.stage || 1}, (_, k) => left[k % left.length]); };
+const zappers = () => { const left = H.ghosts.map((g, i) => i).filter(i => !(H.sealed && H.sealed.has(i))); if (!left.length) return []; return Array.from({length:H.stage || 1}, (_, k) => left[k % left.length]); };
 // 레이저 빠르기는 모든 판이 같아요 (대신 판마다 레이저 수가 늘어요)
 const ZAP_K = [1, .8, .8, .8, .8, .8], ZAP_WAIT = [900, 1000, 1000, 1000, 1000, 1000]; // 돌아본 뒤 레이저가 진짜로 잡기 시작할 때까지(ms)
 const zapAng = (k, tn) => Math.sin((tn - H.look0) / 1000 * ZAP_SP[k] * ZAP_K[H.stage || 1] + ZAP_PH[k]) * .62;
@@ -5436,10 +5437,10 @@ function missionItem(f, p) {
 }
 // 🫙 봉인: 세 걸음 대결에서 아무도 안 잡히면! 부적이 날아가 붙고, 귀신이 항아리 속으로 빙글빙글
 function seal() {
-  H.mDone = true; H.won = true; H.gi++; H.fails = 0;
+  H.mDone = true; H.won = true; H.sealed.add(H.cur); H.gi++; H.fails = 0;
   clearTimers(); H.cmd = null; H.duck = false; H.sealT = now(); sealStart(); sfx.win(); later(1200, () => sfx.spook()); later(2900, () => { sfx.poof(); sfx.step(); H.shake = .4; }); setMode('stop'); banner(-1); foot(0); big('');
   for (const q of H.players.values()) q.pose = 'jump';
-  if (H.gi >= 5) { later(3600, () => { big('🎉 모두 봉인!'); cap('귀신 5명을 모두 봉인했어요! 우리 반 승리!'); sfx.win(); }); later(7500, () => { for (const q of H.players.values()) q.pose = ''; endGame(); }); return; }
+  if (H.gi >= 5) { const all = H.sealed.size >= 5; later(3600, () => { big(all ? '🎉 모두 봉인!' : '🎉 대왕 봉인!'); cap(''); sfx.win(); }); later(7500, () => { for (const q of H.players.values()) q.pose = ''; endGame(); }); return; }
   later(4600, () => { big(''); for (const q of H.players.values()) q.pose = ''; nextRound(); });
 }
 // 봉인 장면 준비: 마당 곳곳에서 부적이 날아오고, 땅에서 항아리가 솟아요
@@ -5484,14 +5485,14 @@ function openBox(b, p) {
 function endGame() {
   clearTimers(); H.cmd = null; foot(0); H.phase = 'win'; setMode('idle'); banner(-1); big(''); cap(''); H.gFaceT = 0; sfx.win(); renderCtrl(); syncAll(true);
   const ps = list().sort((a, b) => a.caughtN - b.caughtN || (b.stars || 0) - (a.stars || 0) || b.cuts - a.cuts || b.saves - a.saves);
-  const r = $('#rank'); r.textContent = ''; const h = document.createElement('h2'); h.textContent = (H.gi >= 5 ? '🎉 귀신 5명 모두 봉인! 우리 반 승리!' : `🔒 우리 반이 봉인한 귀신 ${H.gi || 0}/5`) + '  ·  👻 안 잡힌 순위'; const ol = document.createElement('ol');
+  const r = $('#rank'); r.textContent = ''; const h = document.createElement('h2'); const sn = H.sealed ? H.sealed.size : 0; h.textContent = (sn >= 5 ? '🎉 귀신 5명 모두 봉인! 우리 반 승리!' : `🔒 우리 반이 봉인한 귀신 ${sn}/5`) + '  ·  👻 안 잡힌 순위'; const ol = document.createElement('ol');
   ps.slice(0, 10).forEach((p, i) => { const li = document.createElement('li'); const b = document.createElement('b'); b.textContent = ['🥇', '🥈', '🥉'][i] || i + 1 + '등';
     const s = document.createElement('span'); s.textContent = p.name; const sm = document.createElement('small'); sm.textContent = `잡힘 ${p.caughtN} · 부적 ${p.stars || 0} · 끊기 ${p.cuts}`; li.append(b, s, sm); ol.append(li); });
   r.append(h, ol); r.hidden = false;
 }
 function backToLobby() { clearTimers(); foot(0); humOff(); H.phase = 'lobby'; setMode('idle'); banner(-1); big(''); cap(''); $('#rank').hidden = true;
   for (const p of [...H.players.values()]) if (!p.online && !p.bot) removePlayer(p.pid);
-  resetPlayers(); H.cmd = null; H.boss = false; setBoss(false); makeBoxes(false); makeMission(null); H.sealT = 0; sealClean(); H.gi = 0; H.cur = 0; H.ghost = H.ghosts[0]; H.gPos.set(0, 0, 0); H.gFaceT = 0; H.reachRing.visible = false; renderCtrl(); renderLobby(); syncAll(true); }
+  resetPlayers(); H.cmd = null; H.boss = false; setBoss(false); makeBoxes(false); makeMission(null); H.sealT = 0; sealClean(); H.gi = 0; H.sealed = new Set(); H.cur = 0; H.ghost = H.ghosts[0]; H.gPos.set(0, 0, 0); H.gFaceT = 0; H.reachRing.visible = false; renderCtrl(); renderLobby(); syncAll(true); }
 function addBots(k) {
   const names = ['하은', '도윤', '서아', '시우', '지호', '하린', '준우', '수아', '은우', '예린'];
   for (let i = 0; i < k && H.players.size < MAXP; i++) { const n = H.botN++; addPlayer({pid:'bot' + n, bot:true, name:names[n % names.length], ch:randLook()}); }
@@ -5610,9 +5611,10 @@ function render(dt, tn) {
     if (u.spin) { u.spin.rotation.y = t * 2 + f.mesh.position.x; u.spin.position.y = f.got ? 1 + (tn - f.got) / 250 : 1 + Math.sin(t * 3 + f.mesh.position.z) * .15; f.mesh.visible = !f.got || tn - f.got < 700; }
   }
   // 봉인되면 귀신이 부들부들 떨며 노랗게 굳어요
-  H.ghosts.forEach((g, i) => { g.visible = i >= H.cur; if (g === G || i < H.cur) return; const pk = H.peek && H.peek.i === i; g.rotation.y = pk ? lerp(g.rotation.y, 0, Math.min(1, dt * 14)) : G.rotation.y; g.position.y = .25 + Math.sin(t * 2 + i * 1.3) * .08; g.userData.glow.intensity = pk ? 3 + Math.sin(t * 20) * .6 : G.userData.glow.intensity;
+  const sealedS = H.sealed || new Set(), waitL = H.ghosts.map((g, i) => i).filter(i => i !== H.cur && !sealedS.has(i));
+  H.ghosts.forEach((g, i) => { g.visible = !sealedS.has(i) || i === H.cur; if (g === G || sealedS.has(i)) return; const pk = H.peek && H.peek.i === i; g.rotation.y = pk ? lerp(g.rotation.y, 0, Math.min(1, dt * 14)) : G.rotation.y; g.position.y = .25 + Math.sin(t * 2 + i * 1.3) * .08; g.userData.glow.intensity = pk ? 3 + Math.sin(t * 20) * .6 : G.userData.glow.intensity;
     g.userData.eyes.forEach(e => e.scale.setScalar(pk ? 1.6 : 1)); g.userData.arms.forEach(a => { a.rotation.x = pk ? -1.1 : -.1; });
-    g.position.x = lerp(g.position.x, SLOT[i - H.cur], Math.min(1, dt * 2)); g.position.z = lerp(g.position.z, -1, Math.min(1, dt * 2)); g.scale.setScalar(lerp(g.scale.x, 1.3, Math.min(1, dt * 2))); });
+    g.position.x = lerp(g.position.x, SLOT[waitL.indexOf(i) + 1], Math.min(1, dt * 2)); g.position.z = lerp(g.position.z, -1, Math.min(1, dt * 2)); g.scale.setScalar(lerp(g.scale.x, 1.3, Math.min(1, dt * 2))); });
   if (H.sealT) { const u = tn - H.sealT, k = Math.min(1, u / 1200), sm = x => x * x * (3 - 2 * x);
     // ① 0~1.2초: 부적이 날아와 몸에 착착 붙고, 귀신이 몸부림쳐요
     G.rotation.y = 0; G.position.x += Math.sin(tn / 25) * .09 * (u < 1600 ? 1 : 0); G.userData.dress.forEach(m => m.emissive.setRGB(.5 * k, .4 * k, .05 * k)); G.userData.glow.intensity = .2;
