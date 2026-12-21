@@ -532,7 +532,7 @@ function update(dt, rdt) {
   H.t += dt;
   for (const p of H.players.values()) p.hop += rdt * 9;
   if (H.phase === 'fight' || H.phase === 'slow') {
-    if (H.t > 4) H.R = Math.max(1.25, H.R - (.06 + .004 * (H.t - 4)) * dt);   // 시간이 갈수록 더 빨리 좁아져요
+    if (H.t > 2) H.R = Math.max(1.25, H.R - (.12 + .006 * (H.t - 2)) * dt);   // 시간이 갈수록 더 빨리 좁아져요
   }
   const moving = H.phase === 'fight' || H.phase === 'slow' || H.phase === 'win';
   const alive = moving ? aliveList() : [];
@@ -593,10 +593,14 @@ function render3d(dt) {
   const al = aliveList(); let tgt, dist;
   if (H.focus) { tgt = V.set(H.focus.x, Math.max(-8, H.focus.y) + .8, H.focus.z); dist = H.phase === 'win' ? 7 : 9; }
   else if (H.duel && al.length === 2 && H.phase === 'fight') { tgt = V.set((al[0].x + al[1].x) / 2, .6, (al[0].z + al[1].z) / 2); dist = 7 + Math.hypot(al[0].x - al[1].x, al[0].z - al[1].z) * .9; }
-  else { tgt = V.set(0, 0, 0); dist = Math.max(H.R, 6) * 2.3 + 4; }
+  else { tgt = V.set(0, 0, 0); dist = Math.max(H.R0, 6) * 2.3 + 4; }
   const want = V2.set(tgt.x, tgt.y + dist * .72, tgt.z + dist * .78), k = 1 - Math.exp(-2.5 * dt);
   R.cam.p.lerp(want, k); R.cam.t.lerp(tgt, k);
   R.camera.position.copy(R.cam.p); R.camera.lookAt(R.cam.t);
+  if (R.startR !== H.R0) { R.startR = H.R0; if (R.start) R.scene.remove(R.start);
+    R.start = new THREE.Mesh(new THREE.RingGeometry(H.R0 - .08, H.R0 + .08, 128), new THREE.MeshBasicMaterial({color:0x3ad7ff, transparent:true, opacity:.35, side:THREE.DoubleSide, depthWrite:false}));
+    R.start.rotation.x = -Math.PI / 2; R.start.position.y = -.05; R.scene.add(R.start); }
+  R.start.visible = H.phase !== 'lobby' && H.R < H.R0 - .2;
   R.edgeMat.color.setHSL(.97, 1, .6 + Math.sin(H.t * 6) * .08 * (H.phase === 'fight' ? 1 : 0));
   R.renderer.render(R.scene, R.camera);
 }
