@@ -5314,9 +5314,9 @@ function command() {
       for (const p of H.players.values()) { p.ans = ''; p.taps = 0; p.pose = ''; }
       H.cmd = {k, t0:now()}; H.gFaceT = 0; H.look0 = now(); H.shake = .3; sfx.turn(); big(CMDS[k][1] + '!', true);
       setMode('cmd'); cap(k === 'dance' ? '💃 춤 버튼을 마구 눌러요!' : '폰에서 ' + CMDS[k][1] + ' 버튼을 눌러요!');
-      later(k === 'dance' ? 3200 : 2200, () => {
+      later(k === 'dance' ? 4200 : 2600, () => { // 폰까지 전달되는 시간을 넉넉히 줘요
         if (H.phase !== 'play' || H.mode !== 'cmd') return;
-        const fail = free().filter(p => k === 'dance' ? p.taps < 6 : p.ans !== k);
+        const fail = free().filter(p => k === 'dance' ? p.taps < 3 : p.ans !== k); // 춤은 세 번만 눌러도 성공
         big(fail.length ? '틀린 친구 잡았다!' : '모두 성공!', !!fail.length); H.cmd = null;
         for (const p of fail) caught(p, k === 'dance' ? '춤을 안 췄다!' : p.ans ? '땡! 틀렸다!' : '늦었다!');
         if (H.phase === 'play' && H.mode === 'cmd') { setMode('look'); H.look0 = now() - GRACE; later(1600, () => { big(''); for (const p of H.players.values()) p.pose = ''; count(); }); }
@@ -5848,7 +5848,8 @@ function showPoses(ck, an) {
   if (poseK !== ck) { poseK = ck; box.textContent = '';
     const ks = ck === 'dance' ? ['dance'] : ['sit', 'hands', 'jump'].sort(() => Math.random() - .5);
     for (const k of ks) { const b = document.createElement('button'); b.dataset.k = k; b.textContent = {sit:'🙇 앉기', hands:'🙌 만세', jump:'🦘 점프', dance:'💃 춤춰!'}[k]; if (k === 'dance') b.className = 'dance';
-      b.onclick = () => { if (P && P.net) P.net.send({t:'pose', k}); if (k !== 'dance') b.classList.add('on'); else { b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 90); } }; box.append(b); } }
+      b.style.touchAction = 'none'; b.addEventListener('contextmenu', e => e.preventDefault());
+      b.onpointerdown = e => { e.preventDefault(); if (P && P.net) P.net.send({t:'pose', k}); try { navigator.vibrate && navigator.vibrate(30); } catch (_) {} if (k !== 'dance') b.classList.add('on'); else { b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 90); } }; box.append(b); } }
   for (const b of box.children) if (b.dataset.k !== 'dance') b.classList.toggle('on', b.dataset.k === an);
 }
 addEventListener('blur', () => { setOn(false); setSx(0); });
