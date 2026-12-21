@@ -5346,7 +5346,7 @@ function caught(p, why) {
   if (!free().length) { clearTimers(); setMode('stop'); banner(-1); big('모두 꼬마 귀신이 됐다!', true); sfx.laugh(); later(2600, () => { big(''); nextRound(); }); }
 }
 // 꼬마 귀신의 "우르르!": 앞서가는 친구 하나를 깜짝 놀라게 해서 뒤로 밀어요 (귀신이 말할 때만)
-function spook(p) {
+function spook(p) { return; // 우르르 방해는 없앴어요 (진행이 막혀서)
   const tn = now(); if (p.chain < 0 || tn < (p.spookT || 0) || !(H.mode === 'count' || H.mode === 'sleep')) return;
   const fs = free().filter(q => q.t > .12).sort((a, b) => b.t - a.t).slice(0, 3); if (!fs.length) return;
   const q = pick(fs); p.spookT = tn + 4000; p.hopT = tn; q.t = Math.max(0, q.t - .07); q.v = 0; q.safeT = tn + 900;
@@ -5555,7 +5555,7 @@ function update(dt, tn) {
   if (tn - H.lastSync > 100) { H.lastSync = tn; syncAll(); }
 }
 function botThink(p, tn) {
-  if (p.chain >= 0 && H.phase === 'play' && (H.mode === 'count' || H.mode === 'sleep') && tn >= (p.spookT || 0) && Math.random() < .004) spook(p);
+  
   if (p.chain >= 0 || p.out || H.phase !== 'play') { p.on = false; return; }
   if (H.mode === 'cmd' && H.cmd) { p.on = false; if (!p.cmdT) p.cmdT = tn + rnd(300, 1700); if (tn > p.cmdT) { const ok = Math.random() < .85; if (H.cmd.k === 'dance') { if (ok) { p.taps = 8; p.pose = 'dance'; } } else if (!p.ans) pose(p, ok ? H.cmd.k : pick(['sit', 'hands', 'jump'])); } return; }
   p.cmdT = 0;
@@ -5795,7 +5795,7 @@ function onState(m) {
   const canWalk = play && !m.ch && !m.out && !m.cut && !showDuck && (md === 'count' || md === 'look' || md === 'run' || md === 'sleep');
   $('#duckBtn').hidden = !showDuck; if (!showDuck && P.duck) setDuck(false);
   showPoses(play && md === 'cmd' && !m.ch && !m.out ? m.ck : '', m.an);
-  const sb = $('#spookBtn'); sb.hidden = !(play && m.ch && (md === 'count' || md === 'sleep')); sb.disabled = !m.sp;
+  $('#spookBtn').hidden = true;
   $('#walkBtn').hidden = !canWalk; $('#sideRow').hidden = !canWalk; $('#cutBtn').hidden = !(play && m.cut);
   $('#walkIco').textContent = md === 'run' ? '🏃' : '👣'; $('#walkTxt').textContent = md === 'run' ? '꾹! 더 빨리 도망' : '꾹 누르고 걷기';
   if (!canWalk && (P.on || P.sx)) { setOn(false); setSx(0); }
@@ -5803,7 +5803,7 @@ function onState(m) {
   else if (m.ph === 'win') setStatus('끝! 큰 화면을 봐요', `잡힘 ${m.cn}번 · 끊기 ${m.cuts}번`);
   else if (m.out) setStatus('으악! 귀신 손에 닿았어요', '다음 판을 기다려요');
   else if (m.cut) setStatus('귀신 앞에 도착!', '끊어! 버튼을 눌러요');
-  else if (m.ch && (md === 'count' || md === 'sleep')) setStatus('나는 꼬마 귀신! 👻', '우르르! 를 눌러 친구를 놀래 줘요');
+  
   else if (m.ch) setStatus('나는 꼬마 귀신! 👻', '친구가 "끊어!" 하면 풀려나요');
   else if (md === 'ready') setStatus(['', '1판', '2판 🥱 졸린 귀신', '3판 💃 따라 하기', '4판 🎁 보물 상자', '5판 👹 대왕 귀신'][m.st] || '준비~', '곧 시작해요');
   else if (md === 'sleep') setStatus('귀신이 졸아요! 🥱', '지금 꾹 눌러 마구 달려요!');
