@@ -102,6 +102,25 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--gold);outline-o
 .act.on{transform:translateY(7px);box-shadow:0 2px 0 var(--ink);filter:brightness(.92)}
 #retryBtn{position:absolute;left:50%;bottom:30px;transform:translateX(-50%)}
 @media(max-width:760px){#lobby{width:min(270px,50vw);padding:12px}#bigCode{font-size:34px}}
+/* 노래 넣기 */
+#music{position:absolute;top:16px;right:16px;width:min(300px,30vw);background:rgba(12,44,74,.93);border:3px solid #3ab8d8;border-radius:24px;padding:14px;display:grid;gap:10px}
+#music h2{margin:0;font-size:22px;text-align:center}
+.song{display:flex;gap:6px;align-items:stretch}
+.song label{flex:1;background:#fff;color:var(--ink);border-radius:14px;padding:8px 12px;cursor:pointer;line-height:1.2}
+.song label b{display:block;font-weight:400;font-size:18px}
+.song label span{display:block;font-size:14px;opacity:.75;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.song input{position:absolute;opacity:0;width:1px;height:1px}
+.song button{width:44px;border-radius:14px;background:#2f86b0;font-size:18px}
+/* 폰: 앙! 이빨이 화면을 덮어요 */
+#jaw{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:5}
+#jaw i{position:absolute;left:-5%;right:-5%;height:58%;background:#5a0c1c;transition:transform .16s ease-in}
+#jaw i::after{content:'';position:absolute;left:0;right:0;height:90px}
+#jaw .t{top:0;transform:translateY(-140%)}#jaw .t::after{top:calc(100% - 2px);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 90' preserveAspectRatio='none'%3E%3Cpath d='M0 0H60Q50 50 30 88Q10 50 0 0Z' fill='%23fff' stroke='%23c8d8e0' stroke-width='2'/%3E%3C/svg%3E") 0 0/60px 90px}
+#jaw .b{bottom:0;transform:translateY(140%)}#jaw .b::after{bottom:calc(100% - 2px);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 90' preserveAspectRatio='none'%3E%3Cpath d='M0 90H60Q50 40 30 2Q10 40 0 90Z' fill='%23fff' stroke='%23c8d8e0' stroke-width='2'/%3E%3C/svg%3E") 30px 0/60px 90px}
+#jaw.on .t,#jaw.on .b{transform:none}
+#jaw b{position:absolute;inset:0;display:grid;place-items:center;font:400 clamp(60px,20vw,110px) "Black Han Sans",Jua;color:#ffd34a;opacity:0;transition:opacity .1s .15s}
+#jaw.on b{opacity:1}
+#air{font-size:clamp(20px,6vw,30px);line-height:1;letter-spacing:1px;margin-bottom:8px}
 </style>
 </head>
 <body>
@@ -131,6 +150,11 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--gold);outline-o
     <div style="margin-top:10px">들어온 친구 <b id="pcount">0</b>명</div>
     <div id="plist"></div>
   </div>
+  <div id="music">
+    <h2>🎵 노래 넣기</h2>
+    <div class="song"><label><b>🏖️ 평소 노래</b><span></span><input type="file" accept="audio/*"></label><button aria-label="들어 보기">▶</button><button aria-label="빼기">✕</button></div>
+    <div class="song"><label><b>🦈 상어 올 때 노래</b><span></span><input type="file" accept="audio/*"></label><button aria-label="들어 보기">▶</button><button aria-label="빼기">✕</button></div>
+  </div>
   <div id="bar">
     <div id="roomTag">방 <b id="codeTag">----</b></div>
     <div id="roundTag"></div>
@@ -157,10 +181,11 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--gold);outline-o
 <section id="play" class="view" hidden>
   <canvas id="view"></canvas>
   <div id="danger"></div>
+  <div id="jaw"><i class="t"></i><i class="b"></i><b>꿀꺽!</b></div>
   <div id="status"><i id="myDot"></i><span id="stTxt">연결하는 중…</span></div>
   <div id="ctl">
   <div id="stick"><div class="base"></div><div id="knob">🏊</div><div class="hint">밀어서 헤엄치기</div></div>
-  <button class="act" id="jumpBtn"><b>🤿</b>잠수!</button>
+  <button class="act" id="jumpBtn"><b>🤿</b><span>잠수!</span></button>
   </div>
   <button class="btn" id="retryBtn" hidden>다시 연결하기</button>
 </section>
@@ -251,11 +276,12 @@ function makeShark(col, boss) {
   const P3 = g.attributes.position, cs = []; for (let i = 0; i < P3.count; i++) { const y = P3.getY(i), r = Math.hypot(P3.getX(i), y) || 1, k = clamp((y / r + .28) * 7, 0, 1); cs.push(.9 + (c.r - .9) * k, .95 + (c.g - .95) * k, .97 + (c.b - .97) * k); }
   g.setAttribute('color', new THREE.Float32BufferAttribute(cs, 3)); const b = live(new THREE.Mesh(g, new THREE.MeshStandardMaterial({vertexColors:true, roughness:.38, side:THREE.DoubleSide}))); b.castShadow = true; inner.add(b);
   const add = (...a) => { const m = mesh(...a); inner.add(m); return m; };
-  add(DORS, body, 0, .72, -.1); for (const s of [-1, 1]) { const f = add(SIDE, body, s * .6, -.28, -.35); f.rotation.z = -s * 1.95; f.scale.setScalar(.95); }
-  add(SPH, red, 0, -.27, -1.22, .43, .24, .56); for (let i = -4; i <= 4; i++) { const a = i * .3, t = add(CONE, tooth, Math.sin(a) * .42, -.4, -1.22 - Math.cos(a) * .52, .07, .2, .07); t.rotation.x = Math.PI; }
-  for (const s of [-1, 1]) { const big = boss ? .13 : .2; add(SPH, white, s * .47, .3, -1.3, big, big, big); add(SPH, black, s * (.47 + big * .55), .32, -1.3 - big * .6, big * .52); for (let i = 0; i < 3; i++) add(BOX, MAT('#22303c'), s * .795, .02, -.62 + i * .16, .03, .34, .035).rotation.x = .25;
+  add(DORS, body, 0, boss ? .7 : .72, -.1, boss ? 1.15 : 1); for (const s of [-1, 1]) { const f = add(SIDE, body, s * .6, -.28, -.35); f.rotation.z = -s * 1.95; f.scale.setScalar(.95); }
+  add(SPH, red, 0, -.27, -1.22, .43, .24, .56); for (let i = -4; i <= 4; i++) { const a = i * .3, t = add(CONE, tooth, Math.sin(a) * .42, boss ? -.46 : -.4, -1.22 - Math.cos(a) * .52, boss ? .08 : .07, boss ? .34 : .2, .07); t.rotation.x = Math.PI; }
+  for (const s of [-1, 1]) { const big = boss ? .13 : .2; add(SPH, boss ? GLOW('#ffd21e') : white, s * .47, .3, -1.3, big, big * (boss ? .8 : 1), big); add(SPH, black, s * (.47 + big * .55), .32, -1.3 - big * .6, big * .52); for (let i = 0; i < 3; i++) add(BOX, MAT('#22303c'), s * .795, .02, -.62 + i * .16, .03, .34, .035).rotation.x = .25;
     const br = add(BOX, boss ? black : body, s * .46, .3 + big * 1.05, -1.36, .34, .07, .12); br.rotation.set(0, 0, s * (boss ? .5 : .2)); }
-  const jaw = live(new THREE.Group()); jaw.position.set(0, -.3, -.8); jaw.add(mesh(SPH, white, 0, -.1, -.42, .42, .15, .6), mesh(SPH, red, 0, -.02, -.42, .35, .11, .5)); for (let i = -4; i <= 4; i++) { const a = i * .3; jaw.add(mesh(CONE, tooth, Math.sin(a) * .36, .08, -.42 - Math.cos(a) * .5, .06, .17, .06)); } bake(jaw); inner.add(jaw);
+  if (boss) { const scar = MAT('#e8a0a0', {roughness:.6}); for (const [x, y, z, l, t] of [[.5, .12, -1.02, .6, .5], [.62, .32, -.72, .75, -.3], [-.46, .42, -.95, .55, .7], [-.66, .3, .1, .8, .25]]) { const k = add(BOX, scar, x * 1.08, y, z, .05, .05, l); k.rotation.x = t; for (const o of [-.2, 0, .2]) add(BOX, scar, x * 1.1, y - Math.sin(t) * o * -1, z + o, .05, .17, .035).rotation.x = t; } }
+  const jaw = live(new THREE.Group()); jaw.position.set(0, -.3, -.8); jaw.add(mesh(SPH, white, 0, -.1, -.42, .42, .15, .6), mesh(SPH, red, 0, -.02, -.42, .35, .11, .5)); for (let i = -4; i <= 4; i++) { const a = i * .3; jaw.add(mesh(CONE, tooth, Math.sin(a) * .36, .08 + (boss ? .05 : 0), -.42 - Math.cos(a) * .5, .06, boss ? .3 : .17, .06)); } bake(jaw); inner.add(jaw);
   const tail = live(new THREE.Group()); tail.position.set(0, 0, 1.55); tail.add(mesh(TAILF, body, 0, .02, .2), mesh(TAILF, body, 0, -.02, .2, .8, -.72, .8)); for (const m of tail.children) m.material = MAT(col, {roughness:.42, side:THREE.DoubleSide}); bake(tail); inner.add(tail);
   bake(inner); return {obj, inner, jaw, tail, body:b};
 }
@@ -278,19 +304,25 @@ function drawEnt(E, e, dt, ks) {
     if ((e.f & 2) && !(E.f & 2)) splash(e.x, e.z, 12 * Math.min(2, e.size), 4); if (!(e.f & 2) && (E.f & 2)) splash(e.x, e.z, 20 * Math.min(2, e.size), 5);
     if ((e.f & 1) && Math.random() < dt * 20) splash(e.x + rnd(-1, 1), e.z + rnd(-1, 1), 2, 1.6);
     if (sp > 2 && Math.random() < dt * 9) splash(e.x + Math.sin(e.a) * 1.6 * e.size, e.z + Math.cos(e.a) * 1.6 * e.size, 1, 1.4);
-    poseShark(E.S, e.f, sp, E.ph, e.y, dt); const k = e.size * (E.boss ? 1 : ks); E.S.obj.scale.setScalar(k); E.g.position.set(e.x, e.y - (e.f & 32 ? .1 : .42) * k + wv * .6, e.z); if (e.f & 32 && Math.random() < dt * 30) splash(e.x + rnd(-1, 1) * k, e.z + rnd(-1, 1) * k, 2, 2.5);
+    poseShark(E.S, e.f, sp, E.ph, e.y, dt); const k = e.size * (E.boss ? 1 : ks); E.S.obj.scale.setScalar(k); // 평소엔 지느러미만 물 위로, 물 때는 온몸이 불쑥
+    const dep = e.f & 32 ? .1 : e.f & 2 ? .2 : e.f & 5 ? .5 : E.boss ? 1.02 : e.st === 4 && E.mine ? .5 : .62; E.dep = E.dep === undefined ? dep : E.dep + (dep - E.dep) * Math.min(1, dt * (e.f & 34 ? 18 : 3)); E.g.position.set(e.x, e.y - E.dep * k + wv * .6, e.z);
+    if (E.boss) { if (!E.sh) { E.sh = mesh(new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color:0x021422, transparent:true, opacity:.4, depthWrite:false})); E.sh.renderOrder = 2; E.g.add(E.sh); } E.sh.position.y = .28 - E.g.position.y; E.sh.scale.set(1.05 * k, 1, 2.2 * k); E.sh.visible = !(e.f & 34) && !H.under; }
+    if (e.f & 32 && Math.random() < dt * 30) splash(e.x + rnd(-1, 1) * k, e.z + rnd(-1, 1) * k, 2, 2.5);
   } else {
     if (E.was === 0 && e.st === 3) splash(e.x, e.z, 22, 6); if ((e.f & 16) !== (E.f & 16)) splash(e.x, e.z, 10, 3);
     if (e.f & 16 && Math.random() < dt * 14) splash(e.x + rnd(-.4, .4), e.z + rnd(-.4, .4), 1, .8);
     if (isl && !(e.f & 24) && sp > 2 && Math.random() < dt * 5) splash(e.x, e.z, 1, 1.5);
     poseKid(E.K, e.st === 3 ? 'eaten' : e.st === 5 ? 'up' : e.f & 16 ? 'dive' : e.f & 8 ? 'land' : 'swim', sp, E.ph, e.scared, dt); E.K.obj.scale.setScalar(ks * (e.st === 3 ? clamp(e.size, .01, 1) : 1));
+    // 황금 튜브: 한 번 살려 줘요
+    if (e.f & 64 && !E.G) { E.G = new THREE.Group(); E.G.add(mesh(new THREE.TorusGeometry(.63, .25, 12, 30).rotateX(Math.PI / 2), MAT('#ffc400', {roughness:.18, metalness:.3, emissive:lin('#a86400'), emissiveIntensity:.8}), 0, .56, 0)); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; E.G.add(mesh(new THREE.OctahedronGeometry(.13), GLOW('#fffbd0'), Math.cos(a) * .95, .75, Math.sin(a) * .95)); } E.K.obj.add(E.G); }
+    if (E.G) { E.G.visible = !!(e.f & 64); E.G.rotation.y = E.ph * 2; } if (e.st === 0 && !(e.f & 64) && E.f & 64) splash(e.x, e.z, 40, 7);
     E.g.position.set(e.x, e.y + (e.st === 3 || e.st === 5 || e.f & 8 ? 0 : -.62 * ks + wv), e.z);
   }
-  E.K && (E.K.obj.visible = e.st !== 4); if (E.S) E.S.obj.visible = e.st === 4; E.g.rotation.y = e.a; E.was = e.st; E.f = e.f;
+  if (E.K) E.K.obj.visible = e.st !== 4 && !(e.f & 128 && Math.sin(E.ph * 34) > .3); if (E.S) E.S.obj.visible = e.st === 4; E.g.rotation.y = e.a; E.was = e.st; E.f = e.f;
   if (E.tag) { E.tag.visible = e.st !== 3; E.tag.position.y = e.st === 4 ? 1.9 * e.size * ks : 2.3 * ks; }
 }
 function newEnt(col, sty, name, tw, fixed) { const E = {g:new THREE.Group(), col, f:0}; E.K = makeKid(col, sty); E.g.add(E.K.obj); E.tag = nameTag(name, tw, 2.3); if (fixed) E.tag.material.sizeAttenuation = false; E.g.add(E.tag); H.S.add(E.g); return E; }
-function drawCpu(i, e, dt) { let E = H.cpuE[i]; if (!E || E.sz !== e.size) { if (E) H.S.remove(E.g); E = H.cpuE[i] = {g:new THREE.Group(), col:e.size > 2 ? '#34465a' : '#5c7c92', boss:true, f:0, sz:e.size}; H.S.add(E.g); } E.g.visible = true; e.st = 4; drawEnt(E, e, dt, 1); }
+function drawCpu(i, e, dt) { let E = H.cpuE[i]; if (!E || E.sz !== e.size) { if (E) H.S.remove(E.g); E = H.cpuE[i] = {g:new THREE.Group(), col:e.size > 2 ? '#1c2832' : '#3a4c5a', boss:true, f:0, sz:e.size}; H.S.add(E.g); } E.g.visible = true; e.st = 4; drawEnt(E, e, dt, 1); }
 function nameTag(name, w, y) { const t = new THREE.Sprite(new THREE.SpriteMaterial({map:labelTex(name, 'rgba(12,44,74,.88)', '#fff'), depthTest:false, fog:false})); t.scale.set(w, w / 4, 1); t.position.y = y; t.renderOrder = 5; return t; }
 // 물방울
 function splash(x, z, n, pow) { if (!H.dr) return; for (let i = 0; i < n; i++) { const a = rnd(0, 6.283), r = rnd(.2, 1) * pow * .55, d = H.dr.l[H.dr.i = (H.dr.i + 1) % H.dr.l.length]; Object.assign(d, {x:x + rnd(-.3, .3), y:.1, z:z + rnd(-.3, .3), vx:Math.cos(a) * r, vz:Math.sin(a) * r, vy:rnd(.6, 1.1) * pow, s:rnd(.07, .2) * Math.min(1.5, .6 + pow * .12)}); } }
@@ -309,7 +341,7 @@ function buildWorld(cv, phone) {
   H.hemi = new THREE.HemisphereLight(0xffffff, 0x4a90a0, .9); S.add(H.hemi); const sun = H.sun = new THREE.DirectionalLight(0xffffff, 1); sun.position.set(-16, 34, 14); sun.castShadow = !phone; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, {left:-34, right:34, top:32, bottom:-32, near:1, far:90}); S.add(sun, sun.target);
   // 바닥: 깊은 곳은 진하고 물결 빛무늬가 어른어른
   const bed = cvTex(512, 512, x => { x.fillStyle = '#fff'; x.fillRect(0, 0, 512, 512); const r = seeded(9); for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(20,60,90,${r(.04, .13)})`; x.beginPath(); x.ellipse(r(0, 512), r(0, 512), r(20, 70), r(14, 44), r(0, 3), 0, 7); x.fill(); } }, [7, 7]);
-  H.bed = mesh(new THREE.PlaneGeometry(420, 420), new THREE.MeshLambertMaterial({map:bed}), 0, -5, 0); H.bed.rotation.x = -Math.PI / 2; S.add(H.bed);
+  H.bed = mesh(new THREE.PlaneGeometry(420, 420), new THREE.MeshLambertMaterial({map:bed}), 0, -6.5, 0); H.bed.rotation.x = -Math.PI / 2; S.add(H.bed);
   // 물: 잔물결 법선 무늬를 만들어 반짝이게
   const n = 128, h = new Float32Array(n * n), rw = seeded(31), ws = Array.from({length:16}, () => [Math.round(rw(-6, 6)), Math.round(rw(-6, 6)), rw(0, 6.28), rw(.3, 1)]); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) for (const [a, b, p, k] of ws) h[y * n + x] += Math.sin((a * x + b * y) / n * 6.2832 + p) * k / (1 + Math.hypot(a, b) * .3);
   const nd = new Uint8Array(n * n * 3), md = document.createElement('canvas'); md.width = md.height = n; const mx = md.getContext('2d'), im = mx.createImageData(n, n);
@@ -340,7 +372,7 @@ function makeIsland(r, seed) {
 // 판마다 바다를 새로: 씨앗 번호가 같으면 TV와 폰이 똑같아요. n = 사람 수
 const area = n => 15 + Math.min(40, n) * .28;
 function buildSea(r, seed, n) {
-  const e = ENV[r - 1], rn = seeded(seed), A = H.A = area(n); H.S.background.set(e.sky); H.S.fog.color.copy(lin(e.fog)); H.water.material.color.copy(lin(e.water)); H.bed.material.color.copy(lin(e.deep)); H.sun.color.copy(lin(e.sun)); H.sun.intensity = e.si; H.hemi.intensity = e.hemi; H.sunB.material.color.set(r === 4 ? '#fff6d0' : '#fff2b0'); H.cl.children[0].material.opacity = r === 4 ? .18 : .85;
+  const e = ENV[r - 1], rn = seeded(seed), A = H.A = area(n); H.S.background.set(e.sky); H.S.fog.color.copy(lin(e.fog)); H.water.material.color.copy(lin(e.water)); H.bed.material.color.copy(lin(e.deep)); H.sun.color.copy(lin(e.sun)); H.env = e; H.dim = 0; H.sunB.material.color.set(r === 4 ? '#fff6d0' : '#fff2b0'); H.cl.children[0].material.opacity = r === 4 ? .18 : .85;
   for (const i of H.isl) H.S.remove(i.v.g, i.v.foam); const k = [4, 4, 3, 3, 2][r - 1], R = (2.3 + Math.min(40, n) * .035) * (r > 3 ? 1.12 : 1), a0 = rn(0, 6.28);
   H.isl = Array.from({length:k}, (_, i) => { const a = a0 + i / k * 6.283 + rn(-.2, .2), d = A * rn(.42, .56); return {x:Math.cos(a) * d, z:Math.sin(a) * d * .92, r:R, h:1, down:0, v:makeIsland(R, seed + i * 7 + 1)}; });
   const o = new THREE.Object3D(); H.buoyP = Array.from({length:72}, (_, i) => [Math.cos(i / 72 * 6.283) * (A + 1), Math.sin(i / 72 * 6.283) * (A + 1)]); for (const E of H.cpuE) if (E) E.g.visible = false; H.heli.g.visible = false;
@@ -348,13 +380,16 @@ function buildSea(r, seed, n) {
 const landY = (i, d) => i.v.g.position.y - .55 + 1.12 * Math.sqrt(Math.max(0, 1 - (d / (i.r * 1.12)) ** 2));
 const DO = typeof THREE === 'undefined' ? null : new THREE.Object3D();
 function animSea(t, dt) {
+  // 상어가 가까우면 바다가 어두워져요. H.under: 폰에서 잠수한 동안 물속
+  if (H.env) { const e = H.env, k = 1 - (H.dim || 0) * .5; H.sun.intensity = e.si * k * (H.under ? .7 : 1); H.hemi.intensity = e.hemi * k * (H.under ? .8 : 1); H.water.material.color.copy(lin(e.water)).multiplyScalar(1 - (H.dim || 0) * .35); }
   const w = H.water, p = w.geometry.attributes.position, nm = w.geometry.attributes.normal; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), a = Math.cos(x * .32 + t * 1.3), b = Math.cos(z * .4 - x * .13 + t * 1.7); p.setY(i, Math.sin(x * .32 + t * 1.3) * .16 + Math.sin(z * .4 - x * .13 + t * 1.7) * .13); const nx = -(a * .051 - b * .017), nz = -(b * .052), l = Math.hypot(nx, 1, nz); nm.setXYZ(i, nx / l, 1 / l, nz / l); } p.needsUpdate = nm.needsUpdate = true;
   w.material.map.offset.set(t * .012, t * .008); w.material.normalMap.offset.set(-t * .016, t * .011);
   if (H.buoyP) { H.buoyP.forEach(([x, z], i) => { DO.position.set(x, wave(x, z, t) + .1, z); DO.scale.setScalar(1); DO.rotation.set(0, 0, 0); DO.updateMatrix(); H.buoy.setMatrixAt(i, DO.matrix); }); H.buoy.instanceMatrix.needsUpdate = true; }
   H.dr.l.forEach((d, i) => { if (d.y > -.5) { d.vy -= 13 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; } DO.position.set(d.x, d.y, d.z); DO.scale.setScalar(d.y > -.3 ? d.s : 0); DO.updateMatrix(); H.drM.setMatrixAt(i, DO.matrix); }); H.drM.instanceMatrix.needsUpdate = true;
-  for (const i of H.isl) { const k = i.h * i.h * (3 - 2 * i.h), sh = i.h < .4 && i.h > .02 ? Math.sin(t * 38) * .07 : 0; i.v.g.position.set(i.x + sh, -(1 - Math.min(1, i.h * 1.5)) * 5.2 - (1 - k) * .28, i.z); i.v.g.rotation.z = sh * .5; const on = i.h > .1; i.v.foam.visible = on; i.v.foam.position.set(i.x, .17 + wave(i.x, i.z, t) * .4, i.z); i.v.foam.scale.setScalar(1 + Math.sin(t * 2 + i.x) * .035 - (1 - i.h) * .12); i.v.foam.material.color.set(i.h < .4 ? '#ff8a6a' : '#ffffff'); }
+  for (const i of H.isl) { const k = i.h * i.h * (3 - 2 * i.h), sh = i.h < .4 && i.h > .02 ? Math.sin(t * 38) * .07 : 0; i.v.g.position.set(i.x + sh, -(1 - Math.min(1, i.h * 1.5)) * 5.2 - (1 - k) * .28, i.z); i.v.g.rotation.z = sh * .5; const on = i.h > .1; i.v.foam.visible = on && i.v.g.visible; i.v.foam.position.set(i.x, .17 + wave(i.x, i.z, t) * .4, i.z); i.v.foam.scale.setScalar(1 + Math.sin(t * 2 + i.x) * .035 - (1 - i.h) * .12); i.v.foam.material.color.set(i.h < .4 ? '#ff8a6a' : '#ffffff'); }
   H.tr.forEach(o => { if (o.g) { o.g.position.set(o.x, wave(o.x, o.z, t) - .05, o.z); o.g.rotation.y = o.v > 1 ? Math.sin(t + o.x) * .4 : t * 2.4 + o.x; } });
 }
+function goUnder(on) { H.under = on; const e = H.env, c = on ? '#0a4f86' : e.fog; H.S.background.set(on ? c : e.sky); H.S.fog.color.copy(lin(c)); H.S.fog.near = on ? 3 : 45; H.S.fog.far = on ? 30 : 150; H.water.material.side = on ? THREE.DoubleSide : THREE.FrontSide; H.water.material.needsUpdate = true; H.cl.visible = H.sunB.visible = !on; }
 function setTreasure(l) { for (const o of H.tr) if (o.g) H.S.remove(o.g); H.tr = l.map(([x, z, v]) => { const g = H.trG[v > 1 ? 1 : 0].clone(); g.scale.setScalar(H.phone ? 1 : 1.35); H.S.add(g); return {x, z, v, g}; }); }
 function drawHeli(u, x, z, dt) { const g = H.heli.g; g.visible = u > 0; if (!g.visible) return; const e = 1 - (1 - Math.min(1, u)) ** 2; g.position.set(x + (1 - e) * 46, 10.5 + (1 - e) * 12 + Math.sin(H.t * 2) * .2 + Math.max(0, u - 1) * 5, z - (1 - e) * 20); g.rotation.set(-.08, .5, (1 - e) * .3); H.heli.rot.rotation.y += dt * 28; }
 function resize() { if (!H || !H.R) return; const c = H.R.domElement, w = c.clientWidth, h = c.clientHeight; if (!w || !h) return; H.R.setSize(w, h, false); H.cam.aspect = w / h; H.cam.updateProjectionMatrix(); }
@@ -433,16 +468,32 @@ const sfx = {
   born:T0(t => { osc('sine', 300, t, .16, .25, 900); osc('triangle', 600, t + .14, .2, .2, 1300); }),
   leap:T0(t => osc('triangle', 180, t, .3, .3, 620)), dive:T0(t => { for (let i = 0; i < 4; i++) osc('sine', 340 + i * 90, t + i * .06, .1, .1, 620 + i * 90); }),
   coin:T0(t => { osc('square', 988, t, .08, .06); osc('square', 1319, t + .07, .22, .06); }), gold:T0(t => [784, 988, 1175, 1568].forEach((f, i) => osc('triangle', f, t + i * .06, .25, .16))),
+  pop:T0(t => { osc('square', 1400, t, .06, .3, 200); osc('sine', 240, t, .3, .6, 70); [1047, 1319, 1568].forEach((f, i) => osc('triangle', f, t + .1 + i * .06, .25, .14)); }),
+  heart:T0(t => { osc('triangle', 105, t, .13, .9, 60); osc('triangle', 92, t + .2, .16, .7, 52); }),
   sink:T0(t => { for (let i = 0; i < 7; i++) osc('sine', 260 - i * 24, t + i * .1, .12, .3, 130 - i * 9); }),
   heli:T0(t => { osc('triangle', 92, t, .07, .35, 60); }), win:T0(t => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => osc('triangle', f, t + i * .13, .4, .2)))
 };
 // 음악: 평소엔 살랑살랑, 상어가 다가오면 빠밤… 빠밤… 가까울수록 빨라져요. H.dg = 0(멀다)~1(코앞)
 let bgm = 0;
-function bgmOn() { if (!AX || bgm) return; const M = [659, 784, 880, 784, 659, 587, 523, 587, 659, 659, 784, 880, 1047, 880, 784, 0], B = [131, 196, 165, 196, 175, 220, 196, 247]; let i = 0, nx = 0;
+function bgmOn() { if (!AX || bgm) return; for (const g of SONG) if (g.a) { g.stop && g.stop(); g.a.currentTime = 0; g.a.volume = 0; g.a.play().catch(() => {}); } const M = [659, 784, 880, 784, 659, 587, 523, 587, 659, 659, 784, 880, 1047, 880, 784, 0], B = [131, 196, 165, 196, 175, 220, 196, 247]; let i = 0, nx = 0;
   bgm = setInterval(() => { const t = AX.currentTime; if (t < nx) return;
-    if (H.dg > .12) { const k = i++ % 2; osc('sawtooth', k ? 87 : 82, t, .2, .15 + H.dg * .15, k ? 86 : 81); osc('triangle', k ? 174 : 164, t, .2, .35 + H.dg * .25); nx = t + (k ? .62 - H.dg * .36 : .3 - H.dg * .1); }
-    else { if (M[i % 16]) osc('triangle', M[i % 16], t, .24, .07); if (i % 2 === 0) osc('sine', B[(i >> 1) % 8], t, .3, .16); i++; nx = t + .21; } }, 25); }
-function bgmOff() { clearInterval(bgm); bgm = 0; }
+    songMix(); if (H.dg > .12) { if (SONG[1].a) { nx = t + .1; return; } const k = i++ % 2; osc('sawtooth', k ? 87 : 82, t, .2, .15 + H.dg * .15, k ? 86 : 81); osc('triangle', k ? 174 : 164, t, .2, .35 + H.dg * .25); nx = t + (k ? .62 - H.dg * .36 : .3 - H.dg * .1); }
+    else { if (SONG[0].a) { nx = t + .1; return; } if (M[i % 16]) osc('triangle', M[i % 16], t, .24, .07); if (i % 2 === 0) osc('sine', B[(i >> 1) % 8], t, .3, .16); i++; nx = t + .21; } }, 25); }
+function bgmOff() { clearInterval(bgm); bgm = 0; for (const g of SONG) if (g.a) g.a.pause(); }
+// 선생님이 넣은 노래 두 곡: [평소, 상어 올 때]. 이 컴퓨터에 저장돼서 다음에도 나와요
+const SONG = [{}, {}];
+function songMix() { const m = clamp((H.dg - .12) * 4, 0, 1), v = [SONG[1].a || !SONG[0].a ? 1 - m : 1 - m * .75, m]; SONG.forEach((g, i) => { if (g.a) { g.a.volume += (v[i] * .8 - g.a.volume) * .12; if (i) g.a.playbackRate = 1 + H.dg * .15; } }); }
+const songDB = (mode, fn) => { try { const q = indexedDB.open('shark-song', 1); q.onupgradeneeded = () => q.result.createObjectStore('s'); q.onsuccess = () => { try { fn(q.result.transaction('s', mode).objectStore('s')); } catch (_) {} }; } catch (_) {} };
+function initSongs() {
+  document.querySelectorAll('.song').forEach((el, i) => {
+    const g = SONG[i], nm = el.querySelector('span'), [play, del] = el.querySelectorAll('button'), inp = el.querySelector('input');
+    g.stop = () => { if (g.a) g.a.pause(); play.textContent = '▶'; };
+    const set = f => { g.stop(); if (g.u) URL.revokeObjectURL(g.u); g.u = g.a = null; if (f) { g.a = new Audio(g.u = URL.createObjectURL(f)); g.a.loop = true; g.a.onerror = () => { set(null); nm.textContent = '이 파일은 못 틀어요. 다른 노래로!'; }; } nm.textContent = f ? f.name || '넣은 노래' : '눌러서 노래 고르기'; play.hidden = del.hidden = !f; };
+    set(null); inp.onchange = () => { const f = inp.files[0]; if (!f) return; set(f); inp.value = ''; songDB('readwrite', st => st.put(f, i)); };
+    play.onclick = () => { if (g.a.paused) { SONG.forEach(o => o.stop()); g.a.volume = .8; g.a.playbackRate = 1; g.a.play().then(() => { play.textContent = '⏸'; }, () => {}); } else g.stop(); }; del.onclick = () => { set(null); songDB('readwrite', st => st.delete(i)); };
+    songDB('readonly', st => { const q = st.get(i); q.onsuccess = () => { if (q.result && !g.a) set(q.result); }; });
+  });
+}
 
 $('#hostBtn').onclick = () => startHost();
 $('#codeGo').onclick = () => { const v = $('#codeBox').value.replace(/\D/g, ''); if (v.length === 4) location.search = '?room=' + v + (LOCAL ? '&local' : ''); };
@@ -450,9 +501,9 @@ $('#codeBox').addEventListener('keydown', e => { if (e.key === 'Enter') $('#code
 
 /* =================== 선생님 화면 =================== */
 let H = null, V = null;
-const ROUNDS = 5, SWIM = 4.5, RUN = 5.6, DIVE = 2, DCD = 3.5, LUNGE = 11, LT = .46, TIME = 95, TVK = 1.4, BCD = 3, KV = 4;
+const ROUNDS = 5, SWIM = 4.5, RUN = 5.6, DIVE = 1, COUGH = 1.3, AIR = 3, PURSE = 5, LUNGE = 11, LT = .46, TIME = 95, TVK = 1.4, BCD = 3, KV = 4;
 // n 컴퓨터 상어 수, v 빠르기, w 웅크리는 시간, rest 쉬는 시간, size 크기
-const LVS = [{n:1, v:5, w:.65, rest:[4, 6], size:1.35}, {n:1, v:5.3, w:.55, rest:[3, 5], size:1.45}, {n:2, v:5.2, w:.55, rest:[3, 5], size:1.4}, {n:2, v:5.5, w:.48, rest:[2, 4], size:1.45}, {n:1, v:5.9, w:.6, rest:[1.5, 3], size:2.7}];
+const LVS = [{n:1, v:5, w:.65, rest:[4, 6], size:1.7}, {n:1, v:5.3, w:.55, rest:[3, 5], size:1.8}, {n:2, v:5.2, w:.55, rest:[3, 5], size:1.75}, {n:2, v:5.5, w:.48, rest:[2, 4], size:1.85}, {n:1, v:5.9, w:.6, rest:[1.5, 3], size:3}];
 function startHost() {
   show('host'); initAudio();
   const code = String(Math.floor(1000 + Math.random() * 9000));
@@ -468,8 +519,8 @@ function startHost() {
     error(type) { if (type === 'unavailable-id') { location.reload(); return; } warn('연결 서버에 닿지 않아요. 학교 인터넷이 막고 있을 수 있어요. 잠시 후 새로고침해 보세요.'); },
     msg: onMsg, leave: onLeave
   });
-  buildWorld($('#cv')); newSea(); renderCtrl(); renderLobby();
-  if (LOCAL) { window.__H = H; Object.assign(H, {step:update, toLobby, startRace, addBots, bite}); } // 시험용
+  buildWorld($('#cv')); newSea(); renderCtrl(); renderLobby(); initSongs();
+  if (LOCAL) { window.__H = H; Object.assign(H, {step:update, toLobby, startRace, addBots, bite, act}); } // 시험용
   let last = now(), fN = 0, fT = now(), q = 2;
   const loop = () => { const tn = now(), dt = Math.min(.05, (tn - last) / 1000); last = tn; if (!H.hold) update(dt); render(dt);
     if (tn - (H.snapT || 0) > 90) { H.snapT = tn; sendSnaps(); }
@@ -495,7 +546,7 @@ function addPlayer(o) {
 // 바다 가운데에 동그랗게 모여 시작
 function spawn(p) {
   const i = Math.max(0, [...H.players.values()].sort((a, b) => a.order - b.order).indexOf(p)), d = .9 * Math.sqrt(i) * 1.25, a = i * 2.39996;
-  Object.assign(p, {x:Math.cos(a) * d, z:Math.sin(a) * d, y:0, vx:0, vz:0, ang:Math.PI, st:0, f:0, size:1, n:0, coin:0, dive:0, dcd:0, w:0, lu:0, tired:0, bcd:0, et:0, by:null, land:null, think:0, tg:null, won:false});
+  Object.assign(p, {x:Math.cos(a) * d, z:Math.sin(a) * d, y:0, vx:0, vz:0, ang:Math.PI, st:0, f:0, size:1, n:0, coin:0, dive:0, cough:0, air:AIR, purse:0, gold:false, imm:0, w:0, lu:0, tired:0, bcd:0, et:0, by:null, land:null, think:0, tg:null, won:false});
 }
 function onMsg(cid, m) {
   if (!m || typeof m !== 'object') return;
@@ -519,8 +570,8 @@ const r100 = v => Math.round(v * 100), pack = p => [r100(p.x), r100(p.y), r100(p
 function sendSnaps() {
   const all = [...H.players.values()], c = H.cs.map(pack), i = H.isl.map(o => r100(o.h)), ent = new Map(all.map(p => [p, [p.order, ...pack(p)]])), hum = all.filter(p => p.st === 0).length, tr = H.dirty && trMsg(); H.dirty = false;
   for (const me of all) { if (!me.conn) continue; if (tr) H.net.send(me.conn, tr);
-    const d = q => (q.x - me.x) ** 2 + (q.z - me.z) ** 2, near = all.length <= 25 ? all : [me, ...all.filter(q => q !== me).sort((a, b) => d(a) - d(b)).slice(0, 24)], cd = me.st === 4 ? 1 - clamp(me.bcd / BCD, 0, 1) : me.dive > 0 ? 0 : 1 - clamp(me.dcd / DCD, 0, 1);
-    H.net.send(me.conn, {t:'s', T:r100(H.t) / 100, c, i, h:[r100(H.hu), r100(H.hx || 0), r100(H.hz || 0), Math.ceil(H.time || 0), hum], me:[r100(cd), H.cs.some(s => s.tg === me && s.mode === 'hunt') ? 1 : 0, me.coin, me.n], p:near.map(q => ent.get(q))}); }
+    const d = q => (q.x - me.x) ** 2 + (q.z - me.z) ** 2, near = all.length <= 25 ? all : [me, ...all.filter(q => q !== me).sort((a, b) => d(a) - d(b)).slice(0, 24)], cd = me.st === 4 ? 1 - clamp(me.bcd / BCD, 0, 1) : me.dive > 0 || !me.air ? 0 : 1 - clamp(me.cough / COUGH, 0, 1);
+    H.net.send(me.conn, {t:'s', T:r100(H.t) / 100, c, i, h:[r100(H.hu), r100(H.hx || 0), r100(H.hz || 0), Math.ceil(H.time || 0), hum], me:[r100(cd), H.cs.some(s => s.tg === me && s.mode === 'hunt') ? 1 : 0, me.air, me.n, me.purse], p:near.map(q => ent.get(q))}); }
 }
 function addBots(k) { const names = ['콩이', '별이', '달이', '보리', '초코', '두부', '감자', '하늘', '모찌', '까미']; for (let i = 0; i < k && H.players.size < MAXP; i++) { const n = H.botN++; addPlayer({pid:'bot' + n, bot:true, name:names[n % names.length], col:COLS[(n * 5 + 1) % COLS.length], sty:n % 4}); } }
 function renderLobby() {
@@ -546,7 +597,7 @@ function startRace() {
   if (H.phase !== 'lobby') return; initAudio(); for (const p of [...H.players.values()]) if (!p.online) removePlayer(p.pid); if (!H.players.size) return;
   for (const p of H.players.values()) spawn(p); newSea(); const L = LVS[H.round - 1];
   H.cs = Array.from({length:L.n}, (_, i) => { const a = rnd(0, 6.28); return {cpu:true, x:Math.cos(a) * H.A, z:Math.sin(a) * H.A, y:0, vx:0, vz:0, ang:0, ix:0, iy:0, size:L.size, w:0, lu:0, tired:0, bcd:0, f:0, n:0, mode:'cruise', mt:6 + i * 5, dir:i % 2 ? -1 : 1, tg:null}; });
-  spawnTr(true); $('#lobby').hidden = true; H.phase = 'count'; H.count = 4; H.time = TIME; H.cried = false; H.last = false; renderCtrl(); syncAll();
+  spawnTr(true); $('#lobby').hidden = $('#music').hidden = true; SONG.forEach(g => g.stop()); H.phase = 'count'; H.count = 4; H.time = TIME; H.cried = false; H.last = false; renderCtrl(); syncAll();
 }
 const humans = () => [...H.players.values()].filter(p => p.st === 0);
 function endRace() {
@@ -559,7 +610,7 @@ function endRace() {
     b.textContent = p.star && rank < 4 ? ['🥇', '🥈', '🥉'][rank - 1] : rank + '등'; d.style.background = p.col; s.textContent = p.name + (p.won ? ' 🚁' : '') + (p.n ? ' 🦈' + p.n : ''); sm.textContent = '⭐ ' + p.star; li.append(b, d, s, sm); box.lastChild.append(li); });
   box.hidden = false; renderCtrl(); syncAll();
 }
-function toLobby(r) { H.round = r; H.phase = 'lobby'; for (const p of H.players.values()) spawn(p); newSea(); $('#rank').hidden = true; $('#lobby').hidden = false; renderCtrl(); renderLobby(); syncAll(); }
+function toLobby(r) { H.round = r; H.phase = 'lobby'; for (const p of H.players.values()) spawn(p); newSea(); $('#rank').hidden = true; $('#lobby').hidden = $('#music').hidden = false; renderCtrl(); renderLobby(); syncAll(); }
 
 /* ---------- 놀이 규칙 ---------- */
 // 보물: 섬에서 먼 깊은 바다일수록 큰 상자
@@ -570,18 +621,19 @@ function spawnTr(all) {
 }
 function act(p) {
   if (H.phase !== 'run' && !(H.phase === 'lobby' && p.st === 0)) return;
-  if (p.st === 4) bite(p, .28); else if (p.st === 0 && !p.land && p.dive <= 0 && p.dcd <= 0) { p.dive = DIVE; p.dcd = DCD + DIVE; sfx.dive(); }
+  if (p.st === 4) bite(p, .28); else if (p.st === 0 && !p.land && p.dive <= 0 && p.cough <= 0 && (p.air > 0 || H.phase === 'lobby')) { p.dive = DIVE; if (H.phase === 'run') p.air--; sfx.dive(); }
 }
 function bite(s, w) { if (s.w > 0 || s.lu > 0 || s.bcd > 0) return; s.w = w; s.bcd = 9; }
-function eat(p, s) { Object.assign(p, {st:3, et:0, by:s, dive:0, w:0, lu:0, vx:0, vz:0, land:null}); s.n++; s.bit = (s.bit || 0) + 1; s.mun = 1.5; if (!s.cpu) s.size = Math.min(1.9, 1 + s.n * .15); sfx.chomp(); H.shake = Math.min(1, (H.shake || 0) + .5); if (p.conn) H.net.send(p.conn, {t:'hit'}); if (s.conn) H.net.send(s.conn, {t:'yum'}); }
+function eat(p, s) { Object.assign(p, {st:3, et:0, by:s, dive:0, w:0, lu:0, vx:0, vz:0, land:null}); s.n++; s.bit = (s.bit || 0) + 1; s.mun = 1.5; if (s.size < 2.5) s.lu = Math.min(s.lu, .03); if (!s.cpu) s.size = Math.min(1.9, 1 + s.n * .15); sfx.chomp(); H.shake = Math.min(1, (H.shake || 0) + .5); if (p.conn) H.net.send(p.conn, {t:'hit'}); if (s.conn) H.net.send(s.conn, {t:'yum'}); }
+function popGold(p, s) { p.gold = false; p.imm = 2; p.vx = -Math.sin(s.ang) * 9; p.vz = -Math.cos(s.ang) * 9; s.bit = 9; sfx.pop(); if (p.conn) H.net.send(p.conn, {t:'pop'}); } // 튜브만 펑!
 const turn = (p, a, k) => { let d = a - p.ang; d = Math.atan2(Math.sin(d), Math.cos(d)); p.ang += d * Math.min(1, k); };
 function bound(p) { const d = Math.hypot(p.x, p.z); if (d > H.A) { p.x *= H.A / d; p.z *= H.A / d; } }
 function moveHuman(p, dt) {
-  p.dive = Math.max(0, p.dive - dt); p.dcd = Math.max(0, p.dcd - dt); const v = p.land ? RUN : SWIM, k = Math.min(1, dt * (p.land ? 12 : 6)); p.vx += (p.ix * v - p.vx) * k; p.vz += (-p.iy * v - p.vz) * k; p.x += p.vx * dt; p.z += p.vz * dt; bound(p);
+  if (p.dive > 0 && (p.dive -= dt) <= 0) p.cough = COUGH; else p.cough = Math.max(0, p.cough - dt); p.imm = Math.max(0, p.imm - dt); const v = p.land ? RUN : SWIM * (p.cough > 0 ? .6 : p.imm > 0 ? 1.35 : 1), k = Math.min(1, dt * (p.land ? 12 : 6)); p.vx += (p.ix * v - p.vx) * k; p.vz += (-p.iy * v - p.vz) * k; p.x += p.vx * dt; p.z += p.vz * dt; bound(p);
   if (Math.hypot(p.vx, p.vz) > .5) turn(p, Math.atan2(-p.vx, -p.vz), dt * 12);
   p.land = p.dive > 0 ? null : H.isl.find(i => i.h > .12 && Math.hypot(i.x - p.x, i.z - p.z) < i.r) || null; if (p.dive > 0) for (const i of H.isl) pushOut(p, i, .3);
-  const y = p.land ? landY(p.land, Math.hypot(p.land.x - p.x, p.land.z - p.z)) : p.dive > 0 ? -2.1 : 0; p.y += (y - p.y) * Math.min(1, dt * 11); p.f = (p.land ? 8 : 0) | (p.dive > 0 ? 16 : 0);
-  if (!p.land && p.dive <= 0) { const o = H.tr.findIndex(o => Math.hypot(o.x - p.x, o.z - p.z) < 1.35); if (o >= 0 && H.phase === 'run') { const v = H.tr[o].v; p.coin += v; H.S.remove(H.tr[o].g); H.tr.splice(o, 1); H.dirty = true; v > 1 ? sfx.gold() : sfx.coin(); if (p.conn) H.net.send(p.conn, {t:'coin', v}); } }
+  const y = p.land ? landY(p.land, Math.hypot(p.land.x - p.x, p.land.z - p.z)) : p.dive > 0 ? -2.5 : 0; p.y += (y - p.y) * Math.min(1, dt * 11); p.f = (p.land ? 8 : 0) | (p.dive > 0 ? 16 : 0) | (p.gold ? 64 : 0) | (p.imm > 0 ? 128 : 0) | (p.cough > 0 ? 256 : 0);
+  if (!p.land && p.dive <= 0) { const o = H.tr.findIndex(o => Math.hypot(o.x - p.x, o.z - p.z) < 1.35); if (o >= 0 && H.phase === 'run') { const v = H.tr[o].v; p.coin += v; if (v > 1) p.gold = true; else if (p.air < AIR && ++p.purse >= PURSE) { p.purse = 0; p.air++; } H.S.remove(H.tr[o].g); H.tr.splice(o, 1); H.dirty = true; v > 1 ? sfx.gold() : sfx.coin(); if (p.conn) H.net.send(p.conn, {t:'coin', v}); } }
 }
 function pushOut(p, i, m) { if (i.h < .12) return; const dx = p.x - i.x, dz = p.z - i.z, d = Math.hypot(dx, dz) || 1, r = i.r + m; if (d < r) { p.x = i.x + dx / d * r; p.z = i.z + dz / d * r; } }
 function moveShark(s, dt, v) {
@@ -589,14 +641,17 @@ function moveShark(s, dt, v) {
   if (s.w > 0) { s.w -= dt; sp *= .35; if (s.w <= 0) { if (s.tg && s.cpu) s.ang = Math.atan2(-(s.tg.x + s.tg.vx * .15 - s.x), -(s.tg.z + s.tg.vz * .15 - s.z)); else if (Math.hypot(s.ix, s.iy) > .3) s.ang = Math.atan2(-s.ix, s.iy); s.lu = LT; s.bit = 0; sfx.leap(); } }
   if (s.lu > 0) {
     s.lu -= dt; const L = LUNGE * (s.cpu ? s.size > 2 ? 1.25 : 1 : .74); s.vx = -Math.sin(s.ang) * L; s.vz = -Math.cos(s.ang) * L; s.y = Math.sin(clamp(1 - s.lu / LT, 0, 1) * Math.PI) * 1.5;
-    const mx = s.x - Math.sin(s.ang) * 1.1 * s.size, mz = s.z - Math.cos(s.ang) * 1.1 * s.size; for (const p of H.players.values()) if (p.st === 0 && !p.land && p.dive <= 0 && s.bit < (s.size > 2 ? 3 : 1) && Math.hypot(p.x - mx, p.z - mz) < (s.cpu ? .55 : .35) + .72 * s.size) eat(p, s);
-    if (s.lu <= 0) { s.y = 0; s.tired = s.cpu ? 1.8 : s.bit ? .5 : 1.6; s.bcd = s.cpu ? 2.2 : s.bit ? 6 : BCD; if (s.cpu) { s.mode = 'cruise'; s.mt = rnd(...LVS[H.round - 1].rest) * (1 + [...H.players.values()].filter(p => p.st === 4).length / Math.max(3, H.n * .15)); s.tg = null; } }
+    const mx = s.x - Math.sin(s.ang) * 1.1 * s.size, mz = s.z - Math.cos(s.ang) * 1.1 * s.size; for (const p of H.players.values()) if (p.st === 0 && !p.land && p.dive <= 0 && p.imm <= 0 && s.bit < (s.size > 2 ? 3 : 1) && Math.hypot(p.x - mx, p.z - mz) < (s.cpu ? .3 : .35) + .72 * s.size) p.gold ? popGold(p, s) : eat(p, s);
+    if (s.lu <= 0) { s.y = 0; s.tired = s.cpu ? 1.8 : s.bit ? .5 : 1.6; s.bcd = s.cpu ? 2.2 : s.bit ? 6 : BCD; if (s.cpu) { s.mode = 'cruise'; s.hun = s.bit && s.bit < 9 ? 0 : (s.hun || 0) + 1; s.mt = rnd(...LVS[H.round - 1].rest) / (1 + s.hun * .6) * (1 + [...H.players.values()].filter(p => p.st === 4).length / Math.max(3, H.n * .15)); s.tg = null; } }
   } else { const k = Math.min(1, dt * 5); s.vx += (s.ix * sp - s.vx) * k; s.vz += (-s.iy * sp - s.vz) * k; if (Math.hypot(s.vx, s.vz) > .4) turn(s, Math.atan2(-s.vx, -s.vz), dt * 7); }
   s.x += s.vx * dt; s.z += s.vz * dt; bound(s); for (const i of H.isl) pushOut(s, i, .9 * s.size); s.f = (s.w > 0 ? 1 : 0) | (s.lu > 0 ? 2 : 0) | (s.tired > 0 ? 4 : 0) | (s.mun > 0 && s.lu <= 0 ? 32 : 0);
 }
 // 컴퓨터 상어: 가장자리를 빙빙 돌다가(cruise) → 한 명을 골라 다가가서(hunt) → 웅크렸다가 앙! → 헥헥 쉬어요
 function cpuThink(s, dt) {
-  const L = LVS[H.round - 1], go = (x, z) => { const dx = x - s.x, dz = z - s.z, d = Math.hypot(dx, dz) || 1; s.ix = dx / d; s.iy = -dz / d; return d; }; s.mt -= dt;
+  const L = LVS[H.round - 1], go = (x, z) => { const dx = x - s.x, dz = z - s.z, d = Math.hypot(dx, dz) || 1; let ux = dx / d, uz = dz / d;
+    // 길을 막은 섬은 옆으로 돌아가요
+    for (const i of H.isl) { if (i.h < .12) continue; const ox = i.x - s.x, oz = i.z - s.z, f = ox * ux + oz * uz, R = i.r + s.size + .8; if (f < 0 || f > d + 1 || f > R + 4) continue; const c = ux * oz - uz * ox; if (Math.abs(c) < R) { const k = c > 0 ? -1 : 1, q = Math.min(1.6, (R - Math.abs(c)) * .7); const nx = ux - uz * k * q, nz = uz + ux * k * q, l = Math.hypot(nx, nz); ux = nx / l; uz = nz / l; break; } }
+    s.ix = ux; s.iy = -uz; return d; }; s.mt -= dt;
   if (s.mode === 'cruise') { const a = Math.atan2(s.z, s.x) + s.dir * .35; go(Math.cos(a) * H.A * .93, Math.sin(a) * H.A * .93); s.ix *= .8; s.iy *= .8; if (s.mt <= 0) { s.mode = 'hunt'; s.mt = 0; s.tg = null; if (!H.cried) { H.cried = true; big('상어다!'); sfx.alarm(); } } return; }
   const hs = humans(), wet = hs.filter(p => !p.land); if (s.w > 0 || s.lu > 0) return;
   if (!s.tg || s.tg.st !== 0 || s.tg.land || s.mt < -9) { s.mt = 0; const l = wet.length ? wet : hs; s.tg = l.length ? l.reduce((a, b) => Math.hypot(a.x - s.x, a.z - s.z) + (H.cs.some(o => o !== s && o.tg === a) ? 9 : 0) <= Math.hypot(b.x - s.x, b.z - s.z) ? a : b) : null; }
@@ -609,7 +664,7 @@ function botThink(p, dt) {
   if ((p.think -= dt) > 0) return; p.think = rnd(.12, .3); const go = (x, z, k = 1) => { const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz) || 1, e = rnd(-.25, .25); p.ix = (dx / d * Math.cos(e) - dz / d * Math.sin(e)) * k; p.iy = -(dx / d * Math.sin(e) + dz / d * Math.cos(e)) * k; return d; };
   if (p.st === 4) { const l = humans().filter(q => !q.land && q.dive <= 0); if (!l.length) { const i = H.isl[p.order % H.isl.length], a = H.t * .6 + p.order; go(i.x + Math.cos(a) * (i.r + 3), i.z + Math.sin(a) * (i.r + 3), .7); return; } const t = l.reduce((a, b) => Math.hypot(a.x - p.x, a.z - p.z) < Math.hypot(b.x - p.x, b.z - p.z) ? a : b), d = go(t.x + t.vx * .3, t.z + t.vz * .3); if (d < 4 && Math.random() < .3) bite(p, .28); return; }
   if (p.st !== 0) return; let th = null, td = 99; for (const s of [...H.cs, ...[...H.players.values()].filter(q => q.st === 4)]) { const d = Math.hypot(s.x - p.x, s.z - p.z) - (s.cpu && s.mode === 'hunt' ? 2 : 0); if (d < td) { td = d; th = s; } }
-  if (th && td < 5 && (th.w > 0 || th.lu > 0) && !p.land && Math.random() < .35) act(p);
+  if (th && td < 5 && (th.w > 0 && th.w < .3 || th.lu > 0) && !p.land && Math.random() < .5) act(p);
   if (p.land) { if (td > 9 || p.land.h < .2) { const o = near(p); if (o) go(o.x, o.z); } else p.ix = p.iy = 0; return; }
   if (td < 8) { const i = H.isl.filter(i => i.h > .35).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (i && Math.hypot(i.x - p.x, i.z - p.z) < td + 12) go(i.x, i.z); else go(p.x * 1.6 - th.x, p.z * 1.6 - th.z); return; }
   const o = near(p); if (o) go(o.x, o.z);
@@ -622,10 +677,10 @@ function update(dt) {
     if (p.bot && (run || H.phase === 'lobby')) run ? botThink(p, dt) : (p.think -= dt) < 0 && (p.think = rnd(.6, 2), p.ix = rnd(-.5, .5) - p.x * .04, p.iy = rnd(-.5, .5) + p.z * .04);
     if (p.st === 0) { if (free) moveHuman(p, dt); }
     else if (p.st === 4) moveShark(p, dt, KV + (p.size - 1) * .5);
-    else if (p.st === 3) { p.et += dt; const s = p.by, k = s.size, u = p.et; p.ang = s.ang; p.x = s.x - Math.sin(s.ang) * 1.05 * k; p.z = s.z - Math.cos(s.ang) * 1.05 * k; p.y = s.y + 1.75 * k + 1.25 - Math.max(0, u - .5) * 1.9; p.size = clamp(2.4 - u * 1.5, .05, 1); if (u > 1.5) { sfx.gulp(); const a = s.ang + rnd(-.8, .8); Object.assign(p, {st:4, size:1, y:0, x:s.x + Math.sin(a) * 2.4 * k, z:s.z + Math.cos(a) * 2.4 * k, bcd:4, tired:0, n:p.n || 0}); bound(p); sfx.born(); } }
+    else if (p.st === 3) { p.et += dt; const s = p.by, k = s.size, u = p.et; p.ang = s.ang; p.x = s.x - Math.sin(s.ang) * 1.12 * k; p.z = s.z - Math.cos(s.ang) * 1.12 * k; p.y = s.y + 1.6 * k + 1.2 - Math.max(0, u - .5) * 1.9; p.size = clamp(2.4 - u * 1.5, .05, 1); if (u > 1.5) { sfx.gulp(); const a = s.ang + rnd(-.8, .8); Object.assign(p, {st:4, size:1, y:0, x:s.x + Math.sin(a) * 2.4 * k, z:s.z + Math.cos(a) * 2.4 * k, bcd:4, tired:0, n:p.n || 0}); bound(p); sfx.born(); } }
     else if (p.st === 5) { p.y += dt * 3.1; p.x += (H.hx - p.x) * dt * .5; p.z += (H.hz - p.z) * dt * .5; }
   }
-  if (run || H.phase === 'finale') for (const s of H.cs) { cpuThink(s, dt); moveShark(s, dt, LVS[H.round - 1].v); }
+  if (run || H.phase === 'finale') for (const s of H.cs) { cpuThink(s, dt); moveShark(s, dt, LVS[H.round - 1].v * (1 + Math.min(4, s.hun || 0) * .07)); }
   // 서로 살짝 밀기
   for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { const a = list[i], b = list[j]; if (a.st !== b.st || a.st !== 0 && a.st !== 4) continue; const m = a.st === 4 ? (a.size + b.size) * .85 : 1.5, dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d >= m || d === 0) continue; const q = Math.min(.5, dt * 7) * (m - d) / d; a.x -= dx * q; a.z -= dz * q; b.x += dx * q; b.z += dz * q; }
   if (run) stepRun(dt, list); if (H.phase === 'finale') { if (H.hu > 0) H.hu += dt * .35; if (H.hu > 0 && Math.floor(H.t * 9) !== H.hs) { H.hs = Math.floor(H.t * 9); sfx.heli(); } if ((H.ft -= dt) <= 0) endRace(); }
@@ -643,7 +698,7 @@ function stepRun(dt, list) {
   else if (!hs.length && !eaten) { H.phase = 'finale'; H.ft = 2.2; H.hu = 0; bgmOff(); sfx.win(); renderCtrl(); syncAll(); }
 }
 function render(dt) {
-  animSea(H.t, dt); const list = [...H.players.values()], hot = H.dg > .4;
+  animSea(H.t, dt); const list = [...H.players.values()], hot = H.dg > .4; H.dim = H.phase === 'run' ? H.dg : (H.dim || 0) * .95;
   for (const p of list) { p.sp = Math.hypot(p.vx, p.vz); p.scared = hot && p.st === 0; const s0 = { x:p.x, y:p.y, z:p.z, a:p.ang, st:p.st, f:p.f, size:p.size, sp:p.sp, scared:p.scared }; drawEnt(p.E, s0, dt, TVK); }
   H.cs.forEach((s, i) => drawCpu(i, {x:s.x, y:s.y, z:s.z, a:s.ang, f:s.f, size:s.size, sp:Math.hypot(s.vx, s.vz)}, dt)); drawHeli(H.hu, H.hx || 0, H.hz || 0, dt);
   // 카메라: 바다 전체. 마지막 한 명이 남으면 천천히 다가가요
@@ -667,13 +722,13 @@ function startPad() {
   pick($('#stys'), [0, 1, 2, 3], 'sty', (b, v) => { b.textContent = STYS[v]; }); pick($('#cols'), COLS, 'col', (b, v) => { b.style.background = v; b.setAttribute('aria-label', '색깔'); });
   let ph = 0, lt = now();
   const spin = () => { if ($('#join').hidden) { R.dispose(); return; } const t = now(), dt = (t - lt) / 1000; lt = t; ph += dt; K.obj.rotation.y = Math.sin(ph) * .7; poseKid(K, 'land', 1, ph * .6, Math.sin(ph * .8) > 0, dt); R.render(S, cam); requestAnimationFrame(spin); }; spin();
-  $('#joinBtn').onclick = () => { const n = $('#nameIn').value.trim(); if (!n) { $('#joinMsg').textContent = '이름을 써 주세요!'; $('#nameIn').focus(); return; } P.name = n.slice(0, 6); sset('sharkMe', {name:P.name, col:P.col, sty:P.sty}); connect(); };
+  $('#joinBtn').onclick = () => { const n = $('#nameIn').value.trim(); if (!n) { $('#joinMsg').textContent = '이름을 써 주세요!'; $('#nameIn').focus(); return; } P.name = n.slice(0, 6); sset('sharkMe', {name:P.name, col:P.col, sty:P.sty}); initAudio(); connect(); };
 }
 // 폰 화면: TV와 같은 방향으로 내 꼬마를 따라다녀요 (위로 밀면 TV에서도 위로)
 function padSea(m) {
   if (!H) { H = {players:new Map(), t:0}; buildWorld($('#view'), true); if (LOCAL) window.__V = {V, H, P}; resize(); requestAnimationFrame(padLoop);
     H.ptr = new THREE.Group(); H.ptr.add(mesh(CONE, GLOW('#ff3048', {fog:false, depthTest:false, transparent:true}), 0, 0, -.2, .42, .95, .16)); H.ptr.children[0].rotation.x = -Math.PI / 2; H.ptr.children[0].renderOrder = 6; H.S.add(H.ptr); }
-  buildSea(m.r, m.s, m.n); V.cam = null;
+  buildSea(m.r, m.s, m.n); goUnder(false); V.cam = null;
 }
 function padRos(l) {
   if (!H) { V.rosL = l; return; } const ids = new Set(); for (const [id, name, col, sty] of l) { ids.add(id); let k = V.kids.get(id); if (k && k.name === name && k.col === col && k.sty === sty) continue; if (k) H.S.remove(k.E.g); const E = newEnt(col, sty, name, 1.7); E.g.visible = false; if (id === V.me) { E.tag.material.map = labelTex(name, '#ffd34a', '#14284a'); } V.kids.set(id, Object.assign(k || {}, {E, name, col, sty})); }
@@ -686,11 +741,11 @@ function padSnap(m) {
   const seen = new Set(); for (const [id, ...r] of m.p) { const k = V.kids.get(id); if (!k) continue; seen.add(id); if (!k.E.g.visible) k.x = undefined; unpack(k, r); k.E.g.visible = true; } for (const [id, k] of V.kids) if (!seen.has(id)) k.E.g.visible = false;
 }
 function padStatus(me, d) {
-  const s = V.s, [cd, tg, coin, n] = V.my; let t;
-  if (s === 'result') t = '이번 판 ⭐ ' + (V.got || 0) + ' · 모두 ⭐ ' + (V.star || 0); else if (s === 'lobby') t = P.name + ' · 헤엄쳐 봐요!'; else if (s === 'count') t = '준비…'; else if (me.st === 5) t = '🚁 살았다!!'; else if (me.st === 3) t = '😱 꿀꺽!'; else if (me.st === 4) t = '🦈 친구를 잡아라! ' + (n ? '냠 ' + n : ''); else if (V.h[4] === 1) t = '😱 너 혼자 남았어! ' + V.h[3]; else if (V.h[3] <= 12) t = '🚁 온다! 버텨! ' + V.h[3]; else if (tg && d < 14 && !(me.f & 8)) t = '🦈 너다! 섬으로!!'; else if (me.f & 8) t = '🏝️ 섬이 가라앉아!'; else t = '💰 ' + coin;
-  if (t !== V.stT) setSt(V.stT = t); const sh = me.st === 4 || me.st === 3; if (sh !== V.sh) { V.sh = sh; $('#jumpBtn').innerHTML = sh ? '<b>🦈</b>앙!' : '<b>🤿</b>잠수!'; $('#knob').textContent = sh ? '🦈' : '🏊'; $('#play').classList.toggle('shark', sh); }
-  $('#jumpBtn').style.setProperty('--cd', cd + '%'); $('#jumpBtn').classList.toggle('off', cd < 100);
-  const near = s === 'run' && me.st === 0 && !(me.f & 8) ? clamp((9 - d) / 7, 0, 1) : 0; $('#danger').style.opacity = near * (.65 + Math.sin(H.t * 10) * .3); if (near > .05 && H.t > (V.vb || 0)) { V.vb = H.t + 1 - near * .7; vib([25 + near * 30, 70, 25 + near * 30]); }
+  const s = V.s, [cd, tg, air, n, purse] = V.my; let t;
+  if (s === 'result') t = '이번 판 ⭐ ' + (V.got || 0) + ' · 모두 ⭐ ' + (V.star || 0); else if (s === 'lobby') t = P.name + ' · 헤엄쳐 봐요!'; else if (s === 'count') t = '준비…'; else if (me.st === 5) t = '🚁 살았다!!'; else if (me.st === 3) t = '😱 꿀꺽!'; else if (me.st === 4) t = '🦈 친구를 잡아라! ' + (n ? '냠 ' + n : ''); else if (V.h[4] === 1) t = '😱 너 혼자 남았어! ' + V.h[3]; else if (V.h[3] <= 12) t = '🚁 온다! 버텨! ' + V.h[3]; else if (tg && d < 14 && !(me.f & 8)) t = '🦈 너다! 섬으로!!'; else if (me.f & 8) t = '🏝️ 섬이 가라앉아!'; else if (me.f & 256) t = '😮‍💨 콜록콜록!'; else t = air >= AIR ? (me.f & 64 ? '✨ 황금 튜브!' : '🎁 상자를 찾아라!') : '🫧까지 ' + '🪙'.repeat(purse) + '⚪'.repeat(PURSE - purse);
+  if (t !== V.stT) setSt(V.stT = t); const sh = me.st === 4 || me.st === 3; if (sh !== V.sh) { V.sh = sh; $('#jumpBtn').innerHTML = sh ? '<b>🦈</b><span>앙!</span>' : '<b>🤿</b><span>잠수!</span><div id="air"></div>'; V.air = -1; $('#knob').textContent = sh ? '🦈' : '🏊'; $('#play').classList.toggle('shark', sh); }
+  if (!sh && air !== V.air) { V.air = air; const e = $('#air'); if (e) e.textContent = '🫧'.repeat(air) + '⚫'.repeat(AIR - air); } $('#jaw').classList.toggle('on', me.st === 3 && me.eatT > .75); $('#jumpBtn').style.setProperty('--cd', cd + '%'); $('#jumpBtn').classList.toggle('off', cd < 100);
+  const near = s === 'run' && me.st === 0 && !(me.f & 24) ? clamp((9 - d) / 7, 0, 1) : 0; $('#danger').style.opacity = near * (.65 + Math.sin(H.t * 10) * .3); if (near > .05 && H.t > (V.vb || 0)) { V.vb = H.t + 1 - near * .7; vib([25 + near * 30, 70, 25 + near * 30]); }
 }
 function padLoop() {
   requestAnimationFrame(padLoop); if ($('#play').hidden || V.T === undefined) return; const tn = now(), dt = Math.min(.05, (tn - (V.lt || tn)) / 1000), q = Math.min(1, dt * 12); V.lt = tn; H.t = V.T + Math.min(.5, (tn - V.Tat) / 1000);
@@ -699,10 +754,14 @@ function padLoop() {
   const me = V.kids.get(V.me); let best = null, bd = 99; const see = (k, sh) => { if (!me || me.x === undefined || k === me) return; const want = me.st === 4 ? !sh && k.st === 0 && !(k.f & 24) : sh; if (!want) return; const d = Math.hypot(k.x - me.x, k.z - me.z) - (sh ? k.size * .8 : 0); if (d < bd) { bd = d; best = k; } };
   V.cs.forEach((k, i) => { mv(k); drawCpu(i, k, dt); see(k, true); }); for (const k of V.kids.values()) if (k.E.g.visible && k.x !== undefined) { mv(k); see(k, k.st === 4); }
   for (const k of V.kids.values()) if (k.E.g.visible && k.x !== undefined) { k.scared = k.st === 0 && k === me && bd < 9; drawEnt(k.E, k, dt, 1); }
+  if (me) { me.eatT = me.st === 3 ? (me.eatT || 0) + dt : 0; me.E.mine = true; const un = me.st === 0 && !!(me.f & 16); if (un !== !!H.under) { goUnder(un); V.cam = null; if (un) { sfx.heart(); vib([60, 200, 60]); setTimeout(sfx.heart, 480); } } H.dim = me.st === 0 && !un && V.s === 'run' ? clamp((12 - bd) / 8, 0, 1) : 0; }
   if (V.h) drawHeli(V.h[0] / 100, V.h[1] / 100, V.h[2] / 100, dt);
   if (me && me.x !== undefined) {
-    padStatus(me, bd); const on = best && V.s === 'run' && (me.st === 0 || me.st === 4) && bd < 30; H.ptr.visible = !!on; if (on) { const a = Math.atan2(-(best.x - me.x), -(best.z - me.z)), r = 2.5 + (me.size || 1) * .4; H.ptr.position.set(me.x - Math.sin(a) * r, .6, me.z - Math.cos(a) * r); H.ptr.rotation.y = a; H.ptr.scale.setScalar(clamp(1.5 - bd * .035, .65, 1.4) * (1 + Math.sin(H.t * 12) * .1)); H.ptr.children[0].material.color.set(me.st === 4 ? '#ffd020' : '#ff2038'); }
-    const up = me.st === 5, k = me.st === 4 ? .9 + (me.size - 1) * .4 : .9, c = [me.x, (up ? me.y + 4 : 11.5 * k), me.z + 9.8 * k, me.x, up ? me.y + 1 : 0, me.z - 1.6]; if (!V.cam) V.cam = c; c.forEach((v, i) => V.cam[i] += (v - V.cam[i]) * Math.min(1, dt * 7)); const C = V.cam; H.cam.position.set(C[0], C[1], C[2]); H.cam.lookAt(C[3], C[4], C[5]);
+    padStatus(me, bd); const on = best && V.s === 'run' && (me.st === 0 || me.st === 4) && bd < 30; H.ptr.visible = !!on && !H.under; if (on) { const a = Math.atan2(-(best.x - me.x), -(best.z - me.z)), r = 2.5 + (me.size || 1) * .4; H.ptr.position.set(me.x - Math.sin(a) * r, .6, me.z - Math.cos(a) * r); H.ptr.rotation.y = a; H.ptr.scale.setScalar(clamp(1.5 - bd * .035, .65, 1.4) * (1 + Math.sin(H.t * 12) * .1)); H.ptr.children[0].material.color.set(me.st === 4 ? '#ffd020' : '#ff2038'); }
+    const up = me.st === 5, k = me.st === 4 ? .9 + (me.size - 1) * .4 : .9, c = [me.x, (up ? me.y + 4 : 11.5 * k), me.z + 9.8 * k, me.x, up ? me.y + 1 : 0, me.z - 1.6], bite = me.st === 3, key = bite ? 1 : H.under ? 2 : 0; if (key !== V.key) { V.key = key; for (const i of H.isl) i.v.g.visible = i.v.foam.visible = !bite; V.cam = null; }
+    if (bite) { const fx = -Math.sin(me.a), fz = -Math.cos(me.a), d = 6 - Math.min(1, me.eatT * 1.6) * 2.2; c.splice(0, 6, me.tx + fx * d + rnd(-.12, .12), 3.4 + rnd(-.12, .12), me.tz + fz * d, me.tx - fx, 2.5, me.tz - fz); } // 앙! 상어 입 바로 앞에서
+    if (H.under) c.splice(0, 6, me.x + Math.sin(H.t * 2) * .2, -4.6, me.z + 4.6, me.x, -1.5, me.z - 1.5); // 물속: 상어 배가 머리 위로
+    if (!V.cam) V.cam = c; c.forEach((v, i) => V.cam[i] += (v - V.cam[i]) * Math.min(1, dt * 7)); const C = V.cam; H.cam.position.set(C[0], C[1], C[2]); H.cam.lookAt(C[3], C[4], C[5]);
   }
   H.R.render(H.S, H.cam);
 }
@@ -712,7 +771,7 @@ function connect() {
     open() { P.net.send({t:'join', pid:P.pid, name:P.name, col:P.col, sty:P.sty}); },
     msg(m) {
       if (m.t === 'sea') { padSea(m); resize(); } if (m.t === 'tr' && H) setTreasure(m.l); if (m.t === 'ros') V.me === null ? V.rosL = m.l : padRos(m.l);
-      if (m.t === 'coin') { vib(m.v > 1 ? [30, 30, 60] : 25); } if (m.t === 'yum') vib([50, 30, 90]); if (m.t === 's') padSnap(m);
+      if (m.t === 'coin') { vib(m.v > 1 ? [30, 30, 60] : 25); } if (m.t === 'yum') vib([50, 30, 90]); if (m.t === 'pop') vib([120, 40, 40]); if (m.t === 's') padSnap(m);
       if (m.t === 'st') { V.me = m.id; V.s = m.s; V.star = m.star; V.got = m.got; }
       if (m.t === 'hit') { vib([60, 40, 60]); const pl = $('#play'); pl.classList.add('hit'); setTimeout(() => pl.classList.remove('hit'), 500); }
       if (m.t === 'full') setSt('방이 꽉 찼어요'); if (m.t === 'kick') { setSt('선생님이 내보냈어요'); P.net.close(); }
