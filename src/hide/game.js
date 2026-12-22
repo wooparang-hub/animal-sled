@@ -138,7 +138,7 @@ let H = null;
 function startHost() {
   show('host'); initAudio(); World.init($('#stage'), true);
   const code = String(Math.floor(1000 + Math.random() * 9000));
-  H = {players:new Map(), byConn:new Map(), order:0, phase:'lobby', code, round:0, t:0, len:1, seeker:null, want:null, fx:[], botN:0, timers:[], beat:0, bi:0, cam:{x:0, z:0, a:0, p:0}, orbit:0};
+  H = {players:new Map(), byConn:new Map(), order:0, phase:'lobby', code, round:0, t:0, len:1, seeker:null, want:null, fx:[], botN:0, timers:[], beat:0, bi:0, cam:{x:0, z:0, a:0, p:0}, orbit:0, place:0, lv:0, peek:false, zoom:1, turned:0};
   $('#bigCode').textContent = code; $('#codeTag').textContent = code;
   const url = location.href.split('#')[0].split('?')[0] + '?room=' + code + (LOCAL ? '&local' : '');
   $('#urlTxt').textContent = url;
@@ -150,11 +150,15 @@ function startHost() {
     error(type) { if (type === 'unavailable-id') { location.reload(); return; } warn('연결 서버에 닿지 않아요. 학교 인터넷이 막고 있을 수 있어요. 잠시 후 새로고침해 보세요.'); },
     msg: onMsg, leave: onLeave
   });
+  // 선생님이 마우스로 끌면 둘러보고, 굴리면 가까이·멀리
+  addEventListener('pointermove', e => { if (e.buttons && wide() && !e.target.closest('button,#lobby,#bar')) { H.orbit -= e.movementX * .006; H.turned = 4; } });
+  addEventListener('wheel', e => { if (wide() && !e.target.closest('#lobby')) H.zoom = clamp(H.zoom + e.deltaY * .001, .35, 1.35); }, {passive:true});
   addEventListener('resize', fit); fit(); renderCtrl(); renderLobby();
   let last = now(); const loop = () => { const tn = now(), dt = Math.min(.05, (tn - last) / 1000); last = tn; update(dt); render(dt); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
   setInterval(syncAll, 1000); setInterval(sendWorld, 100);
 }
 function fit() { World.size(); const f = $('#fx'), d = Math.min(2, devicePixelRatio || 1); f.width = f.clientWidth * d; f.height = f.clientHeight * d; H.mask = null; }
+const wide = () => H.phase !== 'hide' && H.phase !== 'seek' || H.peek;   // TV가 장소 전체를 보여 주는 때
 const list = () => [...H.players.values()].sort((a, b) => a.order - b.order);
 const hiders = () => list().filter(p => p.role === 'hide'), seekers = () => list().filter(p => p.role === 'seek');   // 잡힌 아이도 술래가 돼요. H.seeker는 TV에 나오는 첫 술래
 const nearest = p => Math.min(...seekers().map(k => Math.hypot(p.x - k.x, p.z - k.z)));
@@ -174,7 +178,7 @@ function onMsg(cid, m) {
     H.byConn.set(cid, pid); addPlayer({pid, name:m.name, conn:cid}); return;
   }
   const p = H.players.get(H.byConn.get(cid)); if (!p || p.conn !== cid) return;
-  if (m.t === 'at') { if (p.spot >= 0 || !(p.role === 'hide' && H.phase === 'hide' || p.role === 'seek' && H.phase === 'seek')) return; p.x = clamp(+m.x || 0, -World.W / 2, World.W / 2); p.z = clamp(+m.z || 0, -World.D / 2, World.D / 2); p.a = +m.a || 0; p.p = clamp(+m.p || 0, -1.2, 1); p.mv = !!m.m; }
+  if (m.t === 'at') { if (m.st !== H.start || p.spot >= 0 || !(p.role === 'hide' && H.phase === 'hide' || p.role === 'seek' && H.phase === 'seek')) return; p.x = clamp(+m.x || 0, -World.W / 2, World.W / 2); p.z = clamp(+m.z || 0, -World.D / 2, World.D / 2); p.a = +m.a || 0; p.p = clamp(+m.p || 0, -1.2, 1); p.mv = !!m.m; }
   else if (m.t === 'in') enter(p, m.i | 0);
   else if (m.t === 'exit') leave(p);
   else if (m.t === 'touch') { if (p.role === 'seek') touch(m.i | 0, p); }
@@ -186,7 +190,7 @@ function onLeave(cid) {
 }
 function kick(p) { if (p.conn) { H.net.send(p.conn, {t:'kick'}); H.net.close(p.conn); } drop(p); renderLobby(); renderCtrl(); }
 const send = (p, m) => { if (p.conn) H.net.send(p.conn, m); };
-function sync(p) { if (p.conn) send(p, {t:'s', me:p.order, ph:H.phase, role:p.role, spot:p.spot, left:hiders().length, score:p.score, n:H.players.size, sk:H.seeker ? H.seeker.name : '', r:H.round, st:H.start, pz:H.paused ? 1 : 0}); }
+function sync(p) { if (p.conn) send(p, {t:'s', me:p.order, ph:H.phase, role:p.role, spot:p.spot, left:hiders().length, score:p.score, n:H.players.size, sk:H.seeker ? H.seeker.name : '', r:H.lv, st:H.start, pz:H.paused ? 1 : 0}); }
 function syncAll() { for (const p of H.players.values()) sync(p); }
 function sendWorld() {   // 숨는 동안 술래 폰에는 아이들 자리를 안 보내요
   if (H.phase === 'lobby' || H.phase === 'end') return; const a = [], n = v => Math.round(v * 100), s = H.seeker;
@@ -210,11 +214,12 @@ function touch(i, k = H.seeker) {
   if (!hiders().length) later(2200, reveal);
 }
 function join(p) { p.role = 'seek'; p.cone = true; World.R.scene.remove(p.kid.g); p.kid = World.kid(p.order, true); p.goal = null; p.p = -.1; p.mv = false; World.collide(p); send(p, {t:'go'}); sync(p); }   // 잡힌 아이도 고깔을 쓰고 같이 찾아요
-function startGame(i = 0) { for (const p of list()) { if (!p.online && !p.bot) drop(p); else p.score = p.seeks = 0; } startRound(i); }
-function startRound(r) {
+function startGame(i = H.place) { if (H.players.size < 2) addBots(8);   // 혼자 시험해 볼 때는 연습 친구가 저절로 들어와요
+  for (const p of list()) { if (!p.online && !p.bot) drop(p); else p.score = p.seeks = 0; } startRound(i); }
+function startRound(r, lv = r) {
   for (const p of list()) if (!p.online && !p.bot) drop(p);
   const ps = list(); if (ps.length < 2) { if (H.phase !== 'lobby') toLobby(); setBanner('두 명 이상 있어야 해요', 2500); return; }
-  H.round = r; World.go(r); $('#rank').hidden = true; for (const s of World.R.spots) s.open = s.shake = 0;
+  H.round = H.place = r; H.lv = lv; H.peek = !ps.some(p => !p.bot); World.go(r); $('#rank').hidden = true; for (const s of World.R.spots) s.open = s.shake = 0;
   // 술래: 선생님이 고른 친구, 아니면 덜 해 본 친구 중에서 (사람 먼저)
   const m = Math.min(...ps.map(p => p.seeks)), c = ps.filter(p => p.seeks === m), hu = c.filter(p => !p.bot), pool = hu.length ? hu : c; H.seeker = H.want && ps.includes(H.want) ? H.want : pool[Math.random() * pool.length | 0]; H.want = null; H.seeker.seeks++;
   for (const q of ps) { World.R.scene.remove(q.kid.g); if (q === H.seeker !== !!q.cone) { q.cone = q === H.seeker; q.kid = World.kid(q.order, q.cone); } else World.R.scene.add(q.kid.g); }
@@ -232,9 +237,12 @@ function finish() {
   top.forEach((p, i) => { const d = document.createElement('div'), a = document.createElement('span'), b = document.createElement('b'); a.textContent = ['🥇', '🥈', '🥉', '4', '5'][i] + ' ' + p.name; b.textContent = '⭐ ' + p.score; d.append(a, b); r.append(d); }); r.hidden = false; sfx.tada(); confetti();
 }
 function pause() { H.paused = !H.paused; setBanner(H.paused ? '⏸ 잠깐 멈춤' : '다시 시작!', H.paused ? 0 : 1200); renderCtrl(); syncAll(); }
-function skip() { H.round < HOLES.length - 1 ? startRound(H.round + 1) : finish(); }   // 놀이 중에도 선생님이 바로 다음 판으로
-function goPlace(i) { if (H.phase === 'lobby') { if (H.players.size < 2) return; startGame(i); } else startRound(i); }   // 선생님이 장소를 바로 골라요
-function toLobby() { for (const p of list()) p.role = 'wait'; H.seeker = null; World.go(0); phase('lobby'); setBanner(''); $('#rank').hidden = true; renderLobby(); }
+function skip() { H.round < HOLES.length - 1 ? startRound(H.round + 1, Math.min(HOLES.length - 1, H.lv + 1)) : finish(); }   // 놀이 중에도 선생님이 바로 다음 판으로
+function goPlace(i) { H.place = i; H.turned = 0; if (H.phase === 'lobby' || H.phase === 'end') { World.go(i); renderCtrl(); } else startRound(i); }   // 선생님이 장소를 바로 골라요. 시작 전에는 구경만
+function peek() { H.peek = !H.peek; renderCtrl(); }
+function level() { H.lv = (H.lv + 1) % HOLES.length; H.mask = null; renderCtrl(); syncAll(); }
+function hurry() { if (H.phase === 'hide') { H.paused = false; goSeek(); } else reveal(); }
+function toLobby() { for (const p of list()) p.role = 'wait'; H.seeker = null; World.go(H.place); phase('lobby'); setBanner(''); $('#rank').hidden = true; renderLobby(); }
 
 /* ---------- 연습 친구 ---------- */
 function botHide(p, dt) {
@@ -260,12 +268,13 @@ function update(dt) {
 function placeKid(j, o, t, me) { const s = o.spot >= 0 ? World.R.spots[o.spot] : null; j.g.visible = true; j.blob.visible = !s || !s.y; if (s && !o.up) { j.g.position.set(s.x, s.y, s.z); j.g.rotation.set(0, s.a + s.q * 3, s.q); World.pose(j, s.pose); if (s.hint) s.hint.visible = true; return; } j.g.position.set(o.x, o.up ? Math.abs(Math.sin(t * 5)) * .3 : 0, o.z); j.g.rotation.set(0, o.a, 0); World.pose(j, o.up ? 'cheer' : o.mv ? 'walk' : 'stand', t * 11); }
 function render(dt) {
   const ph = H.phase, t = now() / 1000, c = World.R.camera; for (const s of World.R.spots) if (s.hint) s.hint.visible = false;
-  for (const p of H.players.values()) { if (ph === 'lobby') { const i = list().indexOf(p); placeKid(p.kid, {spot:-1, x:-1.4 + (i % 12) * .62, z:-4 + Math.floor(i / 12) * .7 + (i % 2) * .2, a:.12, up:i % 5 === (t / 2 | 0) % 5}, t + i); continue; } if (p.role === 'wait') { p.kid.g.visible = false; continue; } placeKid(p.kid, {spot:ph === 'show' || ph === 'end' ? -1 : p.spot, x:p.x, z:p.z, a:p.a, mv:p.mv, up:p.out > 0 || ph === 'show' && p.role === 'hide'}, t + p.order * .3); if (p === H.seeker) p.kid.g.visible = ph === 'show' || ph === 'end'; }
-  World.covers(dt); $('#night').style.opacity = ph === 'hide' ? 1 : 0; c.fov = FOV;
-  if (ph === 'lobby') { c.position.set(3.6 + Math.sin(t * .15) * .4, 1.75, 2.6); c.fov = 50; c.lookAt(1.2, .95, -4.6); }
-  else if (ph === 'show' || ph === 'end') { H.orbit += dt * .28; const a = H.orbit + .5; c.position.set(Math.sin(a) * World.W * .35, CAMY(), Math.cos(a) * World.D * .32); c.fov = 66; c.lookAt(-Math.sin(a) * World.W * .16, .5, -Math.cos(a) * World.D * .18); }
+  for (const p of H.players.values()) { if (ph === 'lobby') { const i = list().indexOf(p); placeKid(p.kid, {spot:-1, x:-1.4 + (i % 12) * .62, z:-World.D / 2 + 2 + Math.floor(i / 12) * .7 + (i % 2) * .2, a:.12, up:i % 5 === (t / 2 | 0) % 5}, t + i); continue; } if (p.role === 'wait') { p.kid.g.visible = false; continue; } placeKid(p.kid, {spot:ph === 'show' || ph === 'end' ? -1 : p.spot, x:p.x, z:p.z, a:p.a, mv:p.mv, up:p.out > 0 || ph === 'show' && p.role === 'hide'}, t + p.order * .3); if (p === H.seeker) p.kid.g.visible = wide(); }
+  World.covers(dt); $('#night').style.opacity = ph === 'hide' && !H.peek ? 1 : 0; c.fov = FOV;
+  H.turned = Math.max(0, H.turned - dt);
+  if (ph === 'lobby' && !World.R.at && !H.turned) { c.position.set(3.6 + Math.sin(t * .15) * .4, 1.75, 2.6); c.fov = 50; c.lookAt(1.2, .95, -4.6); }
+  else if (wide()) { if (!H.turned) H.orbit += dt * .2; const a = H.orbit + .5, z = H.zoom; c.position.set(Math.sin(a) * World.W * .35 * z, CAMY(), Math.cos(a) * World.D * .32 * z); c.fov = 66; c.lookAt(-Math.sin(a) * World.W * .16, .5, -Math.cos(a) * World.D * .18); }
   else if (H.seeker) { const k = H.cam, s = H.seeker, e = 1 - Math.exp(-11 * dt); k.x += (s.x - k.x) * e; k.z += (s.z - k.z) * e; k.a += Math.atan2(Math.sin(s.a - k.a), Math.cos(s.a - k.a)) * e; k.p += (s.p - k.p) * e; k.mv = s.mv; eyeCam(c, k); }
-  c.updateProjectionMatrix(); if (ph !== 'hide') World.R.renderer.render(World.R.scene, c);
+  c.updateProjectionMatrix(); if (ph !== 'hide' || H.peek) World.R.renderer.render(World.R.scene, c);
   const live = ph === 'hide' || ph === 'seek'; $('#hud').hidden = !live; if (live) { $('#icon').textContent = ph === 'hide' ? '🌙' : '🥳'; $('#tbar i').style.transform = `scaleX(${clamp(H.t / H.len, 0, 1)})`; $('#tbar').classList.toggle('hurry', H.t < 10); $('#shots').textContent = '⏰ ' + Math.max(0, Math.ceil(H.t)); $('#left').textContent = '🫣 ' + hiders().length; }
   drawFx(dt);
 }
@@ -273,23 +282,26 @@ function confetti() { const cols = ['#e2603c', '#ffc857', '#5aa364', '#3d78b5', 
 function tag(x, text, X, Y, px) { x.font = `${px}px Jua, "Malgun Gothic", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; const w = x.measureText(text).width + px; x.fillStyle = 'rgba(194,72,42,.95)'; x.beginPath(); x.roundRect(X - w / 2, Y - px * .75, w, px * 1.5, px * .5); x.fill(); x.fillStyle = '#fff'; x.fillText(text, X, Y + px * .05); }
 function drawFx(dt) {
   const cv = $('#fx'), x = cv.getContext('2d'), W = cv.width, h = cv.height, u = h / 1000, ph = H.phase; x.clearRect(0, 0, W, h);
-  if (ph === 'seek') { if (!H.mask || H.maskR !== H.round) { H.mask = document.createElement('canvas'); H.mask.width = W; H.mask.height = h; H.maskR = H.round; cone(H.mask, H.round); } x.drawImage(H.mask, 0, 0); }
-  if (ph === 'hide') {
+  if (ph === 'seek' && !H.peek) { if (!H.mask || H.maskR !== H.lv) { H.mask = document.createElement('canvas'); H.mask.width = W; H.mask.height = h; H.maskR = H.lv; cone(H.mask, H.lv); } x.drawImage(H.mask, 0, 0); }
+  if (ph === 'hide' && !H.peek) {
     for (const b of H.blink) { b.t += dt; const c = b.t % 3.2; if (c > 2.2) { if (c + dt >= 3.2) { b.x = rnd(.08, .92); b.y = rnd(.25, .9); } continue; } const o = c < .12 || c > 2.08 ? .15 : c > 1 && c < 1.1 ? .1 : 1; for (const s of [-1, 1]) { x.fillStyle = '#fff7d8'; x.beginPath(); x.ellipse(b.x * W + s * 15 * u, b.y * h, 12 * u, 15 * u * o, 0, 0, 7); x.fill(); x.fillStyle = '#0a0d18'; x.beginPath(); x.ellipse(b.x * W + s * 15 * u + Math.sin(b.t * 2) * 4 * u, b.y * h, 6 * u, 8 * u * o, 0, 0, 7); x.fill(); } }
     x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.font = `${190 * u}px Jua, "Malgun Gothic", sans-serif`; x.fillStyle = H.t < 5 ? '#ff8a66' : 'rgba(255,240,205,.9)'; x.fillText(Math.ceil(H.t), W / 2, h * .6);
   }
-  if (ph === 'show') for (const p of hiders()) { V.set(p.x, 1.75, p.z).project(World.R.camera); if (V.z < 1) tag(x, p.name, (V.x + 1) / 2 * W, (1 - V.y) / 2 * h, 26 * u); }
+  if (ph === 'show' || H.peek && ph !== 'end') for (const p of hiders()) { V.set(p.x, 1.75, p.z).project(World.R.camera); if (V.z < 1) tag(x, p.name, (V.x + 1) / 2 * W, (1 - V.y) / 2 * h, 26 * u); }
   H.fx = H.fx.filter(f => (f.life -= dt) > 0); for (const f of H.fx) { f.x += f.vx * dt; f.y += f.vy * dt; x.save(); x.translate(f.x, f.y); x.globalAlpha = Math.min(1, f.life); f.r += dt * 6; x.rotate(f.r); x.fillStyle = f.c; x.fillRect(-f.s / 2, -f.s / 4, f.s, f.s / 2); x.restore(); }
 }
 function btn(label, cls, fn, off) { const b = document.createElement('button'); b.className = 'btn ' + (cls || ''); b.textContent = label; b.onclick = fn; b.disabled = !!off; return b; }
 const BOTS = ['토토', '콩이', '별이', '두부', '라온', '보리', '해피', '몽이', '초코', '구름', '솜이', '단비'];
 function addBots(k) { for (let i = 0; i < k && H.players.size < MAXP; i++) { const n = H.botN++; addPlayer({pid:'bot' + n, bot:true, name:'연습' + BOTS[n % 12]}); } }
-function next() { if (H.phase === 'lobby') { if (H.players.size > 1) startGame(); } else if (H.phase === 'show') skip(); else if (H.phase === 'end') toLobby(); }
+function next() { if (H.phase === 'lobby') startGame(); else if (H.phase === 'show') skip(); else if (H.phase === 'end') toLobby(); }
 function renderCtrl() {
-  const c = $('#ctrl'), ph = H.phase; c.textContent = ''; $('#lobby').hidden = ph !== 'lobby';
-  const pl = document.createElement('div'); pl.id = 'places'; World.PLACES.forEach((q, i) => { const b = btn(q.e, ph !== 'lobby' && H.round === i ? 'on' : '', () => goPlace(i), ph === 'lobby' && H.players.size < 2); b.title = q.n; b.setAttribute('aria-label', q.n); pl.append(b); }); c.append(pl);
-  if (ph === 'lobby') c.append(btn('연습 친구 +5', '', () => addBots(5)), btn('시작!', 'red', next, H.players.size < 2));
-  else { c.append(btn('처음으로', '', toLobby)); if (ph === 'hide' || ph === 'seek') c.append(btn(H.paused ? '▶ 계속하기' : '⏸ 멈추기', '', pause), btn(H.round < HOLES.length - 1 ? '다음 판 ⏭' : '순위 보기 ⏭', 'red', skip)); else if (ph === 'show') { c.append(btn('그만하고 순위 보기', '', finish)); c.append(H.round < HOLES.length - 1 ? btn(`다음 판 ${World.PLACES[H.round + 1].e} ${World.PLACES[H.round + 1].n}`, 'red', next) : btn('숨바꼭질왕 발표!', 'red', next)); } else if (ph === 'end') c.append(btn('한 번 더!', 'red', next)); }
+  const c = $('#ctrl'), ph = H.phase, last = H.round >= HOLES.length - 1, P1 = World.PLACES; c.textContent = ''; $('#lobby').hidden = ph !== 'lobby';
+  const pl = document.createElement('div'); pl.id = 'places'; P1.forEach((q, i) => { const b = btn(q.e, World.R && World.R.at === i ? 'on' : '', () => goPlace(i)); b.title = q.n; b.setAttribute('aria-label', q.n); pl.append(b); }); c.append(pl);
+  if (ph === 'lobby') { c.append(btn('연습 친구 +5', '', () => addBots(5)), btn(`${P1[H.place].n}에서 시작!`, 'red', next)); return; }
+  c.append(btn('처음으로', '', toLobby));
+  if (ph === 'hide' || ph === 'seek') c.append(btn(H.peek ? '🙈 가리기' : '👀 다 보기', H.peek ? 'cyan' : '', peek), btn(`구멍 ${H.lv + 1}단계`, '', level), btn('+30초', '', () => { H.t += 30; H.len = Math.max(H.len, H.t); }), btn(H.paused ? '▶ 계속' : '⏸ 멈추기', H.paused ? 'cyan' : '', pause), btn(ph === 'hide' ? '바로 찾기' : '판 끝내기', '', hurry), btn(last ? '순위 ⏭' : '다음 판 ⏭', 'red', skip));
+  else if (ph === 'show') c.append(btn('순위 보기', '', finish), btn(last ? '숨바꼭질왕 발표!' : `다음 판 ${P1[H.round + 1].e} ${P1[H.round + 1].n}`, 'red', next));
+  else c.append(btn('한 번 더!', 'red', next));
 }
 addEventListener('keydown', e => { if (!H || e.target.tagName === 'INPUT' || e.target.tagName === 'BUTTON' || (e.key !== ' ' && e.key !== 'Enter')) return; e.preventDefault(); next(); });
 function renderLobby() { const box = $('#plist'); box.textContent = ''; const ps = list(); $('#pcount').textContent = ps.length; if (ps.length) { const t = document.createElement('div'); t.className = 'small'; t.style.width = '100%'; t.textContent = '이름을 누르면 그 친구가 첫 술래'; box.append(t); }
@@ -315,7 +327,7 @@ function startPad() {
   view.addEventListener('pointermove', e => { if (!d || e.pointerId !== d.id || !P.s) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (P.s.role === 'hide' && P.s.ph === 'seek') { if (Math.hypot(dx, dy) > 26) { d.x = e.clientX; d.y = e.clientY; oops(); } return; } d.far += Math.hypot(dx, dy); d.x = e.clientX; d.y = e.clientY; if (d.far > 12) { P.me.a -= dx * .006; P.me.p = clamp(P.me.p - dy * .005, -1.1, .7); } });
   view.addEventListener('pointerup', e => { if (!d || e.pointerId !== d.id) return; const t = d.far <= 12 || now() - d.t0 < 350 && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 30; d = P.hold = null; if (t && P.s && P.s.role === 'seek') tapAt(e.clientX, e.clientY); });
   view.addEventListener('pointercancel', () => { d = P.hold = null; });
-  setInterval(() => { if (!P.s || P.s.spot >= 0 || !(P.s.role === 'hide' && P.s.ph === 'hide' || P.s.role === 'seek' && P.s.ph === 'seek')) return; const m = P.me, q = {t:'at', x:+m.x.toFixed(2), z:+m.z.toFixed(2), a:+m.a.toFixed(3), p:+m.p.toFixed(3), m:m.mv ? 1 : 0}, k = JSON.stringify(q); if (k !== P.sent) { P.sent = k; tx(q); } }, 66);
+  setInterval(() => { if (!P.s || P.fresh || P.s.spot >= 0 || !(P.s.role === 'hide' && P.s.ph === 'hide' || P.s.role === 'seek' && P.s.ph === 'seek')) return; const m = P.me, q = {t:'at', st:P.start, x:+m.x.toFixed(2), z:+m.z.toFixed(2), a:+m.a.toFixed(3), p:+m.p.toFixed(3), m:m.mv ? 1 : 0}, k = JSON.stringify(q); if (k !== P.sent) { P.sent = k; tx(q); } }, 66);
 }
 function oops() { if (P.danger > 0) { tx({t:'oops'}); buzz(120); P.shake = now(); } }
 const RAY = new THREE.Raycaster();
@@ -385,7 +397,7 @@ function onWorld(m) {
 }
 function frame(dt) {
   if (!P.s || !W3) return; const {role, ph, spot, me, r} = P.s, c = World.R.camera, m = P.me, S = World.R.spots, t = now() / 1000, k = 1 - Math.exp(-12 * dt), walk = role === 'hide' && ph === 'hide' && spot < 0, seek = role === 'seek' && ph === 'seek';
-  if (P.s.pz) m.mv = false; else if (walk) stride(m, P.jx, P.jz, RUN, dt); else if (seek) stride(m, P.jx, P.jz, WALK(), dt);
+  if (P.s.pz || P.fresh) m.mv = false; else if (walk) stride(m, P.jx, P.jz, RUN, dt); else if (seek) stride(m, P.jx, P.jz, WALK(), dt);
   const busy = new Set(); for (const b of W3.ob.values()) if (b.spot >= 0) busy.add(b.spot);
   for (const s of S) if (s.hint) s.hint.visible = false;
   for (const [o, b] of W3.ob) { b.x += (b.tx - b.x) * k; b.z += (b.tz - b.z) * k; b.a += Math.atan2(Math.sin(b.ta - b.a), Math.cos(b.ta - b.a)) * k; if (o === me && (walk || seek)) { b.x = m.x; b.z = m.z; b.a = m.a; b.f = m.mv ? 1 : 0; } placeKid(b.j, {spot:ph === 'show' ? -1 : b.spot, x:b.x, z:b.z, a:b.a, mv:b.f === 1, up:ph === 'show' && !b.cone && b.f !== 2}, t + o * .3); if (o === me && seek) b.j.g.visible = false; }
@@ -403,6 +415,6 @@ function frame(dt) {
   W3.kick = Math.max(0, W3.kick - dt * 2.6); $('#beat').style.opacity = dg * (.3 + W3.kick * .7); $('#hold').textContent = P.danger ? now() - (P.shake || 0) < 900 ? '부스럭! 😱' : P.hold ? '🤫 꼼짝 마…' : '👇 꾹 누르고 꼼짝 마!' : ''; 
 }
 document.addEventListener('gesturestart', e => e.preventDefault());
-if (Q.has('test')) window.T = {update, get H() { return H; }, get P() { return P; }, get W3() { return W3; }, addBots, next, touch, startRound, reveal, enter, rustle, pick};
+if (Q.has('test')) window.T = {update, get H() { return H; }, get P() { return P; }, get W3() { return W3; }, addBots, next, touch, startRound, reveal, enter, rustle, pick, kick};
 if (ROOM.length === 4) startPad(); else show('home');
 }

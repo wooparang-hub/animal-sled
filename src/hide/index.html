@@ -87,7 +87,9 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--cyan);outline-o
 #act{width:min(34vw,20vh,160px);aspect-ratio:1;border-radius:50%;background:var(--pink);font-size:clamp(24px,7vw,34px);line-height:1.1;box-shadow:0 8px 0 #8a3219;touch-action:none}
 #act:active{transform:translateY(5px);box-shadow:0 3px 0 #8a3219}
 #places{display:flex;gap:6px;margin-right:auto}
-#places .btn{padding:4px 10px;min-width:0;font-size:26px;line-height:1.2}
+#places .btn{padding:4px clamp(4px,.7vw,10px);min-width:0;font-size:clamp(20px,2vw,26px);line-height:1.2}
+#ctrl{display:flex;gap:clamp(4px,.7vw,12px);flex:1;justify-content:flex-end;align-items:center}
+#ctrl>.btn{padding:8px clamp(6px,1vw,20px);font-size:clamp(13px,1.35vw,20px)}
 #places .on{outline:4px solid var(--cyan)}
 #act[disabled]{filter:grayscale(1) brightness(.55)}
 @media(orientation:landscape) and (max-height:520px){#ctl{position:absolute;left:12px;right:12px;bottom:12px;justify-content:space-between;padding:0 4vw;pointer-events:none}#ctl>*{pointer-events:auto}#joy{width:40vh}#act{width:30vh}}
@@ -123,7 +125,7 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--cyan);outline-o
     <div style="margin-top:10px">들어온 친구 <b id="pcount">0</b>명</div>
     <div id="plist"></div>
   </div>
-  <div id="bar"><div id="roomTag">방 <b id="codeTag">----</b></div><div class="sp"></div><div id="ctrl" style="display:flex;gap:10px;align-items:center"></div></div>
+  <div id="bar"><div id="roomTag">방 <b id="codeTag">----</b></div><div id="ctrl"></div></div>
 </section>
 
 <section id="join" class="view" hidden>
