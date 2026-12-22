@@ -10,19 +10,21 @@ const {chromium} = require('playwright'), assert = require('assert'), path = req
   await tv.waitForFunction(() => T.H.players.size === 2); await tv.evaluate(() => T.addBots(10)); await shot(tv, '1lobby');
   await tv.evaluate(() => T.next()); await tv.waitForFunction(() => T.H.phase === 'look'); await shot(tv, '2look');
   const names = await tv.evaluate(() => ({sk:T.H.seeker.name, bot:T.H.seeker.bot})); assert(!names.bot, '술래는 사람'); const si = ['하늘', '바다'].indexOf(names.sk), sk = ph[si], hd = ph[1 - si];
-  await sk.waitForSelector('#seek:not([hidden])'); await hd.waitForSelector('#ctl:not([hidden])', {timeout:60000});
+  await sk.waitForSelector('#view canvas', {timeout:60000}); await hd.waitForSelector('#ctl:not([hidden])', {timeout:60000});
   await tv.evaluate(() => { T.H.t = .01; }); await tv.waitForFunction(() => T.H.phase === 'dark'); await tv.evaluate(() => { T.H.t = 30; });
   // 어두울 때: 조이스틱으로 움직이고 변신, 별 줍기
   const me = () => tv.evaluate(() => { const p = [...T.H.players.values()].find(p => p.role === 'hide' && !p.bot); return {x:p.x, z:p.z, t:p.t, s:p.score}; });
-  await hd.waitForFunction(() => document.body.className === 'dark'); const a = await me(); await hd.evaluate(() => { T.P.x = 1; T.P.z = -.4; }); await hd.waitForTimeout(700); await shot(hd, '3hider'); await shot(tv, '3dark'); await hd.evaluate(() => { T.P.x = T.P.z = 0; });
+  await hd.waitForFunction(() => document.body.className === 'dark'); await sk.waitForFunction(() => T.W3.ph === 'dark'); assert.equal(await sk.evaluate(() => T.W3.ob.size), 0, '깜깜할 때 술래 폰에는 자리를 안 보냄'); await shot(sk, '3seek'); const a = await me(); await hd.evaluate(() => { T.P.x = 1; T.P.z = -.4; }); await hd.waitForTimeout(700); await shot(hd, '3hider'); await shot(tv, '3dark'); await hd.evaluate(() => { T.P.x = T.P.z = 0; });
   const m1 = await me(); assert(Math.hypot(m1.x - a.x, m1.z - a.z) > .2, '움직임'); await hd.dispatchEvent('#morph', 'pointerdown'); await hd.waitForTimeout(400); assert.notEqual((await me()).t, m1.t, '변신');
   await tv.evaluate(() => { const p = [...T.H.players.values()].find(p => p.role === 'hide' && !p.bot); T.H.stars.push({id:9999, x:p.x, z:p.z, big:true}); T.update(.01); }); assert((await me()).s >= 3, '별');
   // 밝을 때: 진짜 물건은 기회가 줄고, 아이면 들켜요
-  await tv.evaluate(() => { T.H.t = .01; }); await tv.waitForFunction(() => T.H.phase === 'light'); await tv.evaluate(() => { T.H.t = 99; T.H.flick = 0; }); await sk.waitForFunction(() => document.body.className === 'light'); await shot(hd, '4light');
-  const aim = f => tv.evaluate(f => { const H = T.H, o = f === 'real' ? H.L.items[0] : [...H.players.values()].find(p => p.role === 'hide' && !p.bot); if (f !== 'real') { const l = H.L.items; H.L.items = []; const s = T.onScreen(o), e = document.querySelector('#fx'); const r = {x:s.x / e.width, y:s.y / e.height}; H.L.items = l; for (const q of H.players.values()) if (q !== o && q.role === 'hide') { q.x = -6; q.z = 4; } for (const q of l) if (Math.hypot(q.x - o.x, q.z - o.z) < 1) q.x += 3; return r; } const s = T.onScreen(o), e = document.querySelector('#fx'); return {x:s.x / e.width, y:s.y / e.height}; }, f);
-  const fire = async p => { await sk.evaluate(p => { T.P.ax = p.x; T.P.ay = p.y; T.P.aim = true; }, p); await tv.waitForFunction(p => Math.abs(T.H.seeker.cx - p.x) < .001 && T.H.lock === 0, p); await sk.dispatchEvent('#shoot', 'pointerdown'); await tv.waitForFunction(() => T.H.lock > 0); };
-  await tv.evaluate(() => { for (const q of T.H.players.values()) if (q.bot) { q.x = -6; q.z = 4; } }); await fire(await aim('real')); assert.equal(await tv.evaluate(() => T.H.shots), 4, '기회'); await shot(tv, '4light'); await shot(sk, '4seek');
-  await fire(await aim('kid')); await hd.waitForFunction(() => T.P.s.role === 'help', null, {timeout:20000}); await shot(tv, '5caught'); await shot(hd, '5help');
+  await tv.evaluate(() => { T.H.t = .01; }); await tv.waitForFunction(() => T.H.phase === 'light'); await tv.evaluate(() => { T.H.t = 99; T.H.flick = 0; }); await sk.waitForFunction(() => document.body.className === 'light seeker' && T.W3.ob.size === 11); await shot(hd, '4light');
+  // 술래 폰 그림에서 물건 자리를 진짜로 콕
+  const tap = async kid => { const p = await tv.evaluate(kid => { const H = T.H, k = [...H.players.values()].find(p => p.role === 'hide' && !p.bot); for (const q of H.players.values()) if (q.bot) { q.x = -6; q.z = 4; } k.x = 0; k.z = 4.4; return kid ? {t:k.t, x:k.x, z:k.z} : H.L.items.map(o => ({t:o.t, x:o.x, z:o.z})).filter(o => o.z < 3.4 && o.x > -3).sort((a, b) => Math.abs(a.x) - Math.abs(b.x))[0]; }, kid);
+    await sk.waitForFunction(() => [...T.W3.ob.values()].some(b => b.tz === 4.4 && Math.abs(b.z - 4.4) < .02)); await sk.waitForTimeout(500);
+    const q = await sk.evaluate(o => { T.W3.px = o.x; return new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => { const v = new THREE.Vector3(o.x, World.PROPS[o.t].h * .5, o.z).project(World.R.camera), b = document.querySelector('#view').getBoundingClientRect(); r({x:b.left + (v.x + 1) / 2 * b.width, y:b.top + (1 - v.y) / 2 * b.height}); }))); }, p); await sk.mouse.click(q.x, q.y); };
+  await tap(false); await tv.waitForFunction(() => T.H.shots === 4, null, {timeout:15000}); await tv.waitForFunction(() => T.H.lock === 0); await sk.waitForFunction(() => document.querySelector('.miss')); await shot(tv, '4light'); await shot(sk, '4seek');
+  await tap(true); await hd.waitForFunction(() => T.P.s.role === 'help', null, {timeout:20000}); await shot(tv, '5caught'); await shot(hd, '5help');
   await tv.evaluate(() => T.reveal()); await shot(tv, '6show');
   } else {
   // 연습 친구만으로 네 방이 끝까지 가요. 아무도 벽이나 가구 속에 끼지 않아요
