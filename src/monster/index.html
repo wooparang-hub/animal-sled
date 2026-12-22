@@ -8,7 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Jua&display=swap" rel="stylesheet">
 <style>
 /*
-IDEA: 달 밝은 밤, 잠옷 바람 꼬마들이 우르르! 배 속이 비치는 커다란 괴물이 쿵쿵 쫓아와요. TV는 앞에서 뒤를 봐서 겁먹은 얼굴과 괴물이 함께 보여요.
+IDEA: 달 밝은 밤, 잠옷 바람 꼬마들이 우르르! 배 속이 비치는 커다란 괴물이 쿵쿵 쫓아와요. TV는 괴물 뒤에서 앞을 봐서 아이들이 앞으로 도망가요.
 COLOUR: 남보라 밤 #1a1438, 달빛 노랑 #ffd34a, 괴물 초록 #4fb83a, 위험 빨강 #ff2e50. 글씨 Black Han Sans(크게) + Jua.
 */
 :root{--night:#1a1438;--pink:#ff2e50;--gold:#ffd34a;--paper:#fff;--ink:#14284a;--sky:#5ab8e8}
@@ -279,7 +279,7 @@ function makeMonster(k) {
   T(SPH, c.pump ? dark : body, 0, 1.6, .35, 2.15, 2.25, 1.7);
   // 속이 비치는 배: 잡힌 친구들이 여기서 꼼지락거려요
   M.belly = new THREE.Group(); M.belly.position.set(0, 1.5, -1.15); torso.add(M.belly);
-  const back = mesh(new THREE.CircleGeometry(1.45, 28), GLOW('#ff9ab0'), 0, 0, -.42); back.rotation.y = Math.PI; back.scale.y = .98; M.belly.add(back);
+  const back = mesh(new THREE.CircleGeometry(1.45, 28), GLOW('#ff9ab0'), 0, 0, -.42); back.rotation.y = Math.PI; back.scale.y = .98; M.belly.add(back); M.bellyM = back.material;
   const glass = mesh(SPH, new THREE.MeshStandardMaterial({color:lin('#ffc0d8'), transparent:true, opacity:.3, roughness:.1, depthWrite:false}), 0, 0, -.1, 1.5, 1.5, 1.2); glass.renderOrder = 2; M.belly.add(glass);
   const rim = mesh(new THREE.TorusGeometry(1.47, .12, 8, 36), dark, 0, 0, -.1); M.belly.add(rim);
   // 다리와 발톱
@@ -717,15 +717,20 @@ function render(dt) {
     if (!p.belly) { put(p.K.obj, p.x, p.y, p.z); if (sp > .5 && p.stun <= 0 && !p.fin) { const t = Math.atan2(-p.vx, -p.vz); let d = t - p.ang; d = Math.atan2(Math.sin(d), Math.cos(d)); p.ang += d * Math.min(1, dt * 12); } p.K.obj.rotation.y += p.ang; }
     poseKid(p.K, {speed:p.belly ? 0 : sp, air:p.y > 0, stun:p.stun > 0 && !(p.spin > 0), cheer:p.fin && !p.vz, scared, hide:p.hide && sp < 1, fly:!!p.fly || p.lick}, p.ph, dt); }
   if (H.lickP) { const p = H.lickP, u = Math.min(1, H.mu / .2), m = mouthPos(), t = new THREE.Vector3(); if (p.lick) t.copy(p.K.obj.position).setY(p.y + .8); else { const [x, z] = toW(p.lx, p.lz); t.set(x, .8, z).sub(m).multiplyScalar(u).add(m); } lash(true, t); } else lash(false);
-  // 카메라: 아이들 앞에서 뒤를 보며, 괴물과 겁먹은 얼굴을 함께 담아요
-  const run = list.filter(p => !p.belly && !p.fin); let front = H.mz - 8;
-  if (H.phase === 'finale' || H.phase === 'result') front = H.fin.length ? -LEN - 7 : H.mz - 5;
-  else if (H.phase === 'lobby' || !run.length) front = H.phase === 'lobby' ? 0 : H.mz - 8;
-  else { const zs = run.map(p => p.z).sort((a, b) => a - b); front = Math.max(zs[Math.floor(zs.length * .15)], H.mz - 24); }
-  if (H.phase === 'lobby' || Math.abs(front - H.cf) > 40) H.cf = front; H.cf += (front - H.cf) * Math.min(1, dt * 2.6);
-  const far = clamp(H.mz - H.cf, 8, 26), h = 4.6 + far * .16, [cx, cz] = toW(0, H.cf - 9.5), [lx, lz] = toW(H.mx * .3, H.cf + far * .5);
-  H.shake = Math.max(0, H.shake - dt * 1.3); const j = H.shake * H.shake * 1.2;
-  H.cam.position.set(cx + rnd(-j, j), h + rnd(-j, j), cz); H.cam.lookAt(lx, 2.2 + M.c.size, lz); placeSky(cx, cz, true);
+  // 카메라: 달릴 때는 괴물 뒤 옆 위에서 앞을 봐요 (폰에서 앞으로 밀면 TV에서도 앞으로). 대기·마무리 때만 앞에서 얼굴을 봐요
+  const run = list.filter(p => !p.belly && !p.fin), back = H.phase === 'count' || H.phase === 'run', end = H.phase === 'finale' || H.phase === 'result';
+  let c, l;
+  if (back) { const zs = run.map(p => p.z).sort((a, b) => a - b), far = clamp(H.mz - (zs.length ? zs[Math.floor(zs.length * .4)] : H.mz - 10), 10, 30); c = [4.8, 12.5 + far * .1, H.mz + 8]; l = [-.4, 0, H.mz - 6 - far * .3]; }
+  else { const z = end ? (H.fin.length ? -LEN - 7 : H.mz - 5) : 0, far = clamp(H.mz - z, 8, 26); c = [0, 4.6 + far * .16, z - 9.5]; l = [H.mx * .3, 2.2 + M.c.size, z + far * .5]; }
+  if (!H.cv || H.cb !== back || Math.abs(H.cv[2] - c[2]) > 40) H.cv = [...c, ...l];
+  H.cb = back; [...c, ...l].forEach((v, i) => H.cv[i] += (v - H.cv[i]) * Math.min(1, dt * 3));
+  // TV에서 괴물 등이 보일 때는 배 속 창문도 등 쪽으로 돌려서, 잡힌 친구가 보이게 해요
+  M.belly.position.set(0, back ? 2.1 : 1.5, back ? 1.7 : -1.15); M.bellyM.color.copy(lin(back ? '#ffe27a' : '#ff9ab0')); M.lash.scale.x = M.lash.scale.z = back ? 2 : 1; M.lashTip.scale.setScalar(back ? .85 : .42);
+  const fov = back ? 45 : 54; if (H.cam.fov !== fov) { H.cam.fov = fov; H.cam.updateProjectionMatrix(); }
+  for (const p of list) if (!p.belly) { p.K.obj.scale.setScalar(back ? 1.45 : 1); const w = back ? .06 : .13; p.K.tag.scale.set(w, w / 4, 1); } // 멀리서도 잘 보이게
+  M.belly.rotation.y = back ? Math.PI : 0;
+  const v = H.cv, [cx, cz] = toW(v[0], v[2]), [lx, lz] = toW(v[3], v[5]); H.shake = Math.max(0, H.shake - dt * 1.3); const j = H.shake * H.shake * 1.2;
+  H.cam.position.set(cx + rnd(-j, j), v[1] + rnd(-j, j), cz); H.cam.lookAt(lx, v[4], lz); placeSky(cx, cz, !back);
   H.R.render(H.S, H.cam);
 }
 
