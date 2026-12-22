@@ -505,7 +505,7 @@ function cleanName(n) { n = String(n || '').replace(/[<>&"'`\u0000-\u001f]/g, ''
 
 
 /* =================== 놀이 규칙 =================== */
-const HIDE = 28, SEEK = 95, HOLES = [12.5, 11, 9.5, 8.2, 7];   // 초, 판마다 고깔 구멍 크기(각도): 갈수록 작아져요
+const HIDE = 28, SEEK = [90, 85, 80, 75, 70], HOLES = [8, 6.8, 5.7, 4.8, 4];   // 초, 판마다 찾는 시간과 고깔 구멍 크기(각도): 갈수록 줄어요
 const FOV = 54, REACH = 2.3, NEAR = 4, EYE = 1.32, RUN = 3.3, WALK = 1.9;
 const TAN = d => Math.tan(d * Math.PI / 180), V = new THREE.Vector3();
 const hole = (r, h) => TAN(HOLES[r]) / TAN(FOV / 2) * h / 2;
@@ -609,7 +609,7 @@ function startRound(r) {
 }
 function goSeek() {   // 아직 못 숨은 아이는 가까운 빈자리로 쏙
   for (const p of hiders()) if (p.spot < 0) { let b = -1, bd = 1e9; World.R.spots.forEach((s, i) => { const d = Math.hypot(s.x - p.x, s.z - p.z); if (d < bd && !taken(i)) { bd = d; b = i; } }); enter(p, b); }
-  phase('seek', SEEK); setBanner('못 찾겠다… 아니, 찾는다!', 2200); send(H.seeker, {t:'go'}); sfx.tada();
+  phase('seek', SEEK[H.round]); setBanner('못 찾겠다… 아니, 찾는다!', 2200); send(H.seeker, {t:'go'}); sfx.tada();
 }
 function reveal() { const l = hiders(); phase('show', 99); l.forEach((p, i) => { p.score += 3; const s = World.R.spots[p.spot]; if (s) { s.open = 99; p.x = s.ex; p.z = s.ez; p.a = 0; } }); H.orbit = 0; sfx.tada(); confetti(); setBanner(l.length ? `${l.length}명이 끝까지 숨었어요!` : '모두 찾았어요!', 4000); syncAll(); }
 function finish() {
@@ -699,7 +699,7 @@ function startPad() {
 }
 function oops() { if (P.danger > 0) { tx({t:'oops'}); buzz(120); P.shake = now(); } }
 function tapAt(cx, cy) {   // 톡 누른 곳에서 제일 가까운 숨을 곳을 손으로 짚어요
-  if (!W3 || P.s.ph !== 'seek') return; const r = $('#view').getBoundingClientRect(), c = World.R.camera, m = P.me; let b = -1, bd = r.height * .3;
+  if (!W3 || P.s.ph !== 'seek') return; const r = $('#view').getBoundingClientRect(), c = World.R.camera, m = P.me; let b = -1, bd = r.height * .22; if (Math.hypot(cx - r.left - r.width / 2, cy - r.top - r.height / 2) > hole(P.s.r, r.height) * 1.2) return;   // 구멍 안만 짚을 수 있어요
   World.R.spots.forEach((s, i) => { const d = Math.hypot(s.x - m.x, s.z - m.z); if (d > REACH) return; V.set(s.x, s.pose === 'stand' ? .95 : .45, s.z).project(c); if (V.z > 1) return; const e = Math.hypot(r.left + (V.x + 1) / 2 * r.width - cx, r.top + (1 - V.y) / 2 * r.height - cy); if (e < bd) { bd = e; b = i; } });
   const t = document.createElement('i'); t.className = 'tap'; t.textContent = '✋'; t.style.left = cx - r.left + 'px'; t.style.top = cy - r.top + 'px'; $('#view').append(t); setTimeout(() => t.remove(), 500); if (b >= 0) tx({t:'touch', i:b}); else { P.far = now(); paint(); setTimeout(paint, 1300); }
 }
