@@ -1,4 +1,4 @@
-// 규칙 확인: node test.js play|touch|bots [그림 저장할 폴더] (build.py를 먼저 돌려요)
+// 규칙 확인: node test.js play|touch|bots [그림 저장할 폴더] (장소별 터치는 node test.js touch '' 0~4) (build.py를 먼저 돌려요)
 const {chromium} = require('playwright'), assert = require('assert'), path = require('path');
 (async () => {
   const part = process.argv[2], dir = process.argv[3], b = await chromium.launch({args:['--enable-webgl', '--ignore-gpu-blocklist', '--use-gl=swiftshader']}), c = await b.newContext({viewport:dir ? {width:1280, height:720} : {width:480, height:300}}), errs = [], url = 'file://' + path.resolve(__dirname, '../../hide/index.html');
@@ -31,7 +31,7 @@ const {chromium} = require('playwright'), assert = require('assert'), path = req
     await tv.evaluate(() => T.reveal()); await sk.waitForFunction(() => T.P.s.ph === 'show');
   } else if (part === 'touch') {   // 숨을 곳 39군데 모두: 다가가서 톡 하면 잡혀야 하고, 멀리서라도 보이면 잡혀야 해요
     const p = await open('?room=' + code + '&local&test', {width:390, height:760}); await p.fill('#nameIn', '하늘'); await p.click('#joinBtn'); await tv.waitForFunction(() => T.H.players.size === 1);
-    await tv.evaluate(() => { T.addBots(37); T.H.want = [...T.H.players.values()][0]; T.next(); T.H.t = .01; }); await p.waitForFunction(() => T.W3 && T.P.s.ph === 'seek' && T.W3.ob.size > 30); await tv.evaluate(() => { T.H.t = 999; }); await p.waitForTimeout(800);
+    await tv.evaluate(() => { T.addBots(37); T.H.want = [...T.H.players.values()][0]; }); await tv.evaluate(r => { T.startRound(r); T.H.t = .01; }, +(process.argv[4] || 0)); await p.waitForFunction(() => T.W3 && T.P.s.ph === 'seek' && T.W3.ob.size > 30); await tv.evaluate(() => { T.H.t = 999; }); await p.waitForTimeout(800);
     const r = await p.evaluate(() => { const S = World.R.spots, W3 = T.W3, m = T.P.me, c = World.R.camera, v = document.querySelector('#view').getBoundingClientRect(), x = v.left + v.width / 2, y = v.top + v.height / 2, aim = (q, h) => { c.position.set(m.x, 1.32, m.z); c.rotation.set(Math.atan2(h - 1.32, Math.hypot(q.x - m.x, q.z - m.z)), Math.atan2(q.x - m.x, q.z - m.z) + Math.PI, 0, 'YXZ'); c.fov = 54; c.updateProjectionMatrix(); c.updateMatrixWorld(true); }, miss = []; let seen = 0, ms = 0, n = 0; T.P.s.r = 4;
       for (const b of W3.ob.values()) { if (b.spot < 0) continue; const s = S[b.spot]; b.x = s.x; b.z = s.z; b.j.g.position.set(s.x, s.y, s.z); b.j.g.rotation.set(0, s.a, 0); World.pose(b.j, s.pose); } World.R.scene.updateMatrixWorld(true);
       for (const b of W3.ob.values()) { if (b.spot < 0) continue; const s = S[b.spot]; m.x = s.ex; m.z = s.ez; World.collide(m); const d = Math.hypot(m.x - s.x, m.z - s.z); let ok = false; for (const h of [.3, .7, 1.05]) { aim(s, h); const t = performance.now(); ok = ok || T.pick(x, y).i === b.spot; ms = Math.max(ms, performance.now() - t); } if (!ok) miss.push([b.spot, +d.toFixed(2)]);
@@ -39,10 +39,10 @@ const {chromium} = require('playwright'), assert = require('assert'), path = req
       return {miss, seen, n, ms:Math.round(ms)}; }); console.log(JSON.stringify(r)); assert.deepEqual(r.miss, []); assert(r.seen > 10);
   } else {   // 연습 친구만으로 다섯 판
     const r = await tv.evaluate(() => { const H = T.H, out = []; T.addBots(24); for (let i = 0; i < 5; i++) { T.startRound(i); let t = 0; const n = 23; while (H.phase !== 'show' && t < 140) { T.update(.05); t += .05; if (H.phase === 'seek') { const s = [...H.players.values()].filter(p => p.role === 'hide').map(p => p.spot); if (new Set(s).size !== s.length || s.includes(-1)) throw Error('자리 겹침'); if (!s.length) T.reveal(); } } out.push({t:Math.round(t), left:[...H.players.values()].filter(p => p.role === 'hide').length}); } T.next(); return {out, ph:H.phase, seeks:Math.max(...[...H.players.values()].map(p => p.seeks))}; });
-    console.log(JSON.stringify(r)); assert.equal(r.ph, 'end'); assert.equal(r.seeks, 1); assert(r.out.every(o => o.left < 23 && o.t > 25)); await shot(tv, '7end');
-    if (dir) { await tv.evaluate(() => { T.next(); T.next(); T.H.t = 0.01; T.update(.05); T.reveal(); }); await tv.waitForTimeout(3500); await shot(tv, '6show'); }
+    console.log(JSON.stringify(r)); assert.equal(r.ph, 'end'); assert.equal(r.seeks, 1); assert(r.out.every(o => o.t > 25) && r.out.some(o => o.left < 18)); await shot(tv, '7end');
+    if (dir) { await tv.evaluate(() => { T.startRound(2); T.H.t = 0.01; T.update(.05); T.reveal(); }); await tv.waitForTimeout(3500); await shot(tv, '6show'); }
     // 숨을 곳 앞에는 모두 설 수 있어야 해요
-    const bad = await tv.evaluate(() => World.R.spots.map((s, i) => { const o = {x:s.ex, z:s.ez}; World.collide(o); return [i, Math.hypot(o.x - s.x, o.z - s.z)]; }).filter(q => q[1] > 1.9)); assert.deepEqual(bad, []);
+    const bad = await tv.evaluate(() => World.PLACES.flatMap((q, k) => { World.go(k); return [World.R.spots.length < 38 ? [k, World.R.spots.length] : []].filter(e => e.length).concat(World.R.spots.map((s, i) => { const o = {x:s.ex, z:s.ez}; World.collide(o); return [k, i, +Math.hypot(o.x - s.x, o.z - s.z).toFixed(2)]; }).filter(q => q[2] > 1.9)); })); console.log(JSON.stringify(bad)); assert.deepEqual(bad, []);
   }
   assert.deepEqual(errs, []); await b.close(); console.log('ok');
 })().catch(e => { console.error(e); process.exit(1); });

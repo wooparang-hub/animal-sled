@@ -102,6 +102,8 @@ const sfx = {
   tick(hi) { if (AX) osc('triangle', hi ? 1250 : 880, AX.currentTime, .07, .16); },
   sneak(i) { if (!AX) return; const t = AX.currentTime, m = [0, -1, 3, 7, 0, -1, 3, 6, -4, 0, 3, 8, -5, -1, 2, 7]; osc('triangle', N(m[i % 16]), t, .22, .26); if (i % 4 === 0) osc('sine', N(m[i % 16] - 12), t, .35, .35); },
   low(i) { if (!AX) return; const t = AX.currentTime, m = [-24, -24, -23, -24, -21, -22, -23, -25]; osc('sine', N(m[i % 8]), t, 1.7, .32, {att:.4}); if (i % 4 === 3) osc('triangle', N(m[i % 8] + 31), t + .6, .9, .05, {att:.1}); },
+  bark() { if (!AX) return; const t = AX.currentTime; for (const d of [0, .22]) { osc('sawtooth', 520, t + d, .1, .16, {to:260}); osc('square', 300, t + d, .08, .1, {to:170}); } },
+  leaf() { if (AX) noise(AX.currentTime, .1, .22, 'highpass', 2600); },
   step() { if (AX) osc('sine', 120, AX.currentTime, .1, .16, {to:60}); },
   rustle(v) { if (!AX) return; const t = AX.currentTime, p = pan(v), o = fxGain; if (p) fxGain = p; for (let i = 0; i < 4; i++) noise(t + i * .09, .08, .55, 'bandpass', 1500 + i * 350); osc('square', 300, t + .1, .05, .06); fxGain = o; },
   beat(k) { if (!AX) return; const t = AX.currentTime; osc('sine', 150, t, .13, .5 + k * .5, {to:62}); osc('sine', 120, t + .17, .15, .35 + k * .45, {to:52}); osc('triangle', 210, t, .05, .12); },
@@ -116,8 +118,8 @@ function cleanName(n) { n = String(n || '').replace(/[<>&"'`\u0000-\u001f]/g, ''
 
 
 /* =================== 놀이 규칙 =================== */
-const HIDE = 28, SEEK = [90, 85, 80, 75, 70], HOLES = [8, 6.8, 5.7, 4.8, 4];   // 초, 판마다 찾는 시간과 고깔 구멍 크기(각도): 갈수록 줄어요
-const FOV = 54, REACH = 2.6, SEE = 6, NEAR = 4, EYE = 1.32, RUN = 3.3, WALK = 1.9;
+const HIDE = 28, SEEK = [90, 90, 90, 90, 90], HOLES = [8, 6.8, 5.7, 4.8, 4];   // 초, 판마다 찾는 시간과 고깔 구멍 크기(각도). 판마다 장소가 넓어지고 구멍은 작아져요
+const FOV = 54, REACH = 2.6, SEE = 6, NEAR = 4, EYE = 1.32, RUN = 3.3, WALK = () => 1.9 * Math.sqrt(World.W / 16), CAMY = () => World.R.at ? 2.3 : 2.95;   // 넓은 곳에서는 조금 빨리 걸어요
 const TAN = d => Math.tan(d * Math.PI / 180), V = new THREE.Vector3();
 const hole = (r, h) => TAN(HOLES[r]) / TAN(FOV / 2) * h / 2;
 /* 걷기: 앞뒤는 걷고 좌우는 몸을 돌려요 (폰에서 바로 움직여서 끊기지 않아요) */
@@ -189,7 +191,7 @@ function syncAll() { for (const p of H.players.values()) sync(p); }
 function sendWorld() {   // 숨는 동안 술래 폰에는 아이들 자리를 안 보내요
   if (H.phase === 'lobby' || H.phase === 'end') return; const a = [], n = v => Math.round(v * 100), s = H.seeker;
   for (const p of H.players.values()) if (p !== s && p.role !== 'wait') a.push(p.order, n(p.x), n(p.z), n(p.a), p.spot, p.role === 'out' ? 2 : (p.role === 'seek' ? 3 : 0) + (p.mv ? 1 : 0));
-  const S = World.R.spots, m = {t:'w', ph:H.phase, tl:Math.ceil(H.t), s:[s.order, n(s.x), n(s.z), n(s.a), n(s.p), s.mv ? 1 : 0], op:S.map((q, i) => q.open > 0 ? i : -1).filter(i => i >= 0), sh:S.map((q, i) => q.shake > 0 ? i : -1).filter(i => i >= 0)};
+  const S = World.R.spots, m = {t:'w', r:H.round, dg:World.R.dog ? n(World.R.dog.rotation.y) : 0, ph:H.phase, tl:Math.ceil(H.t), s:[s.order, n(s.x), n(s.z), n(s.a), n(s.p), s.mv ? 1 : 0], op:S.map((q, i) => q.open > 0 ? i : -1).filter(i => i >= 0), sh:S.map((q, i) => q.shake > 0 ? i : -1).filter(i => i >= 0)};
   for (const p of H.players.values()) if (p.conn && p.role !== 'wait') send(p, p === s && H.phase === 'hide' ? Object.assign({}, m, {a:[]}) : Object.assign({a}, m));
 }
 function setBanner(text, ms) { const b = $('#banner'); clearTimeout(H.bt); b.className = ''; b.textContent = text; void b.offsetWidth; if (text) b.classList.add('pop'); if (ms) H.bt = setTimeout(() => { b.textContent = ''; }, ms); }
@@ -208,17 +210,17 @@ function touch(i, k = H.seeker) {
   if (!hiders().length) later(2200, reveal);
 }
 function join(p) { p.role = 'seek'; p.cone = true; World.R.scene.remove(p.kid.g); p.kid = World.kid(p.order, true); p.goal = null; p.p = -.1; p.mv = false; World.collide(p); send(p, {t:'go'}); sync(p); }   // 잡힌 아이도 고깔을 쓰고 같이 찾아요
-function startGame() { for (const p of list()) { if (!p.online && !p.bot) drop(p); else p.score = p.seeks = 0; } startRound(0); }
+function startGame(i = 0) { for (const p of list()) { if (!p.online && !p.bot) drop(p); else p.score = p.seeks = 0; } startRound(i); }
 function startRound(r) {
   for (const p of list()) if (!p.online && !p.bot) drop(p);
   const ps = list(); if (ps.length < 2) { if (H.phase !== 'lobby') toLobby(); setBanner('두 명 이상 있어야 해요', 2500); return; }
-  H.round = r; $('#rank').hidden = true; for (const s of World.R.spots) s.open = s.shake = 0;
+  H.round = r; World.go(r); $('#rank').hidden = true; for (const s of World.R.spots) s.open = s.shake = 0;
   // 술래: 선생님이 고른 친구, 아니면 덜 해 본 친구 중에서 (사람 먼저)
   const m = Math.min(...ps.map(p => p.seeks)), c = ps.filter(p => p.seeks === m), hu = c.filter(p => !p.bot), pool = hu.length ? hu : c; H.seeker = H.want && ps.includes(H.want) ? H.want : pool[Math.random() * pool.length | 0]; H.want = null; H.seeker.seeks++;
   for (const q of ps) { World.R.scene.remove(q.kid.g); if (q === H.seeker !== !!q.cone) { q.cone = q === H.seeker; q.kid = World.kid(q.order, q.cone); } else World.R.scene.add(q.kid.g); }
-  let i = 0; for (const p of ps) { p.role = p === H.seeker ? 'seek' : 'hide'; p.spot = -1; p.out = 0; p.mv = false; p.p = 0; p.goal = null; p.lock = 0; p.wait = rnd(0, 5); if (p === H.seeker) { p.x = 1.9; p.z = -3.4; p.a = 0; p.p = -.1; } else { p.x = -2.9 + (i % 10) * .55; p.z = -3.1 - Math.floor(i / 10) * .3; p.a = 0; i++; World.collide(p); } }
+  let i = 0; for (const p of ps) { p.role = p === H.seeker ? 'seek' : 'hide'; p.spot = -1; p.out = 0; p.mv = false; p.p = 0; p.goal = null; p.lock = 0; p.wait = rnd(0, 5); if (p === H.seeker) { p.x = 1.9; p.z = -World.D / 2 + 2.6; World.collide(p); p.a = 0; p.p = -.1; } else { p.x = -2.9 + (i % 10) * .55; p.z = -World.D / 2 + 2.9 - Math.floor(i / 10) * .3; p.a = 0; i++; World.collide(p); } }
   H.start = r + '-' + (H.runs = (H.runs || 0) + 1); H.cam = {x:H.seeker.x, z:H.seeker.z, a:0, p:-.1}; H.blink = Array.from({length:7}, () => ({x:rnd(.08, .92), y:rnd(.25, .9), t:rnd(0, 6)}));
-  phase('hide', HIDE); setBanner(`🥳 술래는 ${H.seeker.name}!`, 3500); sfx.tada();
+  phase('hide', HIDE); setBanner(`${World.PLACES[r].e} ${World.PLACES[r].n}! 술래는 ${H.seeker.name}`, 3500); sfx.tada();
 }
 function goSeek() {   // 아직 못 숨은 아이는 가까운 빈자리로 쏙
   for (const p of hiders()) if (p.spot < 0) { let b = -1, bd = 1e9; World.R.spots.forEach((s, i) => { const d = Math.hypot(s.x - p.x, s.z - p.z); if (d < bd && !taken(i)) { bd = d; b = i; } }); enter(p, b); }
@@ -231,7 +233,8 @@ function finish() {
 }
 function pause() { H.paused = !H.paused; setBanner(H.paused ? '⏸ 잠깐 멈춤' : '다시 시작!', H.paused ? 0 : 1200); renderCtrl(); syncAll(); }
 function skip() { H.round < HOLES.length - 1 ? startRound(H.round + 1) : finish(); }   // 놀이 중에도 선생님이 바로 다음 판으로
-function toLobby() { for (const p of list()) p.role = 'wait'; H.seeker = null; phase('lobby'); setBanner(''); $('#rank').hidden = true; renderLobby(); }
+function goPlace(i) { if (H.phase === 'lobby') { if (H.players.size < 2) return; startGame(i); } else startRound(i); }   // 선생님이 장소를 바로 골라요
+function toLobby() { for (const p of list()) p.role = 'wait'; H.seeker = null; World.go(0); phase('lobby'); setBanner(''); $('#rank').hidden = true; renderLobby(); }
 
 /* ---------- 연습 친구 ---------- */
 function botHide(p, dt) {
@@ -240,9 +243,9 @@ function botHide(p, dt) {
 }
 function botSeek(p, dt) {
   const S = World.R.spots; if (p.goal === null || (p.gt -= dt) < 0) { p.goal = Math.random() * S.length | 0; p.gt = 9; }
-  const s = S[p.goal], near = Math.hypot(s.x - p.x, s.z - p.z), dx = (near < 1.6 ? s.x : s.ex) - p.x, dz = (near < 1.6 ? s.z : s.ez) - p.z; let da = Math.atan2(dx, dz) - p.a; da = Math.atan2(Math.sin(da), Math.cos(da)); p.p += ((near < 2 && s.pose !== 'stand' ? -.45 : -.1) - p.p) * Math.min(1, dt * 3);
-  if (near < 1.6 && Math.abs(da) < .3) { p.mv = false; if ((p.look = (p.look || 0) + dt) > .8) { p.look = 0; touch(p.goal, p); p.goal = null; } return; }
-  stride(p, clamp(-da * 1.4, -1, 1), Math.abs(da) < .7 ? -.9 : 0, WALK, dt);
+  const s = S[p.goal], near = Math.hypot(s.x - p.x, s.z - p.z), dx = (near < 2.3 ? s.x : s.ex) - p.x, dz = (near < 2.3 ? s.z : s.ez) - p.z; let da = Math.atan2(dx, dz) - p.a; da = Math.atan2(Math.sin(da), Math.cos(da)); p.p += ((near < 2 && s.pose !== 'stand' ? -.45 : -.1) - p.p) * Math.min(1, dt * 3);
+  if (near < 2.3 && Math.abs(da) < .3) { p.mv = false; if ((p.look = (p.look || 0) + dt) > .8) { p.look = 0; touch(p.goal, p); p.goal = null; } return; }
+  stride(p, clamp(-da * 1.4, -1, 1), Math.abs(da) < .7 ? -.9 : 0, WALK(), dt);
 }
 function update(dt) {
   const ph = H.phase; if (H.paused) return;
@@ -250,7 +253,8 @@ function update(dt) {
     if (ph === 'hide' && H.seeker && hiders().every(p => p.spot >= 0) && H.t > 4) H.t = 4;   // 다 숨으면 바로 시작
     if ((H.beat -= dt) < 0) { H.bi++; if (ph === 'hide') { sfx.sneak(H.bi); H.beat = .24; } else { sfx.low(H.bi); H.beat = 1.5; } } }
   for (const p of H.players.values()) { p.lock = Math.max(0, (p.lock || 0) - dt); if (p.out > 0 && (p.out -= dt) <= 0 && p.role === 'out' && ph === 'seek') join(p); if (p.bot && ph === 'hide' && p.role === 'hide') botHide(p, dt); }
-  if (ph === 'seek') { const k = H.seeker; for (const p of seekers()) if (p.bot) botSeek(p, dt); for (const p of hiders()) if (p.bot && nearest(p) < NEAR && Math.random() < dt * .1) rustle(p); if (k.mv && (H.foot = (H.foot || 0) - dt) < 0) { H.foot = .42; sfx.step(); } }
+  if (ph === 'seek') { const k = H.seeker; for (const p of seekers()) if (p.bot) botSeek(p, dt); for (const p of hiders()) if (p.bot && nearest(p) < NEAR && Math.random() < dt * .1) rustle(p); if (World.R.dog && (H.dog = (H.dog === undefined ? 14 : H.dog) - dt) < 0) { H.dog = rnd(13, 20); const l = hiders(), q = l[Math.random() * l.length | 0]; if (q) { World.R.dog.rotation.y = Math.atan2(q.x - World.R.dog.position.x, q.z - World.R.dog.position.z); sfx.bark(); for (const p of seekers()) send(p, {t:'bark'}); } }   // 강아지가 숨은 친구 쪽을 보고 멍멍
+    if (k.mv && (H.foot = (H.foot || 0) - dt) < 0) { H.foot = .42; sfx.step(); if (World.R.at === 2) sfx.leaf(); } }
 }
 /* ---------- 그리기 (TV와 폰이 같이 써요) ---------- */
 function placeKid(j, o, t, me) { const s = o.spot >= 0 ? World.R.spots[o.spot] : null; j.g.visible = true; j.blob.visible = !s || !s.y; if (s && !o.up) { j.g.position.set(s.x, s.y, s.z); j.g.rotation.set(0, s.a + s.q * 3, s.q); World.pose(j, s.pose); if (s.hint) s.hint.visible = true; return; } j.g.position.set(o.x, o.up ? Math.abs(Math.sin(t * 5)) * .3 : 0, o.z); j.g.rotation.set(0, o.a, 0); World.pose(j, o.up ? 'cheer' : o.mv ? 'walk' : 'stand', t * 11); }
@@ -259,7 +263,7 @@ function render(dt) {
   for (const p of H.players.values()) { if (ph === 'lobby') { const i = list().indexOf(p); placeKid(p.kid, {spot:-1, x:-1.4 + (i % 12) * .62, z:-4 + Math.floor(i / 12) * .7 + (i % 2) * .2, a:.12, up:i % 5 === (t / 2 | 0) % 5}, t + i); continue; } if (p.role === 'wait') { p.kid.g.visible = false; continue; } placeKid(p.kid, {spot:ph === 'show' || ph === 'end' ? -1 : p.spot, x:p.x, z:p.z, a:p.a, mv:p.mv, up:p.out > 0 || ph === 'show' && p.role === 'hide'}, t + p.order * .3); if (p === H.seeker) p.kid.g.visible = ph === 'show' || ph === 'end'; }
   World.covers(dt); $('#night').style.opacity = ph === 'hide' ? 1 : 0; c.fov = FOV;
   if (ph === 'lobby') { c.position.set(3.6 + Math.sin(t * .15) * .4, 1.75, 2.6); c.fov = 50; c.lookAt(1.2, .95, -4.6); }
-  else if (ph === 'show' || ph === 'end') { H.orbit += dt * .28; const a = H.orbit + .5; c.position.set(Math.sin(a) * 5.6, 2.95, Math.cos(a) * 3.8); c.fov = 66; c.lookAt(-Math.sin(a) * 2.5, .5, -Math.cos(a) * 2.2); }
+  else if (ph === 'show' || ph === 'end') { H.orbit += dt * .28; const a = H.orbit + .5; c.position.set(Math.sin(a) * World.W * .35, CAMY(), Math.cos(a) * World.D * .32); c.fov = 66; c.lookAt(-Math.sin(a) * World.W * .16, .5, -Math.cos(a) * World.D * .18); }
   else if (H.seeker) { const k = H.cam, s = H.seeker, e = 1 - Math.exp(-11 * dt); k.x += (s.x - k.x) * e; k.z += (s.z - k.z) * e; k.a += Math.atan2(Math.sin(s.a - k.a), Math.cos(s.a - k.a)) * e; k.p += (s.p - k.p) * e; k.mv = s.mv; eyeCam(c, k); }
   c.updateProjectionMatrix(); if (ph !== 'hide') World.R.renderer.render(World.R.scene, c);
   const live = ph === 'hide' || ph === 'seek'; $('#hud').hidden = !live; if (live) { $('#icon').textContent = ph === 'hide' ? '🌙' : '🥳'; $('#tbar i').style.transform = `scaleX(${clamp(H.t / H.len, 0, 1)})`; $('#tbar').classList.toggle('hurry', H.t < 10); $('#shots').textContent = '⏰ ' + Math.max(0, Math.ceil(H.t)); $('#left').textContent = '🫣 ' + hiders().length; }
@@ -283,8 +287,9 @@ function addBots(k) { for (let i = 0; i < k && H.players.size < MAXP; i++) { con
 function next() { if (H.phase === 'lobby') { if (H.players.size > 1) startGame(); } else if (H.phase === 'show') skip(); else if (H.phase === 'end') toLobby(); }
 function renderCtrl() {
   const c = $('#ctrl'), ph = H.phase; c.textContent = ''; $('#lobby').hidden = ph !== 'lobby';
+  const pl = document.createElement('div'); pl.id = 'places'; World.PLACES.forEach((q, i) => { const b = btn(q.e, ph !== 'lobby' && H.round === i ? 'on' : '', () => goPlace(i), ph === 'lobby' && H.players.size < 2); b.title = q.n; b.setAttribute('aria-label', q.n); pl.append(b); }); c.append(pl);
   if (ph === 'lobby') c.append(btn('연습 친구 +5', '', () => addBots(5)), btn('시작!', 'red', next, H.players.size < 2));
-  else { c.append(btn('처음으로', '', toLobby)); if (ph === 'hide' || ph === 'seek') c.append(btn(H.paused ? '▶ 계속하기' : '⏸ 멈추기', '', pause), btn(H.round < HOLES.length - 1 ? '다음 판 ⏭' : '순위 보기 ⏭', 'red', skip)); else if (ph === 'show') { c.append(btn('그만하고 순위 보기', '', finish)); c.append(H.round < HOLES.length - 1 ? btn('다음 판 (구멍이 더 작아져요)', 'red', next) : btn('숨바꼭질왕 발표!', 'red', next)); } else if (ph === 'end') c.append(btn('한 번 더!', 'red', next)); }
+  else { c.append(btn('처음으로', '', toLobby)); if (ph === 'hide' || ph === 'seek') c.append(btn(H.paused ? '▶ 계속하기' : '⏸ 멈추기', '', pause), btn(H.round < HOLES.length - 1 ? '다음 판 ⏭' : '순위 보기 ⏭', 'red', skip)); else if (ph === 'show') { c.append(btn('그만하고 순위 보기', '', finish)); c.append(H.round < HOLES.length - 1 ? btn(`다음 판 ${World.PLACES[H.round + 1].e} ${World.PLACES[H.round + 1].n}`, 'red', next) : btn('숨바꼭질왕 발표!', 'red', next)); } else if (ph === 'end') c.append(btn('한 번 더!', 'red', next)); }
 }
 addEventListener('keydown', e => { if (!H || e.target.tagName === 'INPUT' || e.target.tagName === 'BUTTON' || (e.key !== ' ' && e.key !== 'Enter')) return; e.preventDefault(); next(); });
 function renderLobby() { const box = $('#plist'); box.textContent = ''; const ps = list(); $('#pcount').textContent = ps.length; if (ps.length) { const t = document.createElement('div'); t.className = 'small'; t.style.width = '100%'; t.textContent = '이름을 누르면 그 친구가 첫 술래'; box.append(t); }
@@ -344,6 +349,7 @@ function onPad(m) {
   if (m.t === 'out') { buzz([400, 80, 400]); sfx.caught(); return; }
   if (m.t === 'got') { P.me.a = m.a; P.me.p = -.12; buzz([60, 40, 160]); sfx.caught(); return; }
   if (m.t === 'empty') { P.empty = now(); buzz(40); sfx.empty(); paint(); setTimeout(paint, 1000); return; }
+  if (m.t === 'bark') { sfx.bark(); return; }
   if (m.t === 'rustle') { sfx.rustle(m.v); buzz(60); return; }
   if (m.t === 'w') { onWorld(m); return; }
   if (m.t === 's') { const o = P.s; P.s = m; if (m.st && P.start !== m.st) { P.start = m.st; P.fresh = true; } if (o && o.role === 'out' && m.role === 'seek') P.fresh = true; if (o && o.spot >= 0 && m.spot < 0 && m.role === 'hide' && World.R) { const q = World.R.spots[o.spot]; P.me.x = q.ex; P.me.z = q.ez; P.me.a = q.a; } paint(); }
@@ -366,9 +372,10 @@ function paint() {
 function onWorld(m) {
   if (!P.s) return;
   if (!W3) { $('#view').hidden = false; World.init($('#view'), false); $('#view').prepend(World.R.renderer.domElement); W3 = {ob:new Map(), marks:[], c:new THREE.Vector3(), l:new THREE.Vector3(), kick:0, hb:0};
-    const mt = new THREE.MeshBasicMaterial({color:0xffb400, toneMapped:false, side:THREE.DoubleSide}), g = new THREE.RingGeometry(.2, .3, 28), a = new THREE.ConeGeometry(.13, .3, 4); World.R.spots.forEach(s => { const o = new THREE.Group(), r = new THREE.Mesh(g, mt), q = new THREE.Mesh(a, mt); r.rotation.x = -Math.PI / 2; r.position.y = .02; q.rotation.x = Math.PI; q.position.y = .5; o.add(r, q); o.position.set(s.ex, 0, s.ez); World.R.scene.add(o); W3.marks.push(o); });
+    W3.mark = () => { for (const o of W3.marks) World.R.scene.remove(o); W3.marks = []; const mt = new THREE.MeshBasicMaterial({color:0xffb400, toneMapped:false, side:THREE.DoubleSide}), g = new THREE.RingGeometry(.2, .3, 28), a = new THREE.ConeGeometry(.13, .3, 4); World.R.spots.forEach(s => { const o = new THREE.Group(), r = new THREE.Mesh(g, mt), q = new THREE.Mesh(a, mt); r.rotation.x = -Math.PI / 2; r.position.y = .02; q.rotation.x = Math.PI; q.position.y = .5; o.add(r, q); o.position.set(s.ex, 0, s.ez); World.R.scene.add(o); W3.marks.push(o); }); }; W3.mark();
     const rs = () => { World.size(); const k = $('#mask'); k.width = k.clientWidth; k.height = k.clientHeight; W3.mk = null; }; new ResizeObserver(rs).observe($('#view')); rs(); let last = now(), slow = 0;
     const loop = () => { const tn = now(), raw = (tn - last) / 1000; last = tn; if (!$('#view').hidden && !document.hidden) { frame(Math.min(.05, raw)); slow = raw > .045 && raw < .5 ? slow + 1 : Math.max(0, slow - 1); if (slow > 45) { slow = -300; const r = World.R.renderer; r.setPixelRatio(Math.max(.7, r.getPixelRatio() * .75)); World.size(); } } requestAnimationFrame(loop); }; requestAnimationFrame(loop); }   // 느린 폰은 화질을 알아서 낮춰요
+  if (World.R.at !== m.r) { World.go(m.r); W3.mark(); P.near = -1; W3.snap = true; } if (World.R.dog) World.R.dog.rotation.y = m.dg / 100;
   W3.ph = m.ph; W3.sk = m.s; if (P.tl !== m.tl) { P.tl = m.tl; if (m.ph === 'hide' && m.tl <= 5 && P.s.role === 'hide') sfx.tick(m.tl <= 3); paint(); }
   const seen = new Set(), upd = (o, x, z, a, spot, f, cone) => { seen.add(o); let b = W3.ob.get(o); if (b && b.cone !== cone) { World.R.scene.remove(b.j.g); b = null; } if (!b) W3.ob.set(o, b = {j:World.kid(o, cone), cone, x:x / 100, z:z / 100, a:a / 100}); b.tx = x / 100; b.tz = z / 100; b.ta = a / 100; b.spot = spot; b.f = f; };
   for (let i = 0; i < m.a.length; i += 6) upd(m.a[i], m.a[i + 1], m.a[i + 2], m.a[i + 3], m.a[i + 4], m.a[i + 5] > 2 ? m.a[i + 5] - 3 : m.a[i + 5], m.a[i + 5] > 2); upd(m.s[0], m.s[1], m.s[2], m.s[3], -1, m.s[5], true);
@@ -378,7 +385,7 @@ function onWorld(m) {
 }
 function frame(dt) {
   if (!P.s || !W3) return; const {role, ph, spot, me, r} = P.s, c = World.R.camera, m = P.me, S = World.R.spots, t = now() / 1000, k = 1 - Math.exp(-12 * dt), walk = role === 'hide' && ph === 'hide' && spot < 0, seek = role === 'seek' && ph === 'seek';
-  if (P.s.pz) m.mv = false; else if (walk) stride(m, P.jx, P.jz, RUN, dt); else if (seek) stride(m, P.jx, P.jz, WALK, dt);
+  if (P.s.pz) m.mv = false; else if (walk) stride(m, P.jx, P.jz, RUN, dt); else if (seek) stride(m, P.jx, P.jz, WALK(), dt);
   const busy = new Set(); for (const b of W3.ob.values()) if (b.spot >= 0) busy.add(b.spot);
   for (const s of S) if (s.hint) s.hint.visible = false;
   for (const [o, b] of W3.ob) { b.x += (b.tx - b.x) * k; b.z += (b.tz - b.z) * k; b.a += Math.atan2(Math.sin(b.ta - b.a), Math.cos(b.ta - b.a)) * k; if (o === me && (walk || seek)) { b.x = m.x; b.z = m.z; b.a = m.a; b.f = m.mv ? 1 : 0; } placeKid(b.j, {spot:ph === 'show' ? -1 : b.spot, x:b.x, z:b.z, a:b.a, mv:b.f === 1, up:ph === 'show' && !b.cone && b.f !== 2}, t + o * .3); if (o === me && seek) b.j.g.visible = false; }
@@ -387,7 +394,7 @@ function frame(dt) {
   // 카메라: 술래는 자기 눈, 숨는 아이는 등 뒤, 숨은 아이는 숨은 곳 위에서 내다보기
   c.fov = seek ? FOV : 62; const sk = W3.ob.get(W3.sk[0]), A = new THREE.Vector3(), B = new THREE.Vector3();
   if (role === 'seek' && ph !== 'show') eyeCam(c, m);
-  else { if (ph === 'show') { A.set(Math.sin(t * .28) * 5.4, 2.9, Math.cos(t * .28) * 3.6); B.set(-A.x * .5, .4, -A.z * .5); } else if (walk) { A.set(m.x - Math.sin(m.a) * 2.3, 2.05, m.z - Math.cos(m.a) * 2.3); B.set(m.x + Math.sin(m.a) * 1.4, .7, m.z + Math.cos(m.a) * 1.4); } else if (spot >= 0) { const s = S[spot]; A.set(s.x - Math.sin(s.a) * 1.3, 2.75, s.z - Math.cos(s.a) * 1.3); B.set(s.x + Math.sin(s.a) * 1.7, .35, s.z + Math.cos(s.a) * 1.7); } else { A.set(sk.x - Math.sin(sk.a) * 2.4, 2.4, sk.z - Math.cos(sk.a) * 2.4); B.set(sk.x + Math.sin(sk.a) * 1.5, .8, sk.z + Math.cos(sk.a) * 1.5); }
+  else { if (ph === 'show') { A.set(Math.sin(t * .28) * World.W * .34, CAMY(), Math.cos(t * .28) * World.D * .3); B.set(-A.x * .5, .4, -A.z * .5); } else if (walk) { A.set(m.x - Math.sin(m.a) * 2.3, 2.05, m.z - Math.cos(m.a) * 2.3); B.set(m.x + Math.sin(m.a) * 1.4, .7, m.z + Math.cos(m.a) * 1.4); } else if (spot >= 0) { const s = S[spot]; A.set(s.x - Math.sin(s.a) * 1.3, World.R.at ? 2.35 : 2.75, s.z - Math.cos(s.a) * 1.3); B.set(s.x + Math.sin(s.a) * 1.7, .35, s.z + Math.cos(s.a) * 1.7); } else { A.set(sk.x - Math.sin(sk.a) * 2.4, 2.4, sk.z - Math.cos(sk.a) * 2.4); B.set(sk.x + Math.sin(sk.a) * 1.5, .8, sk.z + Math.cos(sk.a) * 1.5); }
     A.x = clamp(A.x, -World.W / 2 + .7, World.W / 2 - .3); A.z = clamp(A.z, -World.D / 2 + .3, World.D / 2 - .3); const e = W3.snap ? 1 : 1 - Math.exp(-7 * dt); W3.snap = false; W3.c.lerp(A, e); W3.l.lerp(B, e); c.position.copy(W3.c); c.lookAt(W3.l); }
   c.updateProjectionMatrix(); World.R.renderer.render(World.R.scene, c);
   const mk = role === 'seek' ? ph + r : ''; if (W3.mk !== mk) { W3.mk = mk; const q = $('#mask'), x = q.getContext('2d'); x.clearRect(0, 0, q.width, q.height); if (seek) cone(q, r); else if (role === 'seek' && ph === 'hide') { x.fillStyle = '#070403'; x.fillRect(0, 0, q.width, q.height); x.font = '64px sans-serif'; x.textAlign = 'center'; x.fillText('🙈', q.width / 2, q.height / 2); } }
