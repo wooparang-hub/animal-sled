@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>먹이사슬 추격전</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<style>
+:root{--deep:#0f3528;--leaf:#1c5a3f;--cream:#fff6d8;--mango:#ffc52e;--pink:#ff4f7b;--ink:#1b3328}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--deep);color:var(--cream);font:20px/1.3 "Do Hyeon",Jua,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;word-break:keep-all}
+button,input{font:inherit;color:inherit;border:0}button{cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid var(--mango);outline-offset:2px}
+h1,h2,p{margin:0;font-weight:400}
+.btn{min-height:56px;padding:8px 24px;border-radius:18px;background:var(--leaf);font-size:26px}.btn.hot{background:var(--mango);color:#2b1a00}.btn.pink{background:var(--pink);color:#fff}.btn:disabled{opacity:.45}
+.fill{position:fixed;inset:0}canvas.fill{width:100%;height:100%}
+.veil{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;text-align:center;background:rgba(6,30,24,.9);padding:3vh 3vw}
+/* TV */
+#lobby{position:fixed;left:2vw;top:2vh;bottom:2vh;width:min(30vw,440px);background:rgba(10,42,32,.93);border-radius:28px;padding:2.4vh 1.6vw;display:flex;flex-direction:column;gap:1.4vh;text-align:center}
+#lobby h1{font-size:clamp(30px,3.1vw,54px);line-height:1;color:var(--mango)}
+#qr{background:#fff;padding:12px;border-radius:18px;align-self:center;width:min(100%,36vh)}#qr img,#qr canvas{width:100%!important;height:auto!important;display:block}
+#code{font-size:clamp(28px,2.6vw,46px)}#code b{font-weight:400;color:var(--mango);letter-spacing:.1em}
+#plist{flex:1;overflow:auto;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start}
+#plist span{background:var(--leaf);border-radius:12px;padding:2px 4px 2px 12px;font-size:22px}#plist button{background:none;padding:4px 8px;color:#ffb3c4}
+#lobby .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}#lobby .btn{font-size:clamp(18px,1.5vw,26px);padding:6px 8px}#lobby #go{grid-column:1/-1;font-size:clamp(26px,2.3vw,40px)}
+#warn{background:var(--pink);color:#fff;border-radius:12px;padding:8px}
+#bar{position:fixed;left:0;right:0;top:0;display:flex;justify-content:center;align-items:center;gap:1.4vw;padding:1.2vh 2vw;pointer-events:none}
+#bar>*{background:rgba(9,34,26,.86);border-radius:20px;padding:.4vh 1.2vw;font-size:clamp(28px,3vw,58px);display:flex;align-items:center;gap:.6vw;line-height:1.1}
+#bar canvas{width:7vw;height:4.6vw}#clock{color:var(--mango);min-width:3.4em;justify-content:center}#bar .zero{background:rgba(190,24,60,.9)}
+#news{position:fixed;left:50%;bottom:2.5vh;translate:-50%;background:rgba(9,34,26,.86);border-radius:18px;padding:.6vh 2vw;font-size:clamp(26px,2.6vw,48px);white-space:nowrap}
+#tools{position:fixed;right:1.4vw;bottom:2.5vh}#tools .btn{font-size:20px;min-height:44px;opacity:.75}
+#stage h1{font-size:clamp(40px,6vw,120px);line-height:1.05;color:var(--mango)}#stage h2{font-size:clamp(28px,3.4vw,64px)}#stage p{font-size:clamp(24px,2.6vw,50px)}
+#fig{width:min(90vw,1200px);height:52vh}#stage .btn{font-size:clamp(24px,2vw,38px)}
+#stage .chain{display:flex;align-items:center;justify-content:center;gap:1vw}#stage .chain div{font-size:clamp(24px,2.4vw,46px)}#stage .chain canvas{display:block;width:16vw;height:17vh}#stage .chain i{font-style:normal;font-size:4vw;color:var(--mango)}
+#graph{width:min(88vw,1500px);height:44vh}
+#stage>canvas:not([id]){height:46vh;width:auto;max-width:90vw}
+#podium{display:flex;gap:3vw;align-items:flex-end;justify-content:center}#podium div{font-size:clamp(26px,2.8vw,54px)}#podium canvas{display:block;width:24vw;height:30vh}
+/* 폰 */
+#join{position:fixed;inset:0;display:flex;flex-direction:column;gap:10px;padding:12px}
+#pv{flex:1;min-height:90px;width:100%;border-radius:20px;background:radial-gradient(circle at 50% 40%,#5fae4e,#1c5a3f 70%)}
+#who,#cats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#cats{grid-template-columns:repeat(6,1fr);gap:0}
+#who button{background:var(--leaf);border-radius:12px;min-height:44px}#who [aria-pressed=true]{background:var(--mango);color:#2b1a00}
+#cats button{background:none;height:44px;padding:0;font-size:22px;border-bottom:4px solid transparent}#cats [aria-pressed=true]{border-color:var(--mango);color:var(--mango)}
+#items{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;flex:none}
+#items button{flex:none;width:86px;background:var(--cream);color:var(--ink);border-radius:16px;padding:4px 0 7px;font-size:17px;line-height:1}#items canvas{display:block;width:78px;height:62px;margin:auto}#items [aria-pressed=true]{box-shadow:inset 0 0 0 5px var(--pink)}
+#enter{display:flex;gap:8px}#name{flex:1;height:60px;border-radius:16px;background:var(--cream);color:#123;padding:0 14px;font-size:26px;user-select:text;-webkit-user-select:text}#enter .btn{flex:none}
+#msg0{color:#ffb3c4;text-align:center}
+#hud{position:fixed;left:10px;right:10px;top:10px;display:grid;gap:6px;pointer-events:none}
+#hud .top{display:flex;gap:6px;justify-content:space-between}#hud span{background:rgba(9,34,26,.84);border-radius:14px;padding:4px 12px;font-size:21px;white-space:nowrap}#time{color:var(--mango)}
+#hun{height:26px;border-radius:13px;background:rgba(9,34,26,.84);padding:4px;position:relative}#hun i{display:block;height:100%;border-radius:9px;background:#7ddc4a;width:100%;transition:width .2s}#hun b{position:absolute;inset:0;display:grid;place-items:center;font-weight:400;font-size:18px;text-shadow:0 1px 3px #000}#hun.low i{background:var(--pink)}
+#say{position:fixed;left:0;right:0;top:26%;text-align:center;font-size:38px;line-height:1.15;text-shadow:0 3px 8px #000,0 0 3px #000;pointer-events:none;padding:0 16px}
+#low{position:fixed;left:12px;right:12px;bottom:16px;display:flex;gap:10px;justify-content:center}#low .btn{min-height:64px;font-size:28px}
+#card h1{font-size:46px;color:var(--mango);line-height:1.1}#card p{font-size:27px}#card canvas{width:min(80vw,340px);height:min(32vh,240px)}
+#votes{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px;width:100%;overflow-y:auto}#votes button{background:var(--leaf);border-radius:16px;padding:4px 0 8px;font-size:20px}#votes canvas{width:92px!important;height:74px!important}
+@media(orientation:landscape) and (max-height:520px){#join{display:grid;grid-template-columns:38% 1fr;grid-template-rows:auto auto auto auto auto;align-content:center}#pv{grid-row:1/6;height:100%}#say{top:18%;font-size:32px}#card{gap:1vh}}
+</style></head><body>
+<canvas id="cv" class="fill" aria-label="정글"></canvas>
+<div id="tv" hidden>
+ <div id="lobby"><h1>먹이사슬 추격전</h1><div id="qr"></div><div id="code">방 번호 <b></b></div><p id="warn" hidden></p><p id="cnt">QR을 찍고 들어오세요</p><div id="plist"></div>
+  <div class="row"><button class="btn" id="bots">연습 친구 5명</button><button class="btn" id="song">노래 고르기</button><button class="btn hot" id="go">시작</button></div><input type="file" id="mp3" accept="audio/*" hidden></div>
+ <div id="bar" hidden></div><div id="news" hidden></div><div id="tools" hidden><button class="btn">이 판 끝내기</button></div>
+ <div id="stage" class="veil" hidden></div>
+</div>
+<div id="ph" hidden>
+ <div id="join"><canvas id="pv"></canvas><div id="who"></div><div id="cats"></div><div id="items"></div><div><div id="msg0"></div><div id="enter"><input id="name" maxlength="6" placeholder="이름" aria-label="이름" autocomplete="off"><button class="btn hot" id="in">들어가기</button></div></div></div>
+ <div id="hud" hidden><div class="top"><span id="info"></span><span id="time"></span></div><div id="hun"><i></i><b></b></div></div>
+ <div id="say"></div><div id="low"></div><div id="card" class="veil" hidden></div>
+</div>
+<script src="../sled/lib/peerjs.min.js"></script><script src="../sled/lib/qrcode.min.js"></script>
+<script src="net.js"></script><script src="animals.js"></script><script src="world.js"></script><script src="rules.js"></script><script src="scene.js"></script><script src="app.js"></script>
+</body></html>
