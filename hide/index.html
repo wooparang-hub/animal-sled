@@ -690,7 +690,8 @@ function cleanName(n) { n = String(n || '').replace(/[<>&"'`\u0000-\u001f]/g, ''
 const HIDE = 28, SEEK = [90, 90, 90, 90, 90], HOLES = [8, 6.8, 5.7, 4.8, 4];   // 초, 판마다 찾는 시간과 고깔 구멍 크기(각도). 판마다 장소가 넓어지고 구멍은 작아져요
 const FOV = 54, REACH = 2.6, SEE = 6, NEAR = 4, EYE = 1.32, RUN = 3.3, WALK = () => 1.9 * Math.sqrt(World.W / 16), CAMY = () => World.R.at ? 2.3 : 2.95;   // 넓은 곳에서는 조금 빨리 걸어요
 const TAN = d => Math.tan(d * Math.PI / 180), V = new THREE.Vector3();
-const hole = (r, h) => TAN(HOLES[r]) / TAN(FOV / 2) * h / 2;
+const wideOf = r => { if (r <= 0) return HOLES[0] - r * 1.6; const i = Math.min(HOLES.length - 1, Math.floor(r)), q = HOLES[Math.min(HOLES.length - 1, i + 1)]; return HOLES[i] + (q - HOLES[i]) * (r - i); };   // 도와줄 때는 단계 사이나 1단계보다 큰 구멍도 돼요
+const hole = (r, h) => TAN(wideOf(r)) / TAN(FOV / 2) * h / 2;
 /* 걷기: 앞뒤는 걷고 좌우는 몸을 돌려요 (폰에서 바로 움직여서 끊기지 않아요) */
 function roam(p, x, z, v, dt) {   // 숨는 아이: 민 쪽으로 그대로 달려가고, 화면은 천천히 따라 돌아요
   const l = Math.hypot(x, z); p.mv = l > .15; if (!p.mv) return; const h = p.c - Math.atan2(x, -z); p.a += Math.atan2(Math.sin(h - p.a), Math.cos(h - p.a)) * Math.min(1, dt * 12); p.x += Math.sin(h) * l * v * dt; p.z += Math.cos(h) * l * v * dt; p.c -= x * 1.3 * dt; World.collide(p);
@@ -712,7 +713,7 @@ let H = null;
 function startHost() {
   show('host'); initAudio(); World.init($('#stage'), true);
   const code = String(Math.floor(1000 + Math.random() * 9000));
-  H = {players:new Map(), byConn:new Map(), order:0, phase:'lobby', code, round:0, t:0, len:1, seeker:null, want:null, fx:[], botN:0, timers:[], beat:0, bi:0, cam:{x:0, z:0, a:0, p:0}, orbit:0, place:0, lv:0, peek:false, zoom:1, turned:0};
+  H = {players:new Map(), byConn:new Map(), order:0, phase:'lobby', code, round:0, t:0, len:1, seeker:null, want:null, fx:[], botN:0, timers:[], beat:0, bi:0, cam:{x:0, z:0, a:0, p:0}, orbit:0, place:0, lv:0, dry:0, ease:0, clue:0, peek:false, zoom:1, turned:0};
   $('#bigCode').textContent = code; $('#codeTag').textContent = code;
   const url = location.href.split('#')[0].split('?')[0] + '?room=' + code + (LOCAL ? '&local' : '');
   $('#urlTxt').textContent = url;
@@ -764,7 +765,7 @@ function onLeave(cid) {
 }
 function kick(p) { if (p.conn) { H.net.send(p.conn, {t:'kick'}); H.net.close(p.conn); } drop(p); renderLobby(); renderCtrl(); }
 const send = (p, m) => { if (p.conn) H.net.send(p.conn, m); };
-function sync(p) { if (p.conn) send(p, {t:'s', me:p.order, ph:H.phase, role:p.role, spot:p.spot, left:hiders().length, score:p.score, n:H.players.size, sk:H.seeker ? H.seeker.name : '', r:H.lv, st:H.start, pz:H.paused ? 1 : 0}); }
+function sync(p) { if (p.conn) send(p, {t:'s', me:p.order, ph:H.phase, role:p.role, spot:p.spot, left:hiders().length, score:p.score, n:H.players.size, sk:H.seeker ? H.seeker.name : '', r:H.lv - H.ease, st:H.start, pz:H.paused ? 1 : 0}); }
 function syncAll() { for (const p of H.players.values()) sync(p); }
 function sendWorld() {   // 숨는 동안 술래 폰에는 아이들 자리를 안 보내요
   if (H.phase === 'lobby' || H.phase === 'end') return; const a = [], n = v => Math.round(v * 100), s = H.seeker;
@@ -781,10 +782,17 @@ const taken = i => hiders().some(p => p.spot === i);
 function enter(p, i) { const s = World.R.spots[i]; if (!s || p.role !== 'hide' || p.spot >= 0 || H.phase !== 'hide' || taken(i)) return; p.spot = i; p.x = s.x; p.z = s.z; p.a = s.a; p.mv = false; if (s.door) s.open = .5; sync(p); }
 function leave(p) { if (p.role !== 'hide' || p.spot < 0 || H.phase !== 'hide') return; const s = World.R.spots[p.spot]; if (s.door) s.open = .5; p.x = s.ex; p.z = s.ez; p.spot = -1; sync(p); }
 function rustle(p) { const s = World.R.spots[p.spot]; if (!s) return; s.shake = .55; for (const k of seekers()) { const dx = s.x - k.x, dz = s.z - k.z, d = Math.hypot(dx, dz) || 1, v = (-Math.cos(k.a) * dx + Math.sin(k.a) * dz) / d; if (k === H.seeker) sfx.rustle(v); if (d < 7) send(k, {t:'rustle', v}); } }
+// 한참 못 찾으면 술래를 도와줘요: 12초부터 구멍이 조금씩 커지고, 18초부터 바스락 소리로 방향을 알려 줘요. 한 명 찾으면 처음으로
+function help(reset, dt = 0) {
+  if (reset) { H.dry = H.ease = 0; H.clue = 18; return; }
+  H.dry += dt; const e = Math.min(3, Math.max(0, Math.floor((H.dry - 6) / 6)) * .5); if (e !== H.ease) { H.ease = e; syncAll(); }
+  if (H.dry > H.clue) { H.clue = H.dry + 8; for (const k of seekers()) { let b = null, bd = 99; for (const p of hiders()) { const s = World.R.spots[p.spot], d = s ? Math.hypot(s.x - k.x, s.z - k.z) : 99; if (d < bd) { bd = d; b = s; } } if (!b) continue;
+    b.shake = .55; const dx = b.x - k.x, dz = b.z - k.z, v = (-Math.cos(k.a) * dx + Math.sin(k.a) * dz) / (bd || 1), f = (Math.sin(k.a) * dx + Math.cos(k.a) * dz) / (bd || 1), w = Math.abs(v) > Math.abs(f) ? (v > 0 ? '👉 오른쪽' : '👈 왼쪽') : f > 0 ? '👆 앞쪽' : '👇 뒤쪽'; send(k, {t:'rustle', v, w}); if (k === H.seeker) { sfx.rustle(v); setBanner(w + '에서 바스락!', 1800); } } }
+}
 function touch(i, k = H.seeker) {
   const s = World.R.spots[i], t = H.phase === 'seek' && !H.paused; if (!s || !t || k.lock > 0 || Math.hypot(s.x - k.x, s.z - k.z) > SEE + .8) return; k.lock = .6; s.open = 1.3;
   const p = hiders().find(q => q.spot === i); if (!p) { sfx.empty(); send(k, {t:'empty'}); return; }
-  p.role = 'out'; p.out = 2; p.spot = -1; const h = Math.atan2(s.x - k.x, s.z - k.z); p.x = k.x + Math.sin(h) * 1.45; p.z = k.z + Math.cos(h) * 1.45; p.a = h + Math.PI; k.a = h; k.p = -.12; k.score++; sfx.caught(); setBanner(`${p.name} 찾았다!`, 1500); send(p, {t:'out'}); send(k, {t:'got', a:h}); syncAll();
+  p.role = 'out'; p.out = 2; p.spot = -1; const h = Math.atan2(s.x - k.x, s.z - k.z); p.x = k.x + Math.sin(h) * 1.45; p.z = k.z + Math.cos(h) * 1.45; p.a = h + Math.PI; k.a = h; k.p = -.12; k.score++; sfx.caught(); setBanner(`${p.name} 찾았다!`, 1500); send(p, {t:'out'}); send(k, {t:'got', a:h}); help(true); syncAll();
   if (!hiders().length) later(2200, reveal);
 }
 function join(p) { p.role = 'seek'; p.cone = true; World.R.scene.remove(p.kid.g); p.kid = World.kid(p.order, true); p.goal = null; p.p = -.1; p.mv = false; World.collide(p); send(p, {t:'go'}); sync(p); }   // 잡힌 아이도 고깔을 쓰고 같이 찾아요
@@ -793,7 +801,7 @@ function startGame(i = H.place) { if (H.players.size < 2) addBots(8);   // 혼�
 function startRound(r, lv = r) {
   for (const p of list()) if (!p.online && !p.bot) drop(p);
   const ps = list(); if (ps.length < 2) { if (H.phase !== 'lobby') toLobby(); setBanner('두 명 이상 있어야 해요', 2500); return; }
-  H.round = H.place = r; H.lv = lv; H.peek = !ps.some(p => !p.bot); World.go(r); $('#rank').hidden = true; for (const s of World.R.spots) s.open = s.shake = 0;
+  H.round = H.place = r; H.lv = lv; help(true); H.peek = !ps.some(p => !p.bot); World.go(r); $('#rank').hidden = true; for (const s of World.R.spots) s.open = s.shake = 0;
   // 술래: 선생님이 고른 친구, 아니면 덜 해 본 친구 중에서 (사람 먼저)
   const m = Math.min(...ps.map(p => p.seeks)), c = ps.filter(p => p.seeks === m), hu = c.filter(p => !p.bot), pool = hu.length ? hu : c; H.seeker = H.want && ps.includes(H.want) ? H.want : pool[Math.random() * pool.length | 0]; H.want = null; H.seeker.seeks++;
   for (const q of ps) { World.R.scene.remove(q.kid.g); if (q === H.seeker !== !!q.cone) { q.cone = q === H.seeker; q.kid = World.kid(q.order, q.cone); } else World.R.scene.add(q.kid.g); }
@@ -814,7 +822,7 @@ function pause() { H.paused = !H.paused; setBanner(H.paused ? '⏸ 잠깐 멈춤
 function skip() { H.round < HOLES.length - 1 ? startRound(H.round + 1, Math.min(HOLES.length - 1, H.lv + 1)) : finish(); }   // 놀이 중에도 선생님이 바로 다음 판으로
 function goPlace(i) { H.place = i; H.turned = 0; if (H.phase === 'lobby' || H.phase === 'end') { World.go(i); renderCtrl(); } else startRound(i); }   // 선생님이 장소를 바로 골라요. 시작 전에는 구경만
 function peek() { H.peek = !H.peek; renderCtrl(); }
-function level() { H.lv = (H.lv + 1) % HOLES.length; H.mask = null; renderCtrl(); syncAll(); }
+function level() { H.lv = (H.lv + 1) % HOLES.length; help(true); H.mask = null; renderCtrl(); syncAll(); }
 function hurry() { if (H.phase === 'hide') { H.paused = false; goSeek(); } else reveal(); }
 function toLobby() { for (const p of list()) p.role = 'wait'; H.seeker = null; World.go(H.place); phase('lobby'); setBanner(''); $('#rank').hidden = true; renderLobby(); }
 
@@ -835,7 +843,7 @@ function update(dt) {
     if (ph === 'hide' && H.seeker && hiders().every(p => p.spot >= 0) && H.t > 4) H.t = 4;   // 다 숨으면 바로 시작
     if ((H.beat -= dt) < 0) { H.bi++; if (ph === 'hide') { sfx.sneak(H.bi); H.beat = .24; } else { sfx.low(H.bi); H.beat = 1.5; } } }
   for (const p of H.players.values()) { p.lock = Math.max(0, (p.lock || 0) - dt); if (p.out > 0 && (p.out -= dt) <= 0 && p.role === 'out' && ph === 'seek') join(p); if (p.bot && ph === 'hide' && p.role === 'hide') botHide(p, dt); }
-  if (ph === 'seek') { const k = H.seeker; for (const p of seekers()) if (p.bot) botSeek(p, dt); for (const p of hiders()) if (p.bot && nearest(p) < NEAR && Math.random() < dt * .1) rustle(p); if (World.R.dog && (H.dog = (H.dog === undefined ? 14 : H.dog) - dt) < 0) { H.dog = rnd(13, 20); const l = hiders(), q = l[Math.random() * l.length | 0]; if (q) { World.R.dog.rotation.y = Math.atan2(q.x - World.R.dog.position.x, q.z - World.R.dog.position.z); sfx.bark(); for (const p of seekers()) send(p, {t:'bark'}); } }   // 강아지가 숨은 친구 쪽을 보고 멍멍
+  if (ph === 'seek') { const k = H.seeker; help(false, dt); for (const p of seekers()) if (p.bot) botSeek(p, dt); for (const p of hiders()) if (p.bot && nearest(p) < NEAR && Math.random() < dt * .1) rustle(p); if (World.R.dog && (H.dog = (H.dog === undefined ? 14 : H.dog) - dt) < 0) { H.dog = rnd(13, 20); const l = hiders(), q = l[Math.random() * l.length | 0]; if (q) { World.R.dog.rotation.y = Math.atan2(q.x - World.R.dog.position.x, q.z - World.R.dog.position.z); sfx.bark(); for (const p of seekers()) send(p, {t:'bark'}); } }   // 강아지가 숨은 친구 쪽을 보고 멍멍
     if (k.mv && (H.foot = (H.foot || 0) - dt) < 0) { H.foot = .42; sfx.step(); if (World.R.at === 2) sfx.leaf(); } }
 }
 /* ---------- 그리기 (TV와 폰이 같이 써요) ---------- */
@@ -856,7 +864,7 @@ function confetti() { const cols = ['#e2603c', '#ffc857', '#5aa364', '#3d78b5', 
 function tag(x, text, X, Y, px) { x.font = `${px}px Jua, "Malgun Gothic", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; const w = x.measureText(text).width + px; x.fillStyle = 'rgba(194,72,42,.95)'; x.beginPath(); x.roundRect(X - w / 2, Y - px * .75, w, px * 1.5, px * .5); x.fill(); x.fillStyle = '#fff'; x.fillText(text, X, Y + px * .05); }
 function drawFx(dt) {
   const cv = $('#fx'), x = cv.getContext('2d'), W = cv.width, h = cv.height, u = h / 1000, ph = H.phase; x.clearRect(0, 0, W, h);
-  if (ph === 'seek' && !H.peek) { if (!H.mask || H.maskR !== H.lv) { H.mask = document.createElement('canvas'); H.mask.width = W; H.mask.height = h; H.maskR = H.lv; cone(H.mask, H.lv); } x.drawImage(H.mask, 0, 0); }
+  if (ph === 'seek' && !H.peek) { if (!H.mask || H.maskR !== H.lv - H.ease) { H.mask = document.createElement('canvas'); H.mask.width = W; H.mask.height = h; H.maskR = H.lv - H.ease; cone(H.mask, H.maskR); } x.drawImage(H.mask, 0, 0); }
   if (ph === 'hide' && !H.peek) {
     for (const b of H.blink) { b.t += dt; const c = b.t % 3.2; if (c > 2.2) { if (c + dt >= 3.2) { b.x = rnd(.08, .92); b.y = rnd(.25, .9); } continue; } const o = c < .12 || c > 2.08 ? .15 : c > 1 && c < 1.1 ? .1 : 1; for (const s of [-1, 1]) { x.fillStyle = '#fff7d8'; x.beginPath(); x.ellipse(b.x * W + s * 15 * u, b.y * h, 12 * u, 15 * u * o, 0, 0, 7); x.fill(); x.fillStyle = '#0a0d18'; x.beginPath(); x.ellipse(b.x * W + s * 15 * u + Math.sin(b.t * 2) * 4 * u, b.y * h, 6 * u, 8 * u * o, 0, 0, 7); x.fill(); } }
     x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.font = `${190 * u}px Jua, "Malgun Gothic", sans-serif`; x.fillStyle = H.t < 5 ? '#ff8a66' : 'rgba(255,240,205,.9)'; x.fillText(Math.ceil(H.t), W / 2, h * .6);
@@ -940,7 +948,7 @@ function onPad(m) {
   if (m.t === 'got') { P.me.a = m.a; P.me.p = -.12; buzz([60, 40, 160]); sfx.caught(); return; }
   if (m.t === 'empty') { P.empty = now(); buzz(40); sfx.empty(); paint(); setTimeout(paint, 1000); return; }
   if (m.t === 'bark') { sfx.bark(); return; }
-  if (m.t === 'rustle') { sfx.rustle(m.v); buzz(60); return; }
+  if (m.t === 'rustle') { sfx.rustle(m.v); buzz(60); if (m.w) { P.clue = m.w; P.clueAt = now(); paint(); setTimeout(paint, 2600); } return; }
   if (m.t === 'w') { onWorld(m); return; }
   if (m.t === 's') { const o = P.s; P.s = m; if (m.st && P.start !== m.st) { P.start = m.st; P.fresh = true; } if (o && o.role === 'out' && m.role === 'seek') P.fresh = true; if (o && o.spot >= 0 && m.spot < 0 && m.role === 'hide' && World.R) { const q = World.R.spots[o.spot]; P.me.x = q.ex; P.me.z = q.ez; P.me.a = P.me.c = q.a; } paint(); }
 }
@@ -952,7 +960,7 @@ function paint() {
   else if (ph === 'lobby') status('선생님을 기다려요', `${n}명 들어왔어요`);
   else if (ph === 'end') status(`⭐ ${score}점!`, 'TV를 봐요');
   else if (role === 'wait') status('다음 판부터 같이 해요', 'TV를 봐요');
-  else if (role === 'seek') status(ph === 'hide' ? '🥳 내가 술래! 기다려요' : ph === 'show' ? '수고했어요!' : now() - (P.empty || 0) < 1000 ? '어? 아무도 없네!' : now() - (P.far || 0) < 1300 ? '보인다! 조금만 더 가까이' : '친구가 보이면 톡!', ph === 'seek' ? `⏰${T}초 · 숨은 친구 ${left}명` : ph === 'hide' ? `친구들이 숨는 중${T}` : '');
+  else if (role === 'seek') status(ph === 'hide' ? '🥳 내가 술래! 기다려요' : ph === 'show' ? '수고했어요!' : now() - (P.empty || 0) < 1000 ? '어? 아무도 없네!' : now() - (P.far || 0) < 1300 ? '보인다! 조금만 더 가까이' : now() - (P.clueAt || -9e9) < 2500 ? P.clue + '에서 바스락!' : '친구가 보이면 톡!', ph === 'seek' ? `⏰${T}초 · 숨은 친구 ${left}명` : ph === 'hide' ? `친구들이 숨는 중${T}` : '');
   else if (role === 'out') status('들켰다! 🙈', '이제 나도 고깔 쓰고 술래!');
   else if (ph === 'hide') status(spot >= 0 ? `쏙 숨었다!${T}` : `얼른 숨어요!${T}`, spot >= 0 ? '조용히 기다려요' : '반짝이는 곳으로 가서 "숨기!"');
   else if (ph === 'seek') status(P.danger > 0 ? '🫣 온다…! 꼼짝 마!' : '🤫 쉿! 숨어 있어요', `⏰${T}초만 버텨요 · 남은 친구 ${left}명`);
@@ -993,7 +1001,7 @@ function frame(dt) {
   W3.kick = Math.max(0, W3.kick - dt * 2.6); $('#beat').style.opacity = dg * (.3 + W3.kick * .7); $('#hold').textContent = P.danger ? now() - (P.shake || 0) < 900 ? '부스럭! 😱' : P.hold ? '🤫 꼼짝 마…' : '👇 꾹 누르고 꼼짝 마!' : ''; 
 }
 document.addEventListener('gesturestart', e => e.preventDefault());
-if (Q.has('test')) window.T = {update, get H() { return H; }, get P() { return P; }, get W3() { return W3; }, addBots, next, touch, startRound, reveal, enter, rustle, pick, kick};
+if (Q.has('test')) window.T = {update, get H() { return H; }, get P() { return P; }, get W3() { return W3; }, addBots, next, touch, startRound, reveal, enter, rustle, pick, kick, help, hurry};
 if (ROOM.length === 4) startPad(); else show('home');
 }
 
