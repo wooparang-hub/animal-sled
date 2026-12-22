@@ -326,6 +326,7 @@ const sfx = {
   bonk() { if (!AX || now() - lastBonk < 120) return; lastBonk = now(); const t = AX.currentTime; osc('sine', 300, t, .3, .35, 90); osc('triangle', 900, t, .12, .12, 400); },
   fall() { if (!AX) return; osc('sine', 900, AX.currentTime, .7, .2, 120); },
   slip() { if (!AX) return; const t = AX.currentTime; osc('sine', 300, t, .25, .25, 1200); osc('triangle', 1200, t + .2, .3, .12, 400); },
+  roar() { if (!AX) return; const t = AX.currentTime; osc('sawtooth', 120, t, .9, .22, 50); osc('square', 80, t + .05, .8, .12, 40); osc('triangle', 240, t, .5, .1, 90); },
   swing() { if (!AX) return; const t = AX.currentTime; osc('triangle', 500, t, .5, .18, 1100); osc('sine', 1100, t + .35, .4, .1, 700); },
   fin() { if (!AX) return; const t = AX.currentTime; [784, 1047].forEach((f, i) => osc('triangle', f, t + i * .08, .25, .15)); },
   win() { if (!AX) return; const t = AX.currentTime; [523, 659, 784, 1047, 784, 1047].forEach((f, i) => osc('triangle', f, t + i * .13, .4, .2)); }
@@ -354,7 +355,7 @@ const toW = (x, z) => { const s = -z, d = CXd(s), l = Math.hypot(1, d); return [
 function put(m, x, y, z, ry = 0) { const [wx, wz] = toW(x, z); m.position.set(wx, y, wz); m.rotation.y = HEAD(z) + ry; return m; }
 // 판마다 새 장애물이 하나씩 늘고 빨라져요
 // low 빙글 통나무(점프) · croc 악어 강 · log 굴러오는 통나무 · high 높은 빙글 통나무(숙이기) · mud 진흙탕 · vine 덩굴 타기 · banana 원숭이 바나나 · bridge 흔들 다리
-const KINDS = ['low', 'croc', 'log', 'high', 'mud', 'vine', 'banana', 'bridge'];
+const KINDS = ['low', 'croc', 'banana', 'log', 'high', 'mud', 'vine', 'bridge'];
 function roundPlan(r) {
   return {kinds:KINDS.slice(0, Math.min(r + 1, KINDS.length)), n:Math.min(4 + r, 11), w:Math.min(.75 + r * .12, 1.5)};
 }
@@ -545,7 +546,7 @@ function buildCourse() {
   const plan = roundPlan(H.round);
   // 장애물마다 길이가 달라서, 길이만큼 자리를 나눠 줘요
   const types = [...Array(plan.n)].map((_, i) => plan.kinds[plan.kinds.length - 1 - i % plan.kinds.length]);
-  const SIZE = {low:ARM, high:ARM, log:4, croc:2.6, mud:3, vine:2.8, banana:3.2, bridge:5}, need = types.reduce((a, t) => a + SIZE[t] * 2, 0), free = Math.max(1.5, (LEN - 26 - need) / plan.n);
+  const SIZE = {low:ARM, high:ARM, log:4, croc:2.6, mud:3, vine:2.8, banana:4.2, bridge:5}, need = types.reduce((a, t) => a + SIZE[t] * 2, 0), free = Math.max(1.5, (LEN - 26 - need) / plan.n);
   let zc = -14;
   const stump = MAT('#7a4a26', {roughness:.8}), leafM = MAT('#3aaa3a'), logM = new THREE.MeshStandardMaterial({map:H.barkTex, roughness:.8});
   for (let i = 0; i < plan.n; i++) {
@@ -574,8 +575,8 @@ function buildCourse() {
         put(v, x, 7.6, z); g.add(v); o.vines.push({x, v}); }
     } else if (type === 'banana') {
       // 원숭이가 던진 바나나 껍질: 밟으면 미끄덩 빙글!
-      o = {type, g, z, half:3.2, peels:[]};
-      for (let k = 0; k < 6; k++) { const x = rr(-W + 1, W - 1), dz = rr(-o.half + .5, o.half - .5), m = peelMesh(); put(m, x, .02, z + dz, rr(0, 6)); g.add(m); o.peels.push({x, z:z + dz}); }
+      o = {type, g, z, half:4.2, peels:[]};
+      for (let k = 0; k < 12; k++) { const x = rr(-W + 1, W - 1), dz = rr(-o.half + .5, o.half - .5), m = peelMesh(); put(m, x, .02, z + dz, rr(0, 6)); g.add(m); o.peels.push({x, z:z + dz}); }
       const side = rr(0, 1) < .5 ? -1 : 1, t = new THREE.Mesh(new THREE.CylinderGeometry(.5, .7, 7, 10), stump); g.add(put(t, side * (W + 2.2), 3.5, z));
       const br = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, 3.5, 8), stump); br.rotation.z = Math.PI / 2; const bg = put(new THREE.Group(), side * (W + .7), 4.6, z); bg.add(br); g.add(bg);
       o.monkey = makeMonkey(); o.mx = side * (W - .2); put(o.monkey, o.mx, 5.1, z); g.add(o.monkey);
@@ -606,7 +607,15 @@ function buildCourse() {
     }
     H.obs.push(o);
   }
+  if (plan.kinds.includes('banana')) { // 원숭이가 길 곳곳에도 던져 놨어요
+    const o = {type:'banana', g:new THREE.Group(), z:-LEN / 2, half:LEN, peels:[], loose:1};
+    for (let k = 0; k < 10 + H.round * 2; k++) { const zz = rr(-16, -LEN + 6); if (H.obs.some(q => q.type !== 'banana' && Math.abs(zz - q.z) < (q.half || ARM) + 1)) continue;
+      const x = rr(-W + 1, W - 1), m = peelMesh(); put(m, x, .02, zz, rr(0, 6)); o.g.add(m); o.peels.push({x, z:zz}); }
+    H.obs.push(o);
+  }
   for (const o of H.obs) H.S.add(o.g);
+  if (!H.mon) { H.mon = makeMonster(); H.mon.st = 'off'; H.S.add(H.mon.obj); }
+  H.mon.obj.visible = false; H.mon.st = 'off';
   $('#roundTag').textContent = H.round + '판 · 장애물 ' + plan.n + '개';
 }
 
@@ -633,7 +642,7 @@ function addPlayer(o) {
 function spawn(p) {
   const list = [...H.players.values()].filter(q => !q.fin).sort((a, b) => a.order - b.order);
   const i = Math.max(0, list.indexOf(p));
-  p.x = ((i % 8) - 3.5) * 1.65; p.z = 1.6 + Math.floor(i / 8) * 1.5; p.y = p.vx = p.vz = p.vy = 0; p.stun = 0; p.imm = 0; p.ang = 0; p.fall = 0; p.swing = null; p.spin = 0; p.wet = 0;
+  p.x = ((i % 8) - 3.5) * 1.65; p.z = 1.6 + Math.floor(i / 8) * 1.5; p.y = p.vx = p.vz = p.vy = 0; p.stun = 0; p.imm = 0; p.ang = 0; p.fall = 0; p.swing = null; p.spin = 0; p.wet = 0; p.held = false; p.monImm = 0;
 }
 function onMsg(cid, m) {
   if (!m || typeof m !== 'object') return;
@@ -668,7 +677,7 @@ function sendSnaps() {
     if (!me.conn) continue;
     const near = all.filter(q => Math.abs(q.z - me.z) < 30).sort((a, b) => Math.abs(a.z - me.z) - Math.abs(b.z - me.z)).slice(0, 20);
     if (!near.includes(me)) near.push(me);
-    H.net.send(me.conn, {t:'s', T, p:near.map(q => ent.get(q))});
+    H.net.send(me.conn, {t:'s', T, p:near.map(q => ent.get(q)), m:H.mon.obj.visible ? [Math.round(H.mon.x * 100), Math.round(H.mon.z * 100), MON_ST.indexOf(H.phase === 'run' ? H.mon.st : 'roar')] : null});
   }
 }
 function syncAll() { for (const p of H.players.values()) sync(p); }
@@ -706,7 +715,8 @@ function startRace() {
   $('#lobby').hidden = true; $('#rank').hidden = true; $('#live').hidden = false;
   H.phase = 'count'; renderCtrl(); syncAll();
   const plan = roundPlan(H.round), prev = H.round > 1 ? roundPlan(H.round - 1).kinds : [], fresh = plan.kinds.find(k => !prev.includes(k));
-  const tip = fresh ? plan.kinds.filter(k => !prev.includes(k)).map(k => TIPS[k]).join('  ') : '더 빨라졌어요!';
+  let tip = fresh ? plan.kinds.filter(k => !prev.includes(k)).map(k => TIPS[k]).join('  ') : '더 빨라졌어요!';
+  if (H.round >= MON_ROUND) { Object.assign(H.mon, {st:'off', t:0, x:0, z:10, held:null}); H.mon.obj.visible = true; if (H.round === MON_ROUND) tip = '🦍 고릴라가 뒤에서 쫓아와요! 잡히면 뒤로 휙!'; }
   [3, 2, 1].forEach((n, i) => setTimeout(() => { if (H.phase !== 'count') return; big(String(n), tip); sfx.beep(); }, i * 1000));
   setTimeout(() => { if (H.phase !== 'count') return; H.phase = 'run'; H.t0 = now(); big('출발!'); sfx.go(); bgmOn(); syncAll(); renderCtrl(); setTimeout(() => { if (H.phase === 'run') big(''); }, 900); }, 3000);
 }
@@ -776,7 +786,7 @@ function animObs(t) {
     });
     else if (o.type === 'bridge') { o.bx = o.A * Math.sin(t * o.w + o.ph); for (const pl of o.planks) { const zz = o.z + pl.dz, k = Math.cos((pl.dz / o.half) * Math.PI / 2); put(pl.m, o.bx * k, .08, zz); pl.m.rotation.z = Math.cos(t * o.w + o.ph) * .12 * k; } }
     else if (o.type === 'vine') o.vines.forEach((v, k) => { v.v.rotation.x = Math.sin(t * 1.6 + k) * .18; });
-    else if (o.type === 'banana') o.monkey.position.y = 5.1 + Math.abs(Math.sin(t * 4)) * .25;
+    else if (o.monkey) o.monkey.position.y = 5.1 + Math.abs(Math.sin(t * 4)) * .25;
     else if (o.rot) { o.a = o.a0 + o.w * t; o.rot.rotation.y = -o.a; }
   }
   H.waterTex.offset.x = t * .15;
@@ -790,16 +800,70 @@ function rope(K, x, y, z, on) {
   K.rope.visible = true; K.rope.position.copy(a).add(h).multiplyScalar(.5); K.rope.scale.set(1, L, 1);
   K.rope.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), a.sub(h).normalize());
 }
+/* ---------- 🦍 고릴라 괴물: 3판부터 뒤에서 쫓아와요. 잡히면 번쩍 들려 뒤로 휙! ---------- */
+function makeMonster() {
+  const obj = new THREE.Group(), inner = new THREE.Group(); obj.add(inner);
+  const fur = MAT('#34343e', {roughness:.85}), skin = MAT('#5a5a6a', {roughness:.6}), eye = new THREE.MeshBasicMaterial({color:0xff3a2a}), white = MAT('#ffffff');
+  const add = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1, par = inner) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; par.add(m); return m; };
+  const S = new THREE.SphereGeometry(1, 16, 12);
+  add(S, fur, 0, 2.1, 0, 1.25, 1.25, 1);                 // 몸
+  add(S, skin, 0, 2.05, -.55, .85, .9, .55);             // 가슴
+  const head = new THREE.Group(); head.position.set(0, 3.3, -.35); inner.add(head);
+  add(S, fur, 0, 0, 0, .68, .62, .62, head);
+  add(S, skin, 0, -.15, -.42, .48, .36, .3, head);       // 주둥이
+  add(new THREE.BoxGeometry(1, .16, .3), fur, 0, .2, -.42, 1, 1, 1, head); // 눈썹
+  for (const s of [-1, 1]) { add(S, eye, s * .22, .06, -.56, .1, .1, .06, head); add(S, white, s * .14, -.36, -.62, .05, .09, .05, head); } // 빨간 눈, 송곳니
+  const arms = [-1, 1].map(s => { const a = new THREE.Group(); a.position.set(s * 1.2, 2.8, 0); inner.add(a);
+    add(new THREE.CylinderGeometry(.32, .26, 2.1, 10), fur, 0, -1.05, 0, 1, 1, 1, a); add(S, skin, 0, -2.2, 0, .42, .38, .42, a); return a; });
+  const legs = [-1, 1].map(s => { const l = new THREE.Group(); l.position.set(s * .6, 1.1, 0); inner.add(l); add(new THREE.CylinderGeometry(.36, .3, 1.1, 10), fur, 0, -.55, 0, 1, 1, 1, l); add(S, skin, 0, -1.05, -.15, .4, .18, .55, l); return l; });
+  return {obj, inner, arms, legs, head};
+}
+// 걷기 / 잡기(두 팔 번쩍) / 가슴 두드리기
+function poseMon(M, st, t) {
+  const w = st === 'walk' ? Math.sin(t * 7) : 0;
+  M.legs[0].rotation.x = w * .6; M.legs[1].rotation.x = -w * .6;
+  M.inner.position.y = st === 'walk' ? Math.abs(w) * .15 : 0; M.inner.rotation.x = st === 'walk' ? -.12 : 0; M.head.rotation.x = 0;
+  M.arms.forEach((a, i) => { a.rotation.set(0, 0, 0);
+    if (st === 'walk') a.rotation.x = (i ? 1 : -1) * w * .7;
+    else if (st === 'grab') { a.rotation.x = -2.6; a.rotation.z = (i ? -1 : 1) * .25; }
+    else if (st === 'roar') { a.rotation.x = -1.3; a.rotation.z = (i ? 1 : -1) * (.7 + .35 * Math.sin(t * 22 + i * 3)); M.head.rotation.x = -.35; }
+  });
+}
+const MON_ST = ['off', 'walk', 'grab', 'roar'], MON_ROUND = 3;
+function monUpdate(dt) {
+  const M = H.mon; if (!M || H.phase !== 'run') return;
+  M.t += dt;
+  if (M.st === 'off') { if (M.t > 4) { M.st = 'walk'; M.t = 0; sfx.roar(); } return; }
+  if (M.st === 'grab') { // 번쩍 들고 있다가 뒤로 휙!
+    const p = M.held; if (p) { p.x = M.x; p.z = M.z - .9; p.y = Math.min(3.2, p.y + dt * 6); }
+    if (M.t > .75) { M.st = 'roar'; M.t = 0; sfx.roar();
+      if (p) { p.held = false; p.vx = rnd(-3, 3); p.vz = 12; p.vy = 7; p.stun = 1.8; p.imm = 2.5; p.monImm = 4; p.wantJump = 0; } M.held = null; }
+    return;
+  }
+  if (M.st === 'roar') { if (M.t > 1.5) { M.st = 'walk'; M.t = 0; } return; }
+  // 꼴찌 친구를 쫓아가요. 너무 멀면 쿵쿵 빨리, 가까우면 친구보다 조금 느리게
+  const run = [...H.players.values()].filter(p => !p.fin && !(p.fall > 0) && !p.swing && !p.held && p.z < M.z + 1);
+  if (!run.length) return;
+  const tg = run.reduce((a, b) => b.z > a.z ? b : a), d = M.z - tg.z, sp = d > 14 ? 8 : Math.min(5, 4.3 + H.round * .07);
+  M.z -= sp * dt; M.x += clamp(tg.x - M.x, -3 * dt, 3 * dt); M.x = clamp(M.x, -W + 1, W - 1);
+  for (const p of run) if (!(p.monImm > 0) && Math.hypot(p.x - M.x, p.z - M.z) < 1.5) {
+    M.st = 'grab'; M.t = 0; M.held = p; p.held = true; p.stun = 2; p.swing = null; p.wet = 0; p.vx = p.vz = p.vy = 0;
+    sfx.bonk(); if (p.conn) H.net.send(p.conn, {t:'hit'}); break;
+  }
+}
 function update(dt) {
   H.t += dt; animObs(H.t);
   const running = H.phase === 'run', list = [...H.players.values()];
   for (const o of H.obs) if (o.type === 'bridge') { o.dbx = o.pbx == null ? 0 : o.bx - o.pbx; o.pbx = o.bx; }
+  monUpdate(dt);
   for (const p of list) {
     p.ph += dt; if (p.spin > 0) { p.spin -= dt; p.ang += dt * 16; }
     if (p.fin) { // 결승 뒤에서 만세
       p.vx *= .9; p.vz = p.z > -LEN - 5 ? -3 : 0; p.x += p.vx * dt; p.z += p.vz * dt; p.y = 0; continue;
     }
     if (!running) { p.vx = p.vz = 0; p.y = Math.max(0, p.y + p.vy * dt); p.vy = p.y > 0 ? p.vy - GRAV * dt : 0; continue; }
+    if (p.monImm > 0) p.monImm -= dt;
+    if (p.held) continue; // 고릴라 손에 번쩍!
     if (p.fall > 0) { // 물·낭떠러지 속으로 쏙
       p.fall -= dt; p.y = Math.max(-2.5, p.y - dt * 3.5);
       if (p.fall <= 0) { p.z = p.fallZ; p.y = 0; p.imm = 1; }
@@ -873,12 +937,12 @@ function update(dt) {
     }
     if (p.fall > 0 || p.swing) continue;
     // 물·낭떠러지 위에 0.25초 넘게 있으면 쏙 (한 발 정도는 봐줘요)
-    if (wetNow) { p.wet = (p.wet || 0) + dt; if (p.wet > .25) { const o = H.obs.find(o => o.half && Math.abs(p.z - o.z) <= o.half); if (o) dunk(p, o); } } else p.wet = 0;
+    if (wetNow) { p.wet = (p.wet || 0) + dt; if (p.wet > .25) { const o = H.obs.find(o => o.half && !o.loose && Math.abs(p.z - o.z) <= o.half); if (o) dunk(p, o); } } else p.wet = 0;
     if (-p.z >= LEN) { p.fin = 1; p.time = now() - H.t0; H.fin.push(p); p.rank = H.fin.length; sfx.fin(); sync(p); if (p.rank === 1) H.endAt = now() + 25000; }
   }
   // 친구끼리 살짝 밀기
   for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
-    const a = list[i], b = list[j]; if (a.swing || b.swing || a.fall > 0 || b.fall > 0) continue;
+    const a = list[i], b = list[j]; if (a.held || b.held || a.swing || b.swing || a.fall > 0 || b.fall > 0) continue;
     const dx = b.x - a.x, dz = b.z - a.z, d = dx * dx + dz * dz;
     if (d > .64 || d === 0) continue; const l = Math.sqrt(d), push = (.8 - l) / 2 / l;
     a.x -= dx * push; a.z -= dz * push; b.x += dx * push; b.z += dz * push;
@@ -898,6 +962,7 @@ function render(dt) {
     poseKid(p.K, {speed:sp, duck:p.ducking, air:p.y > 0, stun:p.stun > 0 && !(p.spin > 0), cheer:!!p.fin, swing:!!p.swing}, p.ph, dt);
     rope(p.K, p.x, p.y, p.z, !!p.swing);
   }
+  if (H.mon.obj.visible) { put(H.mon.obj, H.mon.x, 0, H.mon.z); poseMon(H.mon, H.phase === 'run' ? H.mon.st : 'roar', H.t); }
   // 카메라: 뒤처진 친구와 앞선 친구 가운데쯤을 길 따라 따라가요
   let target = 2;
   const run = list.filter(p => !p.fin);
@@ -980,6 +1045,7 @@ function padSnap(m) {
     k.f = f;
   }
   for (const [id, k] of V.kids) if (!seen.has(id)) k.K.obj.visible = false;
+  H.mon.obj.visible = !!m.m; if (m.m) { V.mon = {x:m.m[0] / 100, z:m.m[1] / 100, st:MON_ST[m.m[2]] || 'walk'}; if (V.monX === undefined) { V.monX = V.mon.x; V.monZ = V.mon.z; } }
 }
 function padLoop() {
   requestAnimationFrame(padLoop);
@@ -1000,6 +1066,7 @@ function padLoop() {
     if (id === V.me && !k.marked) { k.marked = true; const ar = new THREE.Mesh(new THREE.ConeGeometry(.35, .6, 4), new THREE.MeshBasicMaterial({color:0xffd34a})); ar.rotation.x = Math.PI; ar.position.y = 2.75; k.K.obj.add(ar); k.arrow = ar; }
     if (k.arrow) k.arrow.position.y = 2.75 + Math.sin(tn / 180) * .15;
   }
+  if (V.mon && H.mon.obj.visible) { V.monX += (V.mon.x - V.monX) * q; V.monZ += (V.mon.z - V.monZ) * q; put(H.mon.obj, V.monX, 0, V.monZ); poseMon(H.mon, V.mon.st, tn / 1000); }
   // 카메라: 내 꼬마 바로 뒤 위에서 앞을 봐요 (길 방향 그대로라 조이스틱 위 = 앞)
   const me = V.kids.get(V.me), c = H.cam;
   if (me && me.tx !== undefined) {
