@@ -915,7 +915,11 @@ function tapAt(cx, cy) {
 const tx = m => { if (P && P.net) P.net.send(m); };
 const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (_) {} };
 function status(a, b) { const s = $('#status'), k = a + '|' + (b || ''); if (s.dataset.k === k) return; s.dataset.k = k; s.textContent = a; if (b) { const m = document.createElement('small'); m.textContent = b; s.append(m); } }
+// 가만히 숨어 있어도 폰 화면이 꺼지지 않게. 다른 앱에 다녀오면 풀리니까 다시 걸어요
+const awake = () => { try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); } catch (_) {} };
+document.addEventListener('visibilitychange', () => { if (P && P.net && !document.hidden) awake(); });
 function connect() {
+  awake();
   show('play'); status('연결하는 중…'); $('#retryBtn').hidden = true; if (P.net) P.net.close();
   P.net = padNet(ROOM, {open() { tx({t:'join', pid:P.pid, name:P.name}); }, msg:onPad, close() { lost('연결이 끊겼어요.'); }, error(t) { lost(t === 'peer-unavailable' ? `방 번호 ${ROOM}을(를) 찾을 수 없어요. 선생님 화면이 켜져 있는지 확인해요.` : '연결이 잘 안 돼요. 와이파이를 확인하고 다시 해 봐요.'); }});
 }
