@@ -506,7 +506,7 @@ function cleanName(n) { n = String(n || '').replace(/[<>&"'`\u0000-\u001f]/g, ''
 
 /* =================== 놀이 규칙 =================== */
 const HIDE = 28, SEEK = [90, 85, 80, 75, 70], HOLES = [8, 6.8, 5.7, 4.8, 4];   // 초, 판마다 찾는 시간과 고깔 구멍 크기(각도): 갈수록 줄어요
-const FOV = 54, REACH = 2.3, NEAR = 4, EYE = 1.32, RUN = 3.3, WALK = 1.9;
+const FOV = 54, REACH = 2.6, SEE = 6, NEAR = 4, EYE = 1.32, RUN = 3.3, WALK = 1.9;
 const TAN = d => Math.tan(d * Math.PI / 180), V = new THREE.Vector3();
 const hole = (r, h) => TAN(HOLES[r]) / TAN(FOV / 2) * h / 2;
 /* 걷기: 앞뒤는 걷고 좌우는 몸을 돌려요 (폰에서 바로 움직여서 끊기지 않아요) */
@@ -591,7 +591,7 @@ function enter(p, i) { const s = World.R.spots[i]; if (!s || p.role !== 'hide' |
 function leave(p) { if (p.role !== 'hide' || p.spot < 0 || H.phase !== 'hide') return; const s = World.R.spots[p.spot]; if (s.door) s.open = .5; p.x = s.ex; p.z = s.ez; p.spot = -1; sync(p); }
 function rustle(p) { const s = World.R.spots[p.spot]; if (!s) return; s.shake = .55; for (const k of seekers()) { const dx = s.x - k.x, dz = s.z - k.z, d = Math.hypot(dx, dz) || 1, v = (-Math.cos(k.a) * dx + Math.sin(k.a) * dz) / d; if (k === H.seeker) sfx.rustle(v); if (d < 7) send(k, {t:'rustle', v}); } }
 function touch(i, k = H.seeker) {
-  const s = World.R.spots[i], t = H.phase === 'seek'; if (!s || !t || k.lock > 0 || Math.hypot(s.x - k.x, s.z - k.z) > REACH + .5) return; k.lock = .6; s.open = 1.3;
+  const s = World.R.spots[i], t = H.phase === 'seek'; if (!s || !t || k.lock > 0 || Math.hypot(s.x - k.x, s.z - k.z) > SEE + .8) return; k.lock = .6; s.open = 1.3;
   const p = hiders().find(q => q.spot === i); if (!p) { sfx.empty(); send(k, {t:'empty'}); return; }
   p.role = 'out'; p.out = 2; p.spot = -1; const h = Math.atan2(s.x - k.x, s.z - k.z); p.x = k.x + Math.sin(h) * 1.45; p.z = k.z + Math.cos(h) * 1.45; p.a = h + Math.PI; k.a = h; k.p = -.12; k.score++; sfx.caught(); setBanner(`${p.name} 찾았다!`, 1500); send(p, {t:'out'}); send(k, {t:'got', a:h}); syncAll();
   if (!hiders().length) later(2200, reveal);
@@ -693,17 +693,26 @@ function startPad() {
   $('#act').addEventListener('pointerdown', e => { e.preventDefault(); if (P.s.spot >= 0) tx({t:'exit'}); else if (P.near >= 0) tx({t:'in', i:P.near}); });
   // 화면: 술래는 톡 = 터치, 밀기 = 둘러보기. 숨은 아이는 꾹 = 꼼짝 마
   const view = $('#view'); let d = null;
-  view.addEventListener('pointerdown', e => { if (d) return; d = {id:e.pointerId, x:e.clientX, y:e.clientY, far:0}; view.setPointerCapture(d.id); if (P.s && P.s.role === 'hide') P.hold = d; e.preventDefault(); });
+  view.addEventListener('pointerdown', e => { if (d) return; d = {id:e.pointerId, x:e.clientX, y:e.clientY, x0:e.clientX, y0:e.clientY, t0:now(), far:0}; view.setPointerCapture(d.id); if (P.s && P.s.role === 'hide') P.hold = d; e.preventDefault(); });
   view.addEventListener('pointermove', e => { if (!d || e.pointerId !== d.id || !P.s) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (P.s.role === 'hide' && P.s.ph === 'seek') { if (Math.hypot(dx, dy) > 26) { d.x = e.clientX; d.y = e.clientY; oops(); } return; } d.far += Math.hypot(dx, dy); d.x = e.clientX; d.y = e.clientY; if (d.far > 12) { P.me.a -= dx * .006; P.me.p = clamp(P.me.p - dy * .005, -1.1, .7); } });
-  view.addEventListener('pointerup', e => { if (!d || e.pointerId !== d.id) return; const t = d.far <= 12; d = P.hold = null; if (t && P.s && P.s.role === 'seek') tapAt(e.clientX, e.clientY); });
+  view.addEventListener('pointerup', e => { if (!d || e.pointerId !== d.id) return; const t = d.far <= 12 || now() - d.t0 < 350 && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 30; d = P.hold = null; if (t && P.s && P.s.role === 'seek') tapAt(e.clientX, e.clientY); });
   view.addEventListener('pointercancel', () => { d = P.hold = null; });
   setInterval(() => { if (!P.s || P.s.spot >= 0 || !(P.s.role === 'hide' && P.s.ph === 'hide' || P.s.role === 'seek' && P.s.ph === 'seek')) return; const m = P.me, q = {t:'at', x:+m.x.toFixed(2), z:+m.z.toFixed(2), a:+m.a.toFixed(3), p:+m.p.toFixed(3), m:m.mv ? 1 : 0}, k = JSON.stringify(q); if (k !== P.sent) { P.sent = k; tx(q); } }, 66);
 }
 function oops() { if (P.danger > 0) { tx({t:'oops'}); buzz(120); P.shake = now(); } }
-function tapAt(cx, cy) {   // 톡 누른 곳에서 제일 가까운 숨을 곳을 손으로 짚어요
-  if (!W3 || P.s.ph !== 'seek') return; const r = $('#view').getBoundingClientRect(), c = World.R.camera, m = P.me; let b = -1, bd = r.height * .22; if (Math.hypot(cx - r.left - r.width / 2, cy - r.top - r.height / 2) > hole(P.s.r, r.height) * 1.2) return;   // 구멍 안만 짚을 수 있어요
-  World.R.spots.forEach((s, i) => { const d = Math.hypot(s.x - m.x, s.z - m.z); if (d > REACH) return; V.set(s.x, s.pose === 'stand' ? .95 : .45, s.z).project(c); if (V.z > 1) return; const e = Math.hypot(r.left + (V.x + 1) / 2 * r.width - cx, r.top + (1 - V.y) / 2 * r.height - cy); if (e < bd) { bd = e; b = i; } });
-  const t = document.createElement('i'); t.className = 'tap'; t.textContent = '✋'; t.style.left = cx - r.left + 'px'; t.style.top = cy - r.top + 'px'; $('#view').append(t); setTimeout(() => t.remove(), 500); if (b >= 0) tx({t:'touch', i:b}); else { P.far = now(); paint(); setTimeout(paint, 1300); }
+const RAY = new THREE.Raycaster();
+function pick(cx, cy) {   // 구멍 안에 친구가 진짜로 보이면 그 자리, 아니면 바로 앞의 숨을 곳. 보이는데 너무 멀면 {far}
+  const r = $('#view').getBoundingClientRect(), c = World.R.camera, m = P.me, S = World.R.spots, X = r.left + r.width / 2, Y = r.top + r.height / 2, H = hole(P.s.r, r.height) * .95, kids = [...W3.ob.values()].filter(b => b.spot >= 0), room = World.R.scene.children.filter(o => o.isGroup && !W3.marks.includes(o) && ![...W3.ob.values()].some(b => b.j.g === o));
+  if (Math.hypot(cx - X, cy - Y) > H) { cx = X; cy = Y; }   // 구멍 밖을 눌러도 구멍을 누른 걸로
+  const pts = [[cx, cy]]; for (const [q, n] of [[.0, 1], [.3, 6], [.6, 10], [.9, 14]]) for (let i = 0; i < n; i++) pts.push([X + Math.cos(i / n * 6.283) * H * q, Y + Math.sin(i / n * 6.283) * H * q]);
+  pts.sort((a, b) => Math.hypot(a[0] - cx, a[1] - cy) - Math.hypot(b[0] - cx, b[1] - cy)); let far = false, tries = 0;
+  for (const [x, y] of pts) { RAY.setFromCamera({x:(x - r.left) / r.width * 2 - 1, y:1 - (y - r.top) / r.height * 2}, c); let b = null, d = 1e9; for (const k of kids) { const h = RAY.intersectObject(k.j.g, true).find(q => q.object !== k.j.blob); if (h && h.distance < d) { d = h.distance; b = k; } } if (!b || tries++ > 9) continue; RAY.far = d - .02; const wall = RAY.intersectObjects(room, true).some(q => q.object.visible); RAY.far = Infinity; if (wall) continue; if (Math.hypot(S[b.spot].x - m.x, S[b.spot].z - m.z) <= SEE) return {i:b.spot}; far = true; }
+  let i = -1, bd = r.height * .3; S.forEach((s, n) => { if (Math.hypot(s.x - m.x, s.z - m.z) > REACH) return; for (const y of s.pose === 'stand' ? [.1, .6, 1.1] : [.1, .5, .8]) { V.set(s.x, y, s.z).project(c); if (V.z > 1) continue; const e = Math.hypot(r.left + (V.x + 1) / 2 * r.width - cx, r.top + (1 - V.y) / 2 * r.height - cy) * (kids.some(k => k.spot === n) ? .6 : 1); if (e < bd) { bd = e; i = n; } } });
+  return i >= 0 ? {i} : {far};
+}
+function tapAt(cx, cy) {
+  if (!W3 || P.s.ph !== 'seek') return; const r = $('#view').getBoundingClientRect(), q = pick(cx, cy), t = document.createElement('i'); t.className = 'tap'; t.textContent = '✋'; t.style.left = cx - r.left + 'px'; t.style.top = cy - r.top + 'px'; $('#view').append(t); setTimeout(() => t.remove(), 500);
+  if (q.i >= 0) tx({t:'touch', i:q.i}); else { P[q.far ? 'far' : 'empty'] = now(); paint(); setTimeout(paint, 1300); }
 }
 const tx = m => { if (P && P.net) P.net.send(m); };
 const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (_) {} };
@@ -733,7 +742,7 @@ function paint() {
   if (ph === 'lobby') status('선생님을 기다려요', `${n}명 들어왔어요`);
   else if (ph === 'end') status(`⭐ ${score}점!`, 'TV를 봐요');
   else if (role === 'wait') status('다음 판부터 같이 해요', 'TV를 봐요');
-  else if (role === 'seek') status(ph === 'hide' ? '🥳 내가 술래! 기다려요' : ph === 'show' ? '수고했어요!' : now() - (P.empty || 0) < 1000 ? '어? 비었네!' : now() - (P.far || 0) < 1300 ? '더 가까이 가서 톡!' : '가까이 가서 톡 터치!', ph === 'seek' ? `숨은 친구 ${left}명 · 화면을 밀면 둘러봐요` : ph === 'hide' ? `친구들이 숨는 중${T}` : '');
+  else if (role === 'seek') status(ph === 'hide' ? '🥳 내가 술래! 기다려요' : ph === 'show' ? '수고했어요!' : now() - (P.empty || 0) < 1000 ? '어? 아무도 없네!' : now() - (P.far || 0) < 1300 ? '보인다! 조금만 더 가까이' : '친구가 보이면 톡!', ph === 'seek' ? `숨은 친구 ${left}명 · 화면을 밀면 둘러봐요` : ph === 'hide' ? `친구들이 숨는 중${T}` : '');
   else if (role === 'out') status('들켰다! 🙈', '이제 나도 고깔 쓰고 술래!');
   else if (ph === 'hide') status(spot >= 0 ? `쏙 숨었다!${T}` : `얼른 숨어요!${T}`, spot >= 0 ? '조용히 기다려요' : '반짝이는 곳으로 가서 "숨기!"');
   else if (ph === 'seek') status(P.danger > 0 ? '🫣 온다…! 꼼짝 마!' : '🤫 쉿! 숨어 있어요', `술래는 ${sk} · 남은 친구 ${left}명`);
@@ -773,7 +782,7 @@ function frame(dt) {
   W3.kick = Math.max(0, W3.kick - dt * 2.6); $('#beat').style.opacity = dg * (.3 + W3.kick * .7); $('#hold').textContent = P.danger ? now() - (P.shake || 0) < 900 ? '부스럭! 😱' : P.hold ? '🤫 꼼짝 마…' : '👇 꾹 누르고 꼼짝 마!' : ''; 
 }
 document.addEventListener('gesturestart', e => e.preventDefault());
-if (Q.has('test')) window.T = {update, get H() { return H; }, get P() { return P; }, get W3() { return W3; }, addBots, next, touch, startRound, reveal, enter, rustle};
+if (Q.has('test')) window.T = {update, get H() { return H; }, get P() { return P; }, get W3() { return W3; }, addBots, next, touch, startRound, reveal, enter, rustle, pick};
 if (ROOM.length === 4) startPad(); else show('home');
 }
 
