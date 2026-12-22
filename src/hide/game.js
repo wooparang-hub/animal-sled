@@ -176,7 +176,7 @@ function onMsg(cid, m) {
   else if (m.t === 'in') enter(p, m.i | 0);
   else if (m.t === 'exit') leave(p);
   else if (m.t === 'touch') { if (p.role === 'seek') touch(m.i | 0, p); }
-  else if (m.t === 'oops') { if (p.role === 'hide' && H.phase === 'seek' && now() - (p.ot || 0) > 900) { p.ot = now(); rustle(p); } }
+  else if (m.t === 'oops') { if (p.role === 'hide' && H.phase === 'seek' && !H.paused && now() - (p.ot || 0) > 900) { p.ot = now(); rustle(p); } }
 }
 function onLeave(cid) {
   const p = H.players.get(H.byConn.get(cid)); H.byConn.delete(cid); if (!p || p.conn !== cid) return;
@@ -184,7 +184,7 @@ function onLeave(cid) {
 }
 function kick(p) { if (p.conn) { H.net.send(p.conn, {t:'kick'}); H.net.close(p.conn); } drop(p); renderLobby(); renderCtrl(); }
 const send = (p, m) => { if (p.conn) H.net.send(p.conn, m); };
-function sync(p) { if (p.conn) send(p, {t:'s', me:p.order, ph:H.phase, role:p.role, spot:p.spot, left:hiders().length, score:p.score, n:H.players.size, sk:H.seeker ? H.seeker.name : '', r:H.round, st:H.start}); }
+function sync(p) { if (p.conn) send(p, {t:'s', me:p.order, ph:H.phase, role:p.role, spot:p.spot, left:hiders().length, score:p.score, n:H.players.size, sk:H.seeker ? H.seeker.name : '', r:H.round, st:H.start, pz:H.paused ? 1 : 0}); }
 function syncAll() { for (const p of H.players.values()) sync(p); }
 function sendWorld() {   // 숨는 동안 술래 폰에는 아이들 자리를 안 보내요
   if (H.phase === 'lobby' || H.phase === 'end') return; const a = [], n = v => Math.round(v * 100), s = H.seeker;
@@ -194,7 +194,7 @@ function sendWorld() {   // 숨는 동안 술래 폰에는 아이들 자리를 �
 }
 function setBanner(text, ms) { const b = $('#banner'); clearTimeout(H.bt); b.className = ''; b.textContent = text; void b.offsetWidth; if (text) b.classList.add('pop'); if (ms) H.bt = setTimeout(() => { b.textContent = ''; }, ms); }
 function later(ms, fn) { H.timers.push(setTimeout(fn, ms)); }
-function phase(ph, len) { H.timers.forEach(clearTimeout); H.timers = []; H.phase = ph; H.t = H.len = len || 1; H.tick = 99; renderCtrl(); syncAll(); }
+function phase(ph, len) { H.timers.forEach(clearTimeout); H.timers = []; H.paused = false; H.phase = ph; H.t = H.len = len || 1; H.tick = 99; renderCtrl(); syncAll(); }
 
 /* ---------- 숨기와 찾기 ---------- */
 const taken = i => hiders().some(p => p.spot === i);
@@ -202,7 +202,7 @@ function enter(p, i) { const s = World.R.spots[i]; if (!s || p.role !== 'hide' |
 function leave(p) { if (p.role !== 'hide' || p.spot < 0 || H.phase !== 'hide') return; const s = World.R.spots[p.spot]; if (s.door) s.open = .5; p.x = s.ex; p.z = s.ez; p.spot = -1; sync(p); }
 function rustle(p) { const s = World.R.spots[p.spot]; if (!s) return; s.shake = .55; for (const k of seekers()) { const dx = s.x - k.x, dz = s.z - k.z, d = Math.hypot(dx, dz) || 1, v = (-Math.cos(k.a) * dx + Math.sin(k.a) * dz) / d; if (k === H.seeker) sfx.rustle(v); if (d < 7) send(k, {t:'rustle', v}); } }
 function touch(i, k = H.seeker) {
-  const s = World.R.spots[i], t = H.phase === 'seek'; if (!s || !t || k.lock > 0 || Math.hypot(s.x - k.x, s.z - k.z) > SEE + .8) return; k.lock = .6; s.open = 1.3;
+  const s = World.R.spots[i], t = H.phase === 'seek' && !H.paused; if (!s || !t || k.lock > 0 || Math.hypot(s.x - k.x, s.z - k.z) > SEE + .8) return; k.lock = .6; s.open = 1.3;
   const p = hiders().find(q => q.spot === i); if (!p) { sfx.empty(); send(k, {t:'empty'}); return; }
   p.role = 'out'; p.out = 2; p.spot = -1; const h = Math.atan2(s.x - k.x, s.z - k.z); p.x = k.x + Math.sin(h) * 1.45; p.z = k.z + Math.cos(h) * 1.45; p.a = h + Math.PI; k.a = h; k.p = -.12; k.score++; sfx.caught(); setBanner(`${p.name} 찾았다!`, 1500); send(p, {t:'out'}); send(k, {t:'got', a:h}); syncAll();
   if (!hiders().length) later(2200, reveal);
@@ -229,6 +229,8 @@ function finish() {
   phase('end'); setBanner(''); const top = list().sort((a, b) => b.score - a.score).slice(0, 5), r = $('#rank'); r.textContent = ''; const h = document.createElement('h2'); h.textContent = '오늘의 숨바꼭질왕'; r.append(h);
   top.forEach((p, i) => { const d = document.createElement('div'), a = document.createElement('span'), b = document.createElement('b'); a.textContent = ['🥇', '🥈', '🥉', '4', '5'][i] + ' ' + p.name; b.textContent = '⭐ ' + p.score; d.append(a, b); r.append(d); }); r.hidden = false; sfx.tada(); confetti();
 }
+function pause() { H.paused = !H.paused; setBanner(H.paused ? '⏸ 잠깐 멈춤' : '다시 시작!', H.paused ? 0 : 1200); renderCtrl(); syncAll(); }
+function skip() { H.round < HOLES.length - 1 ? startRound(H.round + 1) : finish(); }   // 놀이 중에도 선생님이 바로 다음 판으로
 function toLobby() { for (const p of list()) p.role = 'wait'; H.seeker = null; phase('lobby'); setBanner(''); $('#rank').hidden = true; renderLobby(); }
 
 /* ---------- 연습 친구 ---------- */
@@ -243,7 +245,7 @@ function botSeek(p, dt) {
   stride(p, clamp(-da * 1.4, -1, 1), Math.abs(da) < .7 ? -.9 : 0, WALK, dt);
 }
 function update(dt) {
-  const ph = H.phase;
+  const ph = H.phase; if (H.paused) return;
   if (ph === 'hide' || ph === 'seek') { H.t -= dt; const s = Math.ceil(H.t); if (s !== H.tick && s <= 5 && s > 0) sfx.tick(s <= 3); H.tick = s; if (H.t <= 0) { ph === 'hide' ? goSeek() : reveal(); return; }
     if (ph === 'hide' && H.seeker && hiders().every(p => p.spot >= 0) && H.t > 4) H.t = 4;   // 다 숨으면 바로 시작
     if ((H.beat -= dt) < 0) { H.bi++; if (ph === 'hide') { sfx.sneak(H.bi); H.beat = .24; } else { sfx.low(H.bi); H.beat = 1.5; } } }
@@ -260,7 +262,7 @@ function render(dt) {
   else if (ph === 'show' || ph === 'end') { H.orbit += dt * .28; const a = H.orbit + .5; c.position.set(Math.sin(a) * 5.6, 2.95, Math.cos(a) * 3.8); c.fov = 66; c.lookAt(-Math.sin(a) * 2.5, .5, -Math.cos(a) * 2.2); }
   else if (H.seeker) { const k = H.cam, s = H.seeker, e = 1 - Math.exp(-11 * dt); k.x += (s.x - k.x) * e; k.z += (s.z - k.z) * e; k.a += Math.atan2(Math.sin(s.a - k.a), Math.cos(s.a - k.a)) * e; k.p += (s.p - k.p) * e; k.mv = s.mv; eyeCam(c, k); }
   c.updateProjectionMatrix(); if (ph !== 'hide') World.R.renderer.render(World.R.scene, c);
-  const live = ph === 'hide' || ph === 'seek'; $('#hud').hidden = !live; if (live) { $('#icon').textContent = ph === 'hide' ? '🌙' : '🥳'; $('#tbar i').style.transform = `scaleX(${clamp(H.t / H.len, 0, 1)})`; $('#tbar').classList.toggle('hurry', H.t < 10); $('#shots').textContent = ''; $('#left').textContent = '🫣 ' + hiders().length; }
+  const live = ph === 'hide' || ph === 'seek'; $('#hud').hidden = !live; if (live) { $('#icon').textContent = ph === 'hide' ? '🌙' : '🥳'; $('#tbar i').style.transform = `scaleX(${clamp(H.t / H.len, 0, 1)})`; $('#tbar').classList.toggle('hurry', H.t < 10); $('#shots').textContent = '⏰ ' + Math.max(0, Math.ceil(H.t)); $('#left').textContent = '🫣 ' + hiders().length; }
   drawFx(dt);
 }
 function confetti() { const cols = ['#e2603c', '#ffc857', '#5aa364', '#3d78b5', '#fff'], f = $('#fx'); for (let i = 0; i < 160; i++) H.fx.push({x:rnd(0, f.width), y:rnd(-300, -10), vx:rnd(-60, 60), vy:rnd(120, 300), r:rnd(0, 6), s:rnd(8, 16), c:cols[i % 5], life:5}); }
@@ -278,11 +280,11 @@ function drawFx(dt) {
 function btn(label, cls, fn, off) { const b = document.createElement('button'); b.className = 'btn ' + (cls || ''); b.textContent = label; b.onclick = fn; b.disabled = !!off; return b; }
 const BOTS = ['토토', '콩이', '별이', '두부', '라온', '보리', '해피', '몽이', '초코', '구름', '솜이', '단비'];
 function addBots(k) { for (let i = 0; i < k && H.players.size < MAXP; i++) { const n = H.botN++; addPlayer({pid:'bot' + n, bot:true, name:'연습' + BOTS[n % 12]}); } }
-function next() { if (H.phase === 'lobby') { if (H.players.size > 1) startGame(); } else if (H.phase === 'show') H.round < HOLES.length - 1 ? startRound(H.round + 1) : finish(); else if (H.phase === 'end') toLobby(); }
+function next() { if (H.phase === 'lobby') { if (H.players.size > 1) startGame(); } else if (H.phase === 'show') skip(); else if (H.phase === 'end') toLobby(); }
 function renderCtrl() {
   const c = $('#ctrl'), ph = H.phase; c.textContent = ''; $('#lobby').hidden = ph !== 'lobby';
   if (ph === 'lobby') c.append(btn('연습 친구 +5', '', () => addBots(5)), btn('시작!', 'red', next, H.players.size < 2));
-  else { c.append(btn('처음으로', '', toLobby)); if (ph === 'show') { c.append(btn('그만하고 순위 보기', '', finish)); c.append(H.round < HOLES.length - 1 ? btn('다음 판 (구멍이 더 작아져요)', 'red', next) : btn('숨바꼭질왕 발표!', 'red', next)); } else if (ph === 'end') c.append(btn('한 번 더!', 'red', next)); }
+  else { c.append(btn('처음으로', '', toLobby)); if (ph === 'hide' || ph === 'seek') c.append(btn(H.paused ? '▶ 계속하기' : '⏸ 멈추기', '', pause), btn(H.round < HOLES.length - 1 ? '다음 판 ⏭' : '순위 보기 ⏭', 'red', skip)); else if (ph === 'show') { c.append(btn('그만하고 순위 보기', '', finish)); c.append(H.round < HOLES.length - 1 ? btn('다음 판 (구멍이 더 작아져요)', 'red', next) : btn('숨바꼭질왕 발표!', 'red', next)); } else if (ph === 'end') c.append(btn('한 번 더!', 'red', next)); }
 }
 addEventListener('keydown', e => { if (!H || e.target.tagName === 'INPUT' || e.target.tagName === 'BUTTON' || (e.key !== ' ' && e.key !== 'Enter')) return; e.preventDefault(); next(); });
 function renderLobby() { const box = $('#plist'); box.textContent = ''; const ps = list(); $('#pcount').textContent = ps.length; if (ps.length) { const t = document.createElement('div'); t.className = 'small'; t.style.width = '100%'; t.textContent = '이름을 누르면 그 친구가 첫 술래'; box.append(t); }
@@ -322,7 +324,7 @@ function pick(cx, cy) {   // 구멍 안에 친구가 진짜로 보이면 그 자
   return i >= 0 ? {i} : {far};
 }
 function tapAt(cx, cy) {
-  if (!W3 || P.s.ph !== 'seek') return; const r = $('#view').getBoundingClientRect(), q = pick(cx, cy), t = document.createElement('i'); t.className = 'tap'; t.textContent = '✋'; t.style.left = cx - r.left + 'px'; t.style.top = cy - r.top + 'px'; $('#view').append(t); setTimeout(() => t.remove(), 500);
+  if (!W3 || P.s.ph !== 'seek' || P.s.pz) return; const r = $('#view').getBoundingClientRect(), q = pick(cx, cy), t = document.createElement('i'); t.className = 'tap'; t.textContent = '✋'; t.style.left = cx - r.left + 'px'; t.style.top = cy - r.top + 'px'; $('#view').append(t); setTimeout(() => t.remove(), 500);
   if (q.i >= 0) tx({t:'touch', i:q.i}); else { P[q.far ? 'far' : 'empty'] = now(); paint(); setTimeout(paint, 1300); }
 }
 const tx = m => { if (P && P.net) P.net.send(m); };
@@ -350,13 +352,14 @@ function paint() {
   if (!P.s) return; const {ph, role, spot, score, left, sk, n} = P.s, on = role !== 'wait' && (ph === 'hide' || ph === 'seek' || ph === 'show'), hid = role === 'hide' && ph === 'hide', sees = role === 'seek' && ph === 'seek';
   $('#retryBtn').hidden = true; if ($('#view').hidden === on) $('#view').hidden = !on; $('#ctl').hidden = !(hid || sees); $('#joy').style.visibility = hid && spot >= 0 ? 'hidden' : ''; $('#act').hidden = !hid; $('#act').disabled = spot < 0 && P.near < 0; $('#act').textContent = spot >= 0 ? '나가기' : '숨기!';
   const T = P.tl !== undefined ? ' ' + P.tl : '';
-  if (ph === 'lobby') status('선생님을 기다려요', `${n}명 들어왔어요`);
+  if (P.s.pz) status('⏸ 잠깐 멈췄어요', '선생님을 봐요');
+  else if (ph === 'lobby') status('선생님을 기다려요', `${n}명 들어왔어요`);
   else if (ph === 'end') status(`⭐ ${score}점!`, 'TV를 봐요');
   else if (role === 'wait') status('다음 판부터 같이 해요', 'TV를 봐요');
-  else if (role === 'seek') status(ph === 'hide' ? '🥳 내가 술래! 기다려요' : ph === 'show' ? '수고했어요!' : now() - (P.empty || 0) < 1000 ? '어? 아무도 없네!' : now() - (P.far || 0) < 1300 ? '보인다! 조금만 더 가까이' : '친구가 보이면 톡!', ph === 'seek' ? `숨은 친구 ${left}명 · 화면을 밀면 둘러봐요` : ph === 'hide' ? `친구들이 숨는 중${T}` : '');
+  else if (role === 'seek') status(ph === 'hide' ? '🥳 내가 술래! 기다려요' : ph === 'show' ? '수고했어요!' : now() - (P.empty || 0) < 1000 ? '어? 아무도 없네!' : now() - (P.far || 0) < 1300 ? '보인다! 조금만 더 가까이' : '친구가 보이면 톡!', ph === 'seek' ? `⏰${T}초 · 숨은 친구 ${left}명` : ph === 'hide' ? `친구들이 숨는 중${T}` : '');
   else if (role === 'out') status('들켰다! 🙈', '이제 나도 고깔 쓰고 술래!');
   else if (ph === 'hide') status(spot >= 0 ? `쏙 숨었다!${T}` : `얼른 숨어요!${T}`, spot >= 0 ? '조용히 기다려요' : '반짝이는 곳으로 가서 "숨기!"');
-  else if (ph === 'seek') status(P.danger > 0 ? '🫣 온다…! 꼼짝 마!' : '🤫 쉿! 숨어 있어요', `술래는 ${sk} · 남은 친구 ${left}명`);
+  else if (ph === 'seek') status(P.danger > 0 ? '🫣 온다…! 꼼짝 마!' : '🤫 쉿! 숨어 있어요', `⏰${T}초만 버텨요 · 남은 친구 ${left}명`);
   else status('🎉 끝까지 안 들켰다! +3', `⭐ ${score}`);
 }
 /* ---------- 폰 3D ---------- */
@@ -375,7 +378,7 @@ function onWorld(m) {
 }
 function frame(dt) {
   if (!P.s || !W3) return; const {role, ph, spot, me, r} = P.s, c = World.R.camera, m = P.me, S = World.R.spots, t = now() / 1000, k = 1 - Math.exp(-12 * dt), walk = role === 'hide' && ph === 'hide' && spot < 0, seek = role === 'seek' && ph === 'seek';
-  if (walk) stride(m, P.jx, P.jz, RUN, dt); else if (seek) stride(m, P.jx, P.jz, WALK, dt);
+  if (P.s.pz) m.mv = false; else if (walk) stride(m, P.jx, P.jz, RUN, dt); else if (seek) stride(m, P.jx, P.jz, WALK, dt);
   const busy = new Set(); for (const b of W3.ob.values()) if (b.spot >= 0) busy.add(b.spot);
   for (const s of S) if (s.hint) s.hint.visible = false;
   for (const [o, b] of W3.ob) { b.x += (b.tx - b.x) * k; b.z += (b.tz - b.z) * k; b.a += Math.atan2(Math.sin(b.ta - b.a), Math.cos(b.ta - b.a)) * k; if (o === me && (walk || seek)) { b.x = m.x; b.z = m.z; b.a = m.a; b.f = m.mv ? 1 : 0; } placeKid(b.j, {spot:ph === 'show' ? -1 : b.spot, x:b.x, z:b.z, a:b.a, mv:b.f === 1, up:ph === 'show' && !b.cone && b.f !== 2}, t + o * .3); if (o === me && seek) b.j.g.visible = false; }
@@ -389,7 +392,7 @@ function frame(dt) {
   c.updateProjectionMatrix(); World.R.renderer.render(World.R.scene, c);
   const mk = role === 'seek' ? ph + r : ''; if (W3.mk !== mk) { W3.mk = mk; const q = $('#mask'), x = q.getContext('2d'); x.clearRect(0, 0, q.width, q.height); if (seek) cone(q, r); else if (role === 'seek' && ph === 'hide') { x.fillStyle = '#070403'; x.fillRect(0, 0, q.width, q.height); x.font = '64px sans-serif'; x.textAlign = 'center'; x.fillText('🙈', q.width / 2, q.height / 2); } }
   // 심장: 술래가 가까울수록 빨리, 세게
-  let dg = 0; if (role === 'hide' && ph === 'seek' && spot >= 0) { let d = 99; for (const q of W3.ob.values()) if (q.cone) d = Math.min(d, Math.hypot(q.x - S[spot].x, q.z - S[spot].z)); dg = clamp((NEAR + 2 - d) / (NEAR + 1), 0, 1); const was = P.danger > 0; P.danger = d < NEAR ? 1 : 0; if (P.danger && !was) P.grace = 1.4; if (was !== P.danger > 0) paint(); if (dg > 0 && (W3.hb -= dt) < 0) { W3.hb = 1.05 - dg * .68; W3.kick = 1; sfx.beat(dg); buzz(dg > .5 ? [50, 90, 70] : 35); } if (P.danger && !P.hold && (P.grace -= dt) < 0) { P.grace = 1.8; oops(); } } else P.danger = 0;
+  let dg = 0; if (role === 'hide' && ph === 'seek' && spot >= 0 && !P.s.pz) { let d = 99; for (const q of W3.ob.values()) if (q.cone) d = Math.min(d, Math.hypot(q.x - S[spot].x, q.z - S[spot].z)); dg = clamp((NEAR + 2 - d) / (NEAR + 1), 0, 1); const was = P.danger > 0; P.danger = d < NEAR ? 1 : 0; if (P.danger && !was) P.grace = 1.4; if (was !== P.danger > 0) paint(); if (dg > 0 && (W3.hb -= dt) < 0) { W3.hb = 1.05 - dg * .68; W3.kick = 1; sfx.beat(dg); buzz(dg > .5 ? [50, 90, 70] : 35); } if (P.danger && !P.hold && (P.grace -= dt) < 0) { P.grace = 1.8; oops(); } } else P.danger = 0;
   W3.kick = Math.max(0, W3.kick - dt * 2.6); $('#beat').style.opacity = dg * (.3 + W3.kick * .7); $('#hold').textContent = P.danger ? now() - (P.shake || 0) < 900 ? '부스럭! 😱' : P.hold ? '🤫 꼼짝 마…' : '👇 꾹 누르고 꼼짝 마!' : ''; 
 }
 document.addEventListener('gesturestart', e => e.preventDefault());
