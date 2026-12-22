@@ -76,19 +76,21 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--cyan);outline-o
 #joinBtn{width:100%;margin-top:18px;font-size:26px;min-height:64px}
 #joinMsg{text-align:center;margin-top:10px;min-height:24px;color:#ff8aa0}
 /* 폰: 놀이 */
-#play{display:flex;flex-direction:column;padding:12px 14px max(14px,env(safe-area-inset-bottom));gap:12px;transition:background .3s}
+#play{display:flex;flex-direction:column;padding:10px 12px max(12px,env(safe-area-inset-bottom));gap:8px;transition:background .3s}
+#view{flex:1;min-height:0;border-radius:18px;overflow:hidden;border:2px solid var(--line);position:relative}
+#view canvas{display:block}
 .top{display:flex;align-items:center;gap:10px}
 #meDot{width:46px;height:52px;flex:none;position:relative}
-#status{flex:1;background:var(--paper);border:2px solid var(--line);border-radius:18px;padding:10px 12px;font-size:clamp(20px,6vw,28px);line-height:1.15}
+#status{flex:1;background:var(--paper);border:2px solid var(--line);border-radius:18px;padding:8px 12px;font-size:clamp(18px,5vw,24px);line-height:1.15}
 #status small{display:block;font-size:15px;opacity:.75;margin-top:2px}
-#ctl{flex:1;display:flex;align-items:center;justify-content:space-around;gap:16px;min-height:0;touch-action:none}
-#joy{width:min(54vw,46vh,260px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#18214a 0,#0c1230 70%);border:3px solid var(--cyan);box-shadow:0 0 20px rgba(58,215,255,.35);position:relative;touch-action:none}
+#ctl{flex:none;display:flex;align-items:center;justify-content:space-around;gap:16px;min-height:0;touch-action:none}
+#joy{width:min(44vw,28vh,220px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#18214a 0,#0c1230 70%);border:3px solid var(--cyan);box-shadow:0 0 20px rgba(58,215,255,.35);position:relative;touch-action:none}
 #knob{position:absolute;left:50%;top:50%;width:40%;height:40%;margin:-20% 0 0 -20%;border-radius:50%;background:var(--cyan);box-shadow:0 0 18px var(--cyan);pointer-events:none}
-#bang{width:min(34vw,32vh,170px);aspect-ratio:1;border-radius:50%;background:var(--pink);color:#fff;font-size:clamp(30px,9vw,48px);box-shadow:0 8px 0 #a3203a,0 0 26px rgba(255,77,109,.6);position:relative;overflow:hidden;touch-action:none}
+#bang{width:min(30vw,20vh,150px);aspect-ratio:1;border-radius:50%;background:var(--pink);color:#fff;font-size:clamp(30px,9vw,48px);box-shadow:0 8px 0 #a3203a,0 0 26px rgba(255,77,109,.6);position:relative;overflow:hidden;touch-action:none}
 #bang:active,#bang.hit{transform:translateY(5px);box-shadow:0 3px 0 #a3203a}
 #bang.cool{filter:grayscale(.7) brightness(.7)}
-#heartBox{flex:1;display:grid;place-items:center}
-#heart{width:min(60vw,240px);aspect-ratio:1;border-radius:50%;background:#2a0f1c;border:4px solid var(--pink);font-size:min(28vw,110px);touch-action:manipulation}
+#heartBox{flex:none;display:grid;place-items:center}
+#heart{width:min(40vw,22vh,170px);aspect-ratio:1;border-radius:50%;background:#2a0f1c;border:4px solid var(--pink);font-size:min(18vw,10vh,80px);touch-action:manipulation}
 #heart:active{transform:scale(.92)}
 body.out #play{background:#120a14}
 body.win #play{background:#3a2a00}
@@ -149,6 +151,7 @@ body.win #play{background:#3a2a00}
 
 <section id="play" class="view" hidden>
   <div class="top"><div id="meDot"><div class="bean"></div><div class="visor"><i></i><i></i></div></div><div id="status">연결하는 중…</div></div>
+  <div id="view"></div>
   <div id="ctl" hidden><div id="joy"><div id="knob"></div></div><button id="bang" aria-label="밀기">쾅!</button></div>
   <div id="heartBox" hidden><button id="heart" aria-label="하트 보내기">❤️</button></div>
   <button class="btn" id="retryBtn" hidden>다시 연결하기</button>
@@ -286,11 +289,11 @@ function ringTex() {
   x.globalAlpha = 1; x.lineWidth = 10; x.strokeStyle = '#ff4d6d'; x.shadowColor = '#ff4d6d'; x.beginPath(); x.arc(m, m, m * .94, 0, 7); x.stroke();
   return new THREE.CanvasTexture(c);
 }
-function initScene() {
+function initScene(el, shadow) {
   const renderer = new THREE.WebGLRenderer({antialias:true});
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  $('#stage').appendChild(renderer.domElement);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, shadow ? 1.5 : 1.25));
+  renderer.shadowMap.enabled = shadow; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  el.appendChild(renderer.domElement);
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x05060f); scene.fog = new THREE.Fog(0x05060f, 70, 170);
   const camera = new THREE.PerspectiveCamera(45, 1, .5, 400);
   scene.add(new THREE.HemisphereLight(0xbfd8ff, 0x1a0a2a, .75));
@@ -308,7 +311,7 @@ function initScene() {
   const edgeMat = new THREE.MeshBasicMaterial({color:0xff4d6d});
   const glowMat = new THREE.MeshBasicMaterial({color:0xff4d6d, transparent:true, opacity:.22, side:THREE.DoubleSide, depthWrite:false, blending:THREE.AdditiveBlending});
   const underMat = new THREE.MeshBasicMaterial({color:0x2f6bff, transparent:true, opacity:.35, side:THREE.DoubleSide, depthWrite:false, blending:THREE.AdditiveBlending});
-  R = {renderer, scene, camera, sun, disc, edgeMat, glowMat, underMat, edge:null, glow:null, under:null, shownR:0, mats:{}, cam:{p:new THREE.Vector3(0, 20, 20), t:new THREE.Vector3()}};
+  R = {el, renderer, scene, camera, sun, disc, edgeMat, glowMat, underMat, edge:null, glow:null, under:null, shownR:0, mats:{}, cam:{p:new THREE.Vector3(0, 20, 20), t:new THREE.Vector3()}};
   addEventListener('resize', resize3d); resize3d();
 }
 function setRingSize(r) {   // 판은 늘이고, 테두리는 굵기가 그대로이게 다시 만들어요
@@ -320,7 +323,14 @@ function setRingSize(r) {   // 판은 늘이고, 테두리는 굵기가 그대�
   R.under = new THREE.Mesh(new THREE.RingGeometry(r * .55, r * .95, 96), R.underMat); R.under.rotation.x = Math.PI / 2; R.under.position.y = -.9;
   R.scene.add(R.edge, R.glow, R.under);
 }
-function resize3d() { const el = $('#stage'), w = el.clientWidth, h = el.clientHeight; R.renderer.setSize(w, h); R.camera.aspect = w / h; R.camera.updateProjectionMatrix();
+function startRing(r0, on) {   // 처음 링이 있던 자리의 흐린 선
+  if (R.startR !== r0) { R.startR = r0; if (R.start) R.scene.remove(R.start);
+    R.start = new THREE.Mesh(new THREE.RingGeometry(r0 - .08, r0 + .08, 128), new THREE.MeshBasicMaterial({color:0x3ad7ff, transparent:true, opacity:.35, side:THREE.DoubleSide, depthWrite:false}));
+    R.start.rotation.x = -Math.PI / 2; R.start.position.y = -.05; R.scene.add(R.start); }
+  R.start.visible = on;
+}
+function resize3d() { const el = R.el, w = el.clientWidth, h = el.clientHeight; if (!w || !h) return; R.renderer.setSize(w, h); R.camera.aspect = w / h; R.camera.updateProjectionMatrix();
+  if (el.id !== 'stage') return;
   const fx = $('#fx'), d = devicePixelRatio || 1; fx.width = fx.clientWidth * d; fx.height = fx.clientHeight * d; }
 const SPH = new THREE.SphereGeometry(1, 20, 16);
 const phong = c => R.mats[c] || (R.mats[c] = new THREE.MeshPhongMaterial({color:c, shininess:80, specular:0x666666}));
@@ -359,7 +369,7 @@ function makeCrown() {
 /* =================== 선생님 화면 =================== */
 let H = null;
 function startHost() {
-  show('host'); initAudio(); initScene();
+  show('host'); initAudio(); initScene($('#stage'), true);
   const code = String(Math.floor(1000 + Math.random() * 9000));
   H = {players:new Map(), byConn:new Map(), order:0, phase:'lobby', timers:[], t:0, R:8, R0:8, botN:0, code, fx:[], scale:1, focus:null, duel:false, round:0};
   setRingSize(8);
@@ -380,6 +390,7 @@ function startHost() {
   const loop = () => { const tn = now(), dt = Math.min(.05, (tn - last) / 1000); last = tn; update(dt * H.scale, dt); render3d(dt); drawFx(dt); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   setInterval(syncAll, 1000);
+  setInterval(sendWorld, 100);
 }
 const list = () => [...H.players.values()].sort((a, b) => a.order - b.order);
 const aliveList = () => list().filter(p => p.alive);
@@ -420,7 +431,17 @@ function onLeave(cid) {
 }
 function kick(pid) { const p = H.players.get(pid); if (!p) return; if (p.conn) { H.net.send(p.conn, {t:'kick'}); H.net.close(p.conn); } dropPlayer(p); renderLobby(); renderCtrl(); }
 function send(p, m) { if (p.conn) H.net.send(p.conn, m); }
-function sync(p) { if (p.bot || !p.conn) return; send(p, {t:'s', ph:H.phase, alive:p.alive, left:aliveList().length, total:H.players.size, wins:p.wins, won:H.phase === 'win' && H.winner === p, color:p.color}); }
+function sync(p) { if (p.bot || !p.conn) return; send(p, {t:'s', me:p.order, ph:H.phase, alive:p.alive, left:aliveList().length, total:H.players.size, wins:p.wins, won:H.phase === 'win' && H.winner === p, color:p.color}); }
+function roster() { return list().map(p => [p.order, p.name, p.color]); }
+function sendWorld() {
+  const humans = list().filter(p => p.conn); if (!humans.length) return;
+  const a = [];
+  for (const p of H.players.values()) if (p.mesh.visible && p.y > -30) a.push(p.order, Math.round(p.x * 100), Math.round(p.z * 100), Math.round(p.y * 100), Math.round(Math.atan2(p.fx, p.fz) * 100), (p.alive || H.phase === 'lobby' ? 1 : 0) | (p.dash > 0 ? 2 : 0) | (p.knock > 0 && p.alive ? 4 : 0));
+  const key = list().map(p => p.order + p.name + p.color).join('|'), m = {t:'w', R:Math.round(H.R * 100), R0:Math.round(H.R0 * 100), ph:H.phase, a};
+  if (key !== H.rosterKey) { H.rosterKey = key; H.rosterT = 0; }
+  if (H.rosterT++ % 20 === 0) m.ro = roster();   // 이름·색은 바뀔 때와 2초마다만
+  for (const p of humans) send(p, m);
+}
 function syncAll() { if (H) for (const p of H.players.values()) sync(p); }
 function setBanner(text, cls) { const b = $('#banner'); b.className = cls || ''; b.textContent = text; void b.offsetWidth; if (text) b.classList.add('pop'); }
 function setPhase(ph) { H.phase = ph; H.timers.forEach(clearTimeout); H.timers = []; renderCtrl(); syncAll(); }
@@ -437,7 +458,7 @@ function startGame() {
   if (ps.length < 2) { setBanner('두 명 이상 있어야 해요', 'cyan'); return; }
   for (const p of list()) if (!p.online && !p.bot) dropPlayer(p);
   H.round++; H.R = H.R0 = ringSizeFor(ps.length); H.t = 0; H.duel = false; H.winner = null; H.focus = null; H.scale = 1; H.crown.visible = false; H.lastOut = null;
-  const r = H.R * .72;
+  const r = H.R * .55;   // 가장자리에서 시작하면 첫 쾅에 바로 떨어져서 안쪽에서 시작
   ps.forEach((p, i) => { const a = i / ps.length * Math.PI * 2; Object.assign(p, {alive:true, x:Math.sin(a) * r, z:Math.cos(a) * r, y:0, vx:0, vz:0, vy:0, ix:0, iz:0, dash:0, cd:0, knock:0}); p.fx = -Math.sin(a); p.fz = -Math.cos(a); p.mesh.visible = true; p.mesh.rotation.set(0, 0, 0); p.mesh.scale.setScalar(1); });
   $('#left').hidden = false;
   setPhase('count');
@@ -533,7 +554,7 @@ function update(dt, rdt) {
     const a = alive[i], b = alive[j]; let nx = b.x - a.x, nz = b.z - a.z; const d = Math.hypot(nx, nz);
     if (d >= BR * 2 || d < 1e-6) continue; nx /= d; nz /= d;
     const ov = (BR * 2 - d) / 2; a.x -= nx * ov; a.z -= nz * ov; b.x += nx * ov; b.z += nz * ov;
-    const hit = (s, t, sx, sz) => { t.vx = sx * 8.5; t.vz = sz * 8.5; t.knock = .55; t.dash = 0; s.vx *= .25; s.vz *= .25; s.dash = 0; sfx.boing(); boom(t); if (t.conn) send(t, {t:'hit'}); };
+    const hit = (s, t, sx, sz) => { t.vx = sx * 7.5; t.vz = sz * 7.5; t.knock = .55; t.dash = 0; s.vx *= .25; s.vz *= .25; s.dash = 0; sfx.boing(); boom(t); if (t.conn) send(t, {t:'hit'}); };
     if (a.dash > 0 && b.dash <= 0) hit(a, b, nx, nz);
     else if (b.dash > 0 && a.dash <= 0) hit(b, a, -nx, -nz);
     else {
@@ -580,10 +601,7 @@ function render3d(dt) {
   const want = V2.set(tgt.x, tgt.y + dist * .72, tgt.z + dist * .78), k = 1 - Math.exp(-2.5 * dt);
   R.cam.p.lerp(want, k); R.cam.t.lerp(tgt, k);
   R.camera.position.copy(R.cam.p); R.camera.lookAt(R.cam.t);
-  if (R.startR !== H.R0) { R.startR = H.R0; if (R.start) R.scene.remove(R.start);
-    R.start = new THREE.Mesh(new THREE.RingGeometry(H.R0 - .08, H.R0 + .08, 128), new THREE.MeshBasicMaterial({color:0x3ad7ff, transparent:true, opacity:.35, side:THREE.DoubleSide, depthWrite:false}));
-    R.start.rotation.x = -Math.PI / 2; R.start.position.y = -.05; R.scene.add(R.start); }
-  R.start.visible = H.phase !== 'lobby' && H.R < H.R0 - .2;
+  startRing(H.R0, H.phase !== 'lobby' && H.R < H.R0 - .2);
   R.edgeMat.color.setHSL(.97, 1, .6 + Math.sin(H.t * 6) * .08 * (H.phase === 'fight' ? 1 : 0));
   R.renderer.render(R.scene, R.camera);
 }
@@ -652,6 +670,69 @@ function pushInput(force) {
   const x = Math.round(P.x * 20) / 20, z = Math.round(P.z * 20) / 20, tn = now();
   if (force || x !== P.sx || z !== P.sz || (tn - P.last > 400 && (x || z))) { P.sx = x; P.sz = z; P.last = tn; send2({t:'in', x, z}); }
 }
+/* ---------- 폰 3D 화면: 내 로봇을 따라가요 ---------- */
+let V3 = null;
+function startView() {
+  if (V3) return;
+  initScene($('#view'), false);
+  V3 = {bots:new Map(), info:new Map(), w:null, me:-1, arrow:null, mark:null, cp:new THREE.Vector3(0, 14, 14), ct:new THREE.Vector3()};
+  const am = new THREE.MeshBasicMaterial({color:0xffe066});
+  V3.arrow = new THREE.Mesh(new THREE.ConeGeometry(.28, .5, 4), am); V3.arrow.rotation.x = Math.PI; R.scene.add(V3.arrow); V3.arrow.visible = false;
+  V3.mark = new THREE.Mesh(new THREE.RingGeometry(.62, .8, 40), new THREE.MeshBasicMaterial({color:0xffe066, transparent:true, opacity:.9, side:THREE.DoubleSide, depthWrite:false}));
+  V3.mark.rotation.x = -Math.PI / 2; R.scene.add(V3.mark); V3.mark.visible = false;
+  new ResizeObserver(resize3d).observe($('#view'));
+  let last = now();
+  const loop = () => { const tn = now(), dt = Math.min(.05, (tn - last) / 1000); last = tn; viewFrame(dt); requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+}
+function viewBot(o) {
+  let b = V3.bots.get(o);
+  const inf = V3.info.get(o) || ['친구', COLORS[0]], key = inf.join('|');
+  if (b && b.key === key) return b;
+  if (b) R.scene.remove(b.g);
+  const nb = makeBot(inf[1]); b = {g:nb.g, body:nb.body, key, x:0, z:0, y:0, a:0, tx:0, tz:0, ty:0, ta:0, f:0, hop:Math.random() * 6, seen:0, fresh:true};
+  b.label = nameSprite(o === V3.me ? '나' : inf[0]); b.label.position.y = 2.05; b.g.add(b.label); R.scene.add(b.g); V3.bots.set(o, b); return b;
+}
+function onWorld(m) {
+  startView();
+  if (m.ro) { V3.info = new Map(m.ro.map(r => [r[0], [r[1], r[2]]])); }
+  V3.w = m; const seen = new Set();
+  for (let i = 0; i < m.a.length; i += 6) {
+    const o = m.a[i], b = viewBot(o); seen.add(o);
+    b.tx = m.a[i + 1] / 100; b.tz = m.a[i + 2] / 100; b.ty = m.a[i + 3] / 100; b.ta = m.a[i + 4] / 100; b.f = m.a[i + 5];
+    if (b.fresh) { b.x = b.tx; b.z = b.tz; b.y = b.ty; b.a = b.ta; b.fresh = false; }
+  }
+  for (const [o, b] of V3.bots) if (!seen.has(o)) { R.scene.remove(b.g); V3.bots.delete(o); }
+}
+function viewFrame(dt) {
+  const w = V3.w; if (!w || $('#play').hidden) return;
+  const k = 1 - Math.exp(-14 * dt), r = w.R / 100, r0 = w.R0 / 100;
+  setRingSize(r); startRing(r0, w.ph !== 'lobby' && r < r0 - .2);
+  let me = null;
+  for (const [o, b] of V3.bots) {
+    b.x += (b.tx - b.x) * k; b.z += (b.tz - b.z) * k; b.y += (b.ty - b.y) * k;
+    let da = b.ta - b.a; da = Math.atan2(Math.sin(da), Math.cos(da)); b.a += da * k;
+    b.hop += dt * 9;
+    const up = b.f & 1, air = up ? Math.abs(Math.sin(b.hop)) * .38 : 0;
+    b.g.position.set(b.x, b.y + air, b.z);
+    if (up) { b.g.rotation.set(0, b.a, 0); const sq = air < .05 ? .82 : 1 + air * .15; b.body.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq)); b.body.rotation.x = b.f & 2 ? .5 : b.f & 4 ? -.35 : 0; }
+    else { b.g.rotation.x += dt * 5; b.g.rotation.z += dt * 3; }
+    b.label.visible = !!up;
+    if (o === V3.me) me = b;
+  }
+  const alive = me && (me.f & 1);
+  V3.arrow.visible = V3.mark.visible = !!alive;
+  if (alive) {
+    V3.arrow.position.set(me.x, me.g.position.y + 2.75 + Math.sin(now() / 180) * .12, me.z); V3.arrow.rotation.y += dt * 3;
+    V3.mark.position.set(me.x, .03, me.z);
+  }
+  // 살아 있으면 내 로봇 뒤 위에서 따라가고, 떨어지면 링 전체를 봐요 (방향은 TV와 같아서 조이스틱 위 = 화면 위)
+  const tgt = alive ? new THREE.Vector3(me.x, .5, me.z) : new THREE.Vector3(0, 0, 0), dist = alive ? (R.camera.aspect < .8 ? 13 : 10) : Math.max(r0, 6) * 2.3 + 4;
+  const kk = 1 - Math.exp(-4 * dt);
+  V3.cp.lerp(new THREE.Vector3(tgt.x, tgt.y + dist * .72, tgt.z + dist * .78), kk); V3.ct.lerp(tgt, kk);
+  R.camera.position.copy(V3.cp); R.camera.lookAt(V3.ct);
+  R.renderer.render(R.scene, R.camera);
+}
 function connect() {
   show('play'); setStatus('연결하는 중…', ''); $('#retryBtn').hidden = true;
   if (P.net) P.net.close();
@@ -673,7 +754,10 @@ function onState(m) {
   if (m.t === 'full') { lost('방이 꽉 찼어요.'); return; }
   if (m.t === 'hit') { buzz(120); return; }
   if (m.t === 'fall') { buzz([300, 80, 300]); return; }
+  if (m.t === 'w') { onWorld(m); return; }
   if (m.t !== 's') return;
+  if (V3 && m.me !== V3.me) { V3.me = m.me; for (const b of V3.bots.values()) R.scene.remove(b.g); V3.bots.clear(); }
+  else if (!V3) { startView(); V3.me = m.me; }
   const ph = m.ph, playing = ph === 'count' || ph === 'fight' || ph === 'slow' || ph === 'win';
   $('#retryBtn').hidden = true; if (m.color) paintBot($('#meDot'), m.color);
   $('#ctl').hidden = !(playing && m.alive && ph !== 'win');
@@ -687,7 +771,7 @@ function onState(m) {
   else if (m.won) setStatus('👑 내가 우승!', '끝까지 살아남았어요!');
   else if (!m.alive) setStatus(ph === 'win' ? '이번 판 끝!' : '떨어졌어요 💫', '❤️를 눌러 친구를 응원해요');
   else if (ph === 'count') setStatus('곧 시작해요!', 'TV를 봐요');
-  else setStatus(`살아남았어요! 남은 친구 ${m.left}명`, '왼쪽으로 움직이고, 쾅!으로 밀어요');
+  else setStatus(`살아남았어요! 남은 친구 ${m.left}명`, '노란 화살표가 나예요');
 }
 document.addEventListener('gesturestart', e => e.preventDefault());
 
