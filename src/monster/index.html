@@ -491,12 +491,14 @@ const toW = (x, z) => { const s = -z, d = CXd(s), l = Math.hypot(1, d); return [
 function put(m, x, y, z, ry = 0) { const [wx, wz] = toW(x, z); m.position.set(wx, y, wz); m.rotation.y = HEAD(z) + ry; return m; }
 // 판마다: 새 장애물 하나씩, 괴물은 빠르게, 숨을 곳·종·숨는 시간은 적게
 // v 괴물 빠르기, warn 숨는 시간, gap 장애물 사이, mod 숨을 곳 띄엄띄엄, both 양쪽에 다
-const LVS = [ // v 괴물 빠르기, near 뒤에 붙는 거리, pack 뒤에서 몇 번째 아이를 쫓나, trip 넘어져 있는 시간, few 비워 두는 자리
-  {v:3.6, near:6.4, pack:.2, trip:.5, few:.7, warn:4.6, gap:12, mod:1, both:1, bells:4, kinds:['box', 'puddle']},
-  {v:4.0, near:5.8, pack:.28, trip:.6, few:.6, warn:4.2, gap:10.5, mod:1, both:1, bells:4, kinds:['box', 'puddle', 'barrel']},
-  {v:4.4, near:5.2, pack:.34, trip:.75, few:.5, warn:3.8, gap:9.5, mod:1, both:1, bells:3, kinds:['puddle', 'box', 'barrel', 'hand']},
-  {v:4.7, near:4.8, pack:.38, trip:.85, few:.45, warn:3.6, gap:9, mod:2, both:1, bells:3, kinds:['box', 'barrel', 'hand', 'web']},
-  {v:5.0, near:4.4, pack:.44, trip:.95, few:.4, warn:3.4, gap:8.5, mod:2, both:1, bells:3, kinds:['box', 'barrel', 'hand', 'web', 'wall']}
+// v 괴물 빠르기, near 뒤에 붙는 거리, pack 뒤에서 몇 번째 아이를 쫓나, trip 넘어져 있는 시간, few 비워 두는 자리, from 첫 장애물,
+// grab 저절로 숨는 거리, sniff 혀를 내미는 시간, free 종이 없어도 저절로 퉤 하는 시간(0은 안 함), again 모두 잡혔을 때 다시 나오는 횟수
+const LVS = [
+  {v:2.4, near:9, pack:0, trip:.35, few:.82, from:26, grab:6, sniff:1, free:5, again:99, warn:6, gap:14, mod:1, both:1, bells:4, kinds:['box']},
+  {v:3.4, near:7.5, pack:.1, trip:.45, few:.72, from:20, grab:5, sniff:2.5, free:10, again:99, warn:5, gap:12, mod:1, both:1, bells:4, kinds:['box', 'puddle']},
+  {v:4, near:6.4, pack:.2, trip:.55, few:.62, from:16, grab:4.5, sniff:5, free:0, again:4, warn:4.4, gap:10.5, mod:1, both:1, bells:4, kinds:['box', 'puddle', 'barrel']},
+  {v:4.4, near:5.6, pack:.3, trip:.7, few:.52, from:16, grab:4, sniff:7, free:0, again:3, warn:4, gap:9.5, mod:1, both:1, bells:3, kinds:['puddle', 'box', 'barrel', 'hand']},
+  {v:4.8, near:4.7, pack:.42, trip:.85, few:.45, from:16, grab:4, sniff:7, free:0, again:2, warn:3.6, gap:9, mod:2, both:1, bells:3, kinds:['box', 'barrel', 'hand', 'web', 'wall']}
 ];
 const LV = r => LVS[clamp(r, 1, ROUNDS) - 1];
 
@@ -606,7 +608,7 @@ function renderCtrl() {
 
 /* ---------- 흐름: 대기 → 3·2·1 → 도망 → 마무리 → 결과 ---------- */
 const big = t => { const e = $('#bigTxt'); e.hidden = !t; e.textContent = t || ''; e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); };
-function startRace() {
+function startRace() { H.again = LV(H.round).again; H.belT = 0;
   if (!H.players.size || H.phase !== 'lobby') return; initAudio();
   for (const p of [...H.players.values()]) if (!p.online) removePlayer(p.pid);
   if (!H.players.size) return;
@@ -678,7 +680,7 @@ function moveKid(p, dt) {
   if (p.wantJump > 0) { if (ground && p.stun <= 0) { p.vy = JUMP * (slow < .6 ? .8 : 1); p.wantJump = 0; } else p.wantJump -= dt; }
   p.vy -= GRAV * dt; p.y += p.vy * dt; if (p.y < 0) { p.y = 0; p.vy = 0; }
   p.x = clamp(p.x + p.vx * dt, -W + PR, W - PR); p.z = Math.min(p.z + p.vz * dt, H.mz - 1.5); p.imm -= dt;
-  p.hide = false; if (hiding()) { const s = nearSpot(p), d = far2(s, p); if (d < 4) { p.hide = d < 2.2; if (d > .9) { const k = Math.min(1, dt * 9 / d); p.x += (s.x - p.x) * k; p.z += (s.z - p.z) * k; } p.vx = p.vz = 0; } } // 숨을 곳 근처에만 가면 쏙
+  p.hide = false; if (hiding()) { const s = nearSpot(p), d = far2(s, p); if (d < LV(H.round).grab) { p.hide = d < 2.2; if (d > .9) { const k = Math.min(1, dt * 9 / d); p.x += (s.x - p.x) * k; p.z += (s.z - p.z) * k; } p.vx = p.vz = 0; } } // 숨을 곳 근처에만 가면 쏙
   if (!p.hide) hitObstacles(p, ground);
   if (H.inBelly && H.mst !== 'spit') for (const b of H.bells) if (!b.used && Math.hypot(b.x - p.x, b.z - p.z) < 1.5) { ring(b, p); break; }
   if (p.z <= -LEN) { p.fin = 1; p.finI = H.fin.length; p.hide = false; H.fin.push(p); sfx.fin(); sync(p); }
@@ -692,13 +694,16 @@ function moveMonster(dt) {
     else if (s !== 'happy') mset('happy');
     H.end -= dt; if (H.end <= 0) endRace(); return; }
   if (H.phase !== 'run') return;
-  if (!f.length && !H.lickP && ![...H.players.values()].some(p => p.lick)) { H.phase = 'finale'; mset('chase'); H.end = H.fin.length ? 6 + Math.max(0, H.mz + LEN) / 11 : 3.5; H.shut = !!H.fin.length; if (H.shut) sfx.slam(); bgmOff(); renderCtrl(); syncAll(); return; }
+  // 저절로 퉤: 처음 두 판은 기다리면, 그 뒤 판은 모두 잡혔을 때 몇 번까지 (혼자 해도 바로 끝나지 않아요)
+  H.belT = H.inBelly ? (H.belT || 0) + dt : 0; const all = !f.length && H.inBelly && H.again > 0;
+  if (s === 'chase' && !H.lickP && (all && H.belT > 2.5 || L.free && H.belT > L.free)) { if (all) H.again--; spitAll(); return; }
+  if (!all && !f.length && !H.lickP && ![...H.players.values()].some(p => p.lick)) { H.phase = 'finale'; mset('chase'); H.end = H.fin.length ? 6 + Math.max(0, H.mz + LEN) / 11 : 3.5; H.shut = !!H.fin.length; if (H.shut) sfx.slam(); bgmOff(); renderCtrl(); syncAll(); return; }
   if (s === 'roar') { if (H.mu > 1.1) mset('chase'); return; }
   if (s === 'ache') { if (H.mu > 1.9) mset('chase'); return; }
   if (s === 'spit') { if (H.mu > 2.2) mset('chase'); return; }
   if (s === 'chomp') { if (H.mu > .95) mset('chase'); return; }
   if (s === 'warn') { const q = f.reduce((a, p) => Math.max(a, p.z), -LEN); if (H.mz - q > 6) H.mz -= dt * 2.6; // 킁킁거리며 살금살금 다가와요
-    if (H.mu > L.warn) { mset('sniff'); H.sniffEnd = 7; } return; }
+    if (H.mu > L.warn) { mset('sniff'); H.sniffEnd = L.sniff; } return; }
   // 혀: 쭉 뻗어 철썩 붙이고(둘레 친구까지) 입으로
   if (H.lickP) { const p = H.lickP; if (s === 'lick') H.sniffEnd -= dt;
       if (H.mu > .2 && !p.lick) H.lickL = [p, ...f.filter(q => q !== p && !q.fly && !q.hide && Math.hypot(q.x - p.x, q.z - p.z) < 2).slice(0, 3)], H.lickL.forEach(q => { q.lick = true; q.lx = q.x; q.lz = q.z; });
@@ -815,9 +820,9 @@ const LANES = [...Array(11)].map((_, i) => (i - 5) * 1.74);
 function buildCourse() {
   rr = seeded(H.seed); if (H.course) H.S.remove(H.course); H.course = new THREE.Group(); H.S.add(H.course); H.obs = []; H.spots = []; H.bells = [];
   const L = LV(H.round), C = H.course, wood = MAT('#b07a48'), woodD = MAT('#7a4e2c'), bushM = MAT('#3f9a4a', {roughness:.9}), bushL = MAT('#5aba5a', {roughness:.9}), stone = MAT('#a09ab8', {roughness:.95, flatShading:true}), gold = MAT('#ffc830', {metalness:.3, roughness:.3, emissive:lin('#a06800'), emissiveIntensity:.35}), skinM = MAT('#8ac070'), web = new THREE.MeshBasicMaterial({map:webTex(), transparent:true, depthWrite:false});
-  const n = Math.floor((LEN - 28) / L.gap), bellAt = [...Array(L.bells)].map((_, i) => Math.round((i + .7) * n / L.bells));
+  const n = Math.floor((LEN - 12 - L.from) / L.gap), bellAt = [...Array(L.bells)].map((_, i) => Math.round((i + .7) * n / L.bells));
   for (let i = 0; i < n; i++) {
-    const z = -16 - i * L.gap, type = L.kinds[(L.kinds.length - 1 - i % L.kinds.length)], o = {type, z, bits:[]}, g = new THREE.Group(); C.add(g); o.g = g;
+    const z = -L.from - i * L.gap, type = L.kinds[(L.kinds.length - 1 - i % L.kinds.length)], o = {type, z, bits:[]}, g = new THREE.Group(); C.add(g); o.g = g;
     if (type === 'box') { const skip = Math.floor(rr(0, 11)); LANES.forEach((x, k) => { if (rr(0, 1) < L.few || k === skip) return; o.bits.push(x); const b = put(new THREE.Group(), x, 0, z, rr(-.12, .12)), m = mesh(BOX, wood, 0, .42, 0, 1.4, .84, 1.1); m.castShadow = true; b.add(m); for (const y of [.12, .72]) b.add(mesh(BOX, woodD, 0, y, 0, 1.46, .12, 1.16)); const x2 = mesh(BOX, woodD, 0, .42, 0, 1.44, .12, 1.14); x2.rotation.z = .5; b.add(x2); g.add(b); }); }
     if (type === 'puddle') for (const [a, b] of [[-W + 1.8, -4.5], [-2, 2], [4.5, W - 1.8]]) { const x = rr(a, b), dz = rr(-1.4, 1.4); o.bits.push([x, z + dz]); g.add(put(mesh(new THREE.CircleGeometry(1.5, 26).rotateX(-Math.PI / 2), MAT('#4ac8ff', {roughness:.05, emissive:lin('#1a6ab0'), emissiveIntensity:.55}), 0, 0, 0, 1.15, 1, .9), x, .03, z + dz)); }
     if (type === 'barrel') { o.outer = live(new THREE.Group()); o.inner = new THREE.Group(); const m = mesh(CYL, wood, 0, 0, 0, .5, W * 2 - .4, .5); m.rotation.z = Math.PI / 2; m.castShadow = true; o.inner.add(m); for (let x = -9; x <= 9; x += 3) { const h = mesh(new THREE.TorusGeometry(.51, .06, 6, 18), woodD, x, 0, 0); h.rotation.y = Math.PI / 2; o.inner.add(h); } for (const [y, zz] of [[.5, 0], [-.5, 0], [0, .5], [0, -.5]]) o.inner.add(mesh(BOX, woodD, 0, y, zz, W * 2 - .4, .05, .05)); o.outer.add(o.inner); g.add(o.outer); }
