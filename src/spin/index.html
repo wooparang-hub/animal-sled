@@ -415,12 +415,12 @@ function buildCourse() {
     g.position.z = z;
     if (type === 'water' || type === 'tiles') {
       // 물웅덩이: 돌다리(water) 또는 밟으면 사라지는 얼음 발판(tiles)
-      const half = type === 'water' ? 2.4 : 3, wm = new THREE.Mesh(new THREE.PlaneGeometry(W * 2, half * 2), H.waterM); wm.rotation.x = -Math.PI / 2; wm.position.y = .02; g.add(wm);
+      const half = type === 'water' ? 1.8 : 3, wm = new THREE.Mesh(new THREE.PlaneGeometry(W * 2, half * 2), H.waterM); wm.rotation.x = -Math.PI / 2; wm.position.y = .02; g.add(wm);
       const o = {type, g, z, x:0, half};
       if (type === 'water') {
         o.stones = [];
-        for (const [dz, xs] of [[1.2, [-5, -1.7, 1.7, 5]], [-1.2, [-3.4, 0, 3.4]]]) for (const x0 of xs) {
-          const x = x0 + rr(-.5, .5), m = new THREE.Mesh(new THREE.CylinderGeometry(.85, .95, .3, 16), MAT('#9aa3ad', {roughness:.9})); m.position.set(x, -.08, dz); m.receiveShadow = true; g.add(m);
+        for (const [dz, xs] of [[0, [-5.6, -2.8, 0, 2.8, 5.6]]]) for (const x0 of xs) {
+          const x = x0 + rr(-.2, .2), m = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.25, .3, 18), MAT('#9aa3ad', {roughness:.9})); m.position.set(x, -.08, dz); m.receiveShadow = true; g.add(m);
           o.stones.push({x, z:z + dz});
         }
       } else {
@@ -677,7 +677,9 @@ function update(dt) {
       if (o.type === 'water' || o.type === 'tiles' || o.type === 'belt') {
         if (!ground || Math.abs(dz) > o.half) continue;
         if (o.type === 'belt') { p.z += BELT * dt; continue; }
-        if (o.type === 'water') { if (!o.stones.some(s => Math.hypot(p.x - s.x, p.z - s.z) < .85)) { dunk(p, o); break; } continue; }
+        if (o.type === 'water') { // 돌 위면 괜찮고, 물에 0.25초 넘게 있어야 풍덩 (한 발 정도는 봐줘요)
+          if (o.stones.some(s => Math.hypot(p.x - s.x, p.z - s.z) < 1.4)) { p.wet = 0; continue; }
+          p.wet = (p.wet || 0) + dt; if (p.wet > .25) { p.wet = 0; dunk(p, o); break; } continue; }
         const t = o.tiles[clamp(Math.floor((dz + o.half) / 2), 0, 2) * 4 + clamp(Math.floor((p.x + W) / 3.5), 0, 3)];
         if (t.st === 2) { dunk(p, o); break; }
         if (t.st === 0) { t.st = 1; t.t = .7; }
