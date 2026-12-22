@@ -487,6 +487,12 @@ function buildWorld(cv, phone) {
     for (let i = 0; i < 4; i++) { x.beginPath(); for (let k = 0; k <= 128; k += 8) x.lineTo(k, 16 + i * 32 + Math.sin(k / 10 + i) * 5); x.stroke(); } }, [3, 1]);
   H.waterM = new THREE.MeshStandardMaterial({map:H.waterTex, roughness:.15, metalness:.1, emissive:0x0a4a5a, emissiveIntensity:.35});
   H.barkTex = barkTex(); H.fx = [];
+  // 팔랑팔랑 나비 (길가 꽃 위를 날아다녀요)
+  H.bfly = []; const wingG = new THREE.CircleGeometry(.22, 8);
+  for (let z = z0 - 4; z > z1; z -= rnd(5, 9)) { const b = new THREE.Group(), wm = new THREE.MeshBasicMaterial({color:new THREE.Color(['#ff6ad0', '#4ac8ff', '#ffd34a', '#ff8a2a', '#b06aff'][H.bfly.length % 5]).convertSRGBToLinear(), side:THREE.DoubleSide});
+    const ws = [-1, 1].map(s => { const w = new THREE.Mesh(wingG, wm); w.geometry = wingG; w.position.x = s * .2; w.rotation.x = -Math.PI / 2; w.scale.set(1, 1.3, 1); const p = new THREE.Group(); p.add(w); b.add(p); return p; });
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .3, 5), new THREE.MeshBasicMaterial({color:0x222222})); body.rotation.x = Math.PI / 2; b.add(body);
+    S.add(b); H.bfly.push({b, ws, x:(Math.random() < .5 ? -1 : 1) * rnd(W - 1, W + 2), z, ph:rnd(0, 9)}); }
   addEventListener('resize', resize); resize();
 }
 function resize() { if (!H || !H.R) return; const c = H.R.domElement, w = c.clientWidth, h = c.clientHeight; H.R.setSize(w, h, false); H.cam.aspect = w / h; H.cam.updateProjectionMatrix(); }
@@ -508,20 +514,73 @@ function makeCroc() {
   for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(.2, 10, 8), white); e.position.set(s * .42, .35, 1.3); g.add(e); const p = new THREE.Mesh(new THREE.SphereGeometry(.1, 8, 6), black); p.position.set(s * .42, .42, 1.45); g.add(p); }
   return {g, top};
 }
+// 원숭이 (꼬리 말고 나뭇가지에 앉아 바나나를 던져요)
 function makeMonkey() {
-  const g = new THREE.Group(), fur = MAT('#7a4a22'), face = MAT('#e8c090'), black = new THREE.MeshBasicMaterial({color:0x111111});
-  const b = new THREE.Mesh(new THREE.SphereGeometry(.55, 14, 10), fur); b.scale.set(1, 1.2, 1); g.add(b);
-  const h = new THREE.Mesh(new THREE.SphereGeometry(.42, 14, 10), fur); h.position.y = .85; g.add(h);
-  const f = new THREE.Mesh(new THREE.SphereGeometry(.3, 12, 8), face); f.scale.set(1, .85, .6); f.position.set(0, .8, .25); g.add(f);
-  for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(.18, 10, 8), face); e.position.set(s * .42, .92, 0); g.add(e);
-    const p = new THREE.Mesh(new THREE.SphereGeometry(.05, 6, 4), black); p.position.set(s * .1, .9, .42); g.add(p); }
-  const arm = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, .8, 6), fur); arm.position.set(.5, .6, 0); arm.rotation.z = -.6; g.add(arm);
-  const ban = new THREE.Mesh(new THREE.TorusGeometry(.22, .07, 6, 10, 2.4), MAT('#ffd83a')); ban.position.set(.8, 1, 0); g.add(ban);
-  return g;
+  const g = new THREE.Group(), fur = MAT('#7a4a22', {roughness:.8}), furD = MAT('#5a3416', {roughness:.8}), face = MAT('#f0c898', {roughness:.6}), pink = MAT('#e89a8a'), black = new THREE.MeshBasicMaterial({color:0x111111}), white = MAT('#ffffff', {roughness:.2});
+  const S = new THREE.SphereGeometry(1, 14, 10);
+  const add = (geo, mat, x, y, z, sx, sy, sz, par = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy ?? sx, sz ?? sx); m.castShadow = true; par.add(m); return m; };
+  add(S, fur, 0, 0, 0, .5, .58, .45);                       // 몸
+  add(S, face, 0, -.05, .3, .32, .4, .2);                   // 배
+  const head = new THREE.Group(); head.position.y = .78; g.add(head);
+  add(S, fur, 0, 0, 0, .42, .4, .4, head);
+  add(S, face, -.12, .05, .3, .17, .2, .12, head); add(S, face, .12, .05, .3, .17, .2, .12, head); // 하트 얼굴
+  add(S, face, 0, -.12, .34, .22, .14, .14, head);         // 주둥이
+  add(new THREE.TorusGeometry(.08, .018, 6, 12, Math.PI), black, 0, -.13, .47, 1, 1, 1, head).rotation.z = Math.PI; // 웃는 입
+  for (const s of [-1, 1]) {
+    add(S, white, s * .12, .07, .4, .065, .075, .03, head); add(S, black, s * .12, .07, .42, .035, .045, .02, head); add(S, white, s * .11 + .015, .09, .435, .012, .012, .01, head); // 눈과 반짝
+    add(S, black, s * .04, -.08, .48, .015, .012, .01, head);   // 콧구멍
+    add(S, fur, s * .42, .04, 0, .14, .16, .06, head); add(S, pink, s * .43, .04, .03, .08, .1, .03, head); // 귀
+    add(S, furD, s * .12, .2, .37, .1, .025, .03, head);     // 눈썹
+  }
+  for (let k = 0; k < 3; k++) add(new THREE.ConeGeometry(.04, .14, 5), furD, (k - 1) * .06, .4, -.02, 1, 1, 1, head).rotation.z = (k - 1) * .4; // 정수리 털
+  // 다리: 나뭇가지 밑으로 대롱대롱
+  for (const s of [-1, 1]) { add(new THREE.CylinderGeometry(.08, .07, .5, 8), fur, s * .2, -.5, .15, 1, 1, 1).rotation.x = .5; add(S, face, s * .2, -.75, .3, .1, .06, .14); }
+  // 손: 왼손은 가지를 잡고, 오른손(던지는 팔)은 어깨에서 돌아요
+  add(new THREE.CylinderGeometry(.07, .06, .55, 8), fur, -.42, -.2, .1, 1, 1, 1).rotation.z = .4;
+  const arm = new THREE.Group(); arm.position.set(.42, .25, 0); g.add(arm);
+  add(new THREE.CylinderGeometry(.07, .06, .6, 8), fur, 0, .3, 0, 1, 1, 1, arm); add(S, face, 0, .62, 0, .08, .08, .08, arm);
+  const held = bananaMesh(); held.position.set(0, .72, 0); held.scale.setScalar(.8); arm.add(held);
+  // 돌돌 말린 꼬리
+  const tail = add(new THREE.TorusGeometry(.28, .045, 6, 16, 4.6), fur, 0, -.35, -.45, 1, 1, 1); tail.rotation.y = Math.PI / 2;
+  return {g, arm, held, head, tail};
 }
-function peelMesh() { const g = new THREE.Group(), m = MAT('#ffd83a', {roughness:.5});
-  for (let k = 0; k < 4; k++) { const l = new THREE.Mesh(new THREE.SphereGeometry(.22, 8, 6), m); l.scale.set(.5, .2, 1.3); l.position.set(Math.cos(k * 1.57) * .2, .05, Math.sin(k * 1.57) * .2); l.rotation.y = -k * 1.57 + 1.57; g.add(l); }
+// 통째 바나나 (날아가는 것) / 껍질 (바닥에 떨어진 것)
+function bananaMesh() { const g = new THREE.Group(), y = MAT('#ffd83a', {roughness:.45}), br = MAT('#6a4a1a');
+  const b = new THREE.Mesh(new THREE.TorusGeometry(.26, .08, 8, 14, 2.2), y); b.rotation.z = -1.1; b.castShadow = true; g.add(b);
+  for (const a of [0, 2.2]) { const t = new THREE.Mesh(new THREE.SphereGeometry(.04, 6, 4), br); t.position.set(Math.cos(a - 1.1) * .26, Math.sin(a - 1.1) * .26, 0); g.add(t); }
+  return g; }
+function peelMesh() { const g = new THREE.Group(), m = MAT('#ffd83a', {roughness:.5}), sp = MAT('#c8a02a', {roughness:.5});
+  for (let k = 0; k < 4; k++) { const l = new THREE.Mesh(new THREE.SphereGeometry(.22, 8, 6), k % 2 ? sp : m); l.scale.set(.5, .2, 1.3); l.position.set(Math.cos(k * 1.57) * .2, .05, Math.sin(k * 1.57) * .2); l.rotation.y = -k * 1.57 + 1.57; g.add(l); }
   const c = new THREE.Mesh(new THREE.SphereGeometry(.12, 8, 6), MAT('#8a6a2a')); c.position.y = .08; g.add(c); return g; }
+// 길옆 나무 + 가지 끝에 앉은 원숭이 하나 (바나나 5개를 번갈아 던져요)
+function monkeyPost(g, side, z, spread, id) {
+  const stump = MAT('#6a4a2e', {roughness:.9}), leafM = MAT('#2a8a2a', {roughness:.8});
+  g.add(put(new THREE.Mesh(new THREE.CylinderGeometry(.45, .65, 8, 10), stump), side * (W + 2.6), 4, z));
+  const br = new THREE.Mesh(new THREE.CylinderGeometry(.14, .22, 3.4, 8), stump); br.rotation.z = Math.PI / 2; const bg = put(new THREE.Group(), side * (W + .9), 4.55, z); bg.add(br); g.add(bg);
+  const tl = new THREE.Group(); for (let k = 0; k < 4; k++) { const l = new THREE.Mesh(new THREE.SphereGeometry(1.5, 10, 8), leafM); l.position.set(rnd(-1.2, 1.2), rnd(0, 1), rnd(-1.2, 1.2)); l.castShadow = true; tl.add(l); } g.add(put(tl, side * (W + 2.6), 8, z));
+  const M = makeMonkey(), mx = side * (W - .4); put(M.g, mx, 5.12, z, -side * .5); g.add(M.g);
+  const pool = [0, 1, 2, 3, 4].map(() => { const it = new THREE.Group(), b = bananaMesh(), p = peelMesh(); it.add(b, p); it.visible = false; g.add(it); return {it, b, p}; });
+  return {M, x:mx, z, spread, id, ph:rr(0, 1), pool};
+}
+const BAN_FL = .9, BAN_LIFE = 6.5;
+// 원숭이가 정해진 박자로 바나나를 던져요 (시간만 알면 TV와 폰이 똑같이)
+function animMonkeys(o, t) {
+  const P = Math.max(1.5, 2.7 - H.round * .12); o.peels = [];
+  for (const m of o.monkeys) {
+    const n0 = Math.floor(t / P + m.ph), since = t - (n0 - m.ph) * P;
+    m.M.g.position.y = 5.12 + Math.abs(Math.sin(t * 3 + m.id)) * .08; m.M.head.rotation.z = Math.sin(t * 2 + m.id) * .2; m.M.tail.rotation.x = Math.sin(t * 2.5 + m.id) * .3;
+    m.M.arm.rotation.x = since < .3 ? -2.4 + since / .3 * 3.2 : since < .6 ? .8 - (since - .3) / .3 * 1.4 : -.6; // 휙!
+    m.M.held.visible = since > .5;
+    for (let j = 0; j < 5; j++) {
+      const n = n0 - j, age = t - (n - m.ph) * P, it = m.pool[((n % 5) + 5) % 5];
+      if (age < 0 || age > BAN_FL + BAN_LIFE) { it.it.visible = false; continue; }
+      const lx = (hash(n * 7.13 + m.id * 31.7) * 2 - 1) * (W - 1), lz = m.z + (hash(n * 3.71 + m.id * 17.3) * 2 - 1) * m.spread;
+      it.it.visible = true;
+      if (age < BAN_FL) { const u = age / BAN_FL; put(it.it, m.x + (lx - m.x) * u, 5.9 * (1 - u) + Math.sin(u * Math.PI) * 2.2 + .1, m.z + (lz - m.z) * u); it.it.rotation.z = age * 14; it.b.visible = true; it.p.visible = false; }
+      else { put(it.it, lx, .02, lz, hash(n + m.id) * 6); it.b.visible = false; it.p.visible = age < BAN_FL + BAN_LIFE - 1 || Math.sin(t * 30) > 0; o.peels.push({x:lx, z:lz}); }
+    }
+  }
+}
 function buildCourse() {
   rr = seeded(H.seed);
   for (const o of H.obs) H.S.remove(o.g);
@@ -557,13 +616,9 @@ function buildCourse() {
         for (let k = 0; k < 4; k++) { const l = new THREE.Mesh(new THREE.SphereGeometry(.18, 6, 4), leafM); l.scale.set(1, .4, 1.6); l.position.set(.1, -1 - k * 1.2, 0); v.add(l); }
         put(v, x, 7.6, z); g.add(v); o.vines.push({x, v}); }
     } else if (type === 'banana') {
-      // 원숭이가 던진 바나나 껍질: 밟으면 미끄덩 빙글!
-      o = {type, g, z, half:4.2, peels:[]};
-      for (let k = 0; k < 12; k++) { const x = rr(-W + 1, W - 1), dz = rr(-o.half + .5, o.half - .5), m = peelMesh(); put(m, x, .02, z + dz, rr(0, 6)); g.add(m); o.peels.push({x, z:z + dz}); }
-      const side = rr(0, 1) < .5 ? -1 : 1, t = new THREE.Mesh(new THREE.CylinderGeometry(.5, .7, 7, 10), stump); g.add(put(t, side * (W + 2.2), 3.5, z));
-      const br = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, 3.5, 8), stump); br.rotation.z = Math.PI / 2; const bg = put(new THREE.Group(), side * (W + .7), 4.6, z); bg.add(br); g.add(bg);
-      o.monkey = makeMonkey(); o.mx = side * (W - .2); put(o.monkey, o.mx, 5.1, z); g.add(o.monkey);
-      const tl = new THREE.Group(); for (let k = 0; k < 3; k++) { const l = new THREE.Mesh(new THREE.SphereGeometry(1.6, 10, 8), leafM); l.position.set(rr(-1, 1), rr(0, 1), rr(-1, 1)); tl.add(l); } g.add(put(tl, side * (W + 2.2), 7.5, z));
+      // 원숭이 두 마리가 나무 위에서 바나나를 휙휙 던져요. 껍질 밟으면 미끄덩 빙글!
+      o = {type, g, z, half:4.2, peels:[], monkeys:[]};
+      for (const sd of [-1, 1]) o.monkeys.push(monkeyPost(g, sd, z + sd * 1.6, o.half - .4, i * 2 + (sd > 0 ? 1 : 0)));
     } else if (type === 'bridge') {
       // 흔들 다리: 좁은 나무다리가 좌우로 출렁출렁. 다리 밖은 물!
       o = {type, g, z, half:5, bw:1.7, A:1.3 + Math.min(H.round, 8) * .05, w:Math.abs(w) * 1.15, ph:rr(0, 6.28), bx:0, pbx:null, planks:[]};
@@ -590,10 +645,10 @@ function buildCourse() {
     }
     H.obs.push(o);
   }
-  if (plan.kinds.includes('banana')) { // 원숭이가 길 곳곳에도 던져 놨어요
-    const o = {type:'banana', g:new THREE.Group(), z:-LEN / 2, half:LEN, peels:[], loose:1};
-    for (let k = 0; k < 10 + H.round * 2; k++) { const zz = rr(-16, -LEN + 6); if (H.obs.some(q => q.type !== 'banana' && Math.abs(zz - q.z) < (q.half || ARM) + 1)) continue;
-      const x = rr(-W + 1, W - 1), m = peelMesh(); put(m, x, .02, zz, rr(0, 6)); o.g.add(m); o.peels.push({x, z:zz}); }
+  if (plan.kinds.includes('banana')) { // 길 곳곳 나무 위에도 원숭이가 숨어서 던져요
+    const o = {type:'banana', g:new THREE.Group(), z:-LEN / 2, half:LEN, peels:[], monkeys:[], loose:1};
+    for (let k = 0; k < 40 && o.monkeys.length < 3 + H.round; k++) { const zz = rr(-18, -LEN + 8); if (H.obs.some(q => Math.abs(zz - q.z) < (q.half || ARM) + 2) || o.monkeys.some(m => Math.abs(m.z - zz) < 7)) continue;
+      o.monkeys.push(monkeyPost(o.g, rr(0, 1) < .5 ? -1 : 1, zz, 2.5, 100 + k)); }
     H.obs.push(o);
   }
   for (const o of H.obs) H.S.add(o.g);
@@ -769,10 +824,11 @@ function animObs(t) {
     });
     else if (o.type === 'bridge') { o.bx = o.A * Math.sin(t * o.w + o.ph); for (const pl of o.planks) { const zz = o.z + pl.dz, k = Math.cos((pl.dz / o.half) * Math.PI / 2); put(pl.m, o.bx * k, .08, zz); pl.m.rotation.z = Math.cos(t * o.w + o.ph) * .12 * k; } }
     else if (o.type === 'vine') o.vines.forEach((v, k) => { v.v.rotation.x = Math.sin(t * 1.6 + k) * .18; });
-    else if (o.monkey) o.monkey.position.y = 5.1 + Math.abs(Math.sin(t * 4)) * .25;
+    else if (o.monkeys) animMonkeys(o, t);
     else if (o.rot) { o.a = o.a0 + o.w * t; o.rot.rotation.y = -o.a; }
   }
   H.waterTex.offset.x = t * .15;
+  if (H.bfly) for (const f of H.bfly) { const a = t * .7 + f.ph; put(f.b, f.x + Math.sin(a) * 1.2, 1.2 + Math.sin(a * 2.3) * .5, f.z + Math.cos(a * .8) * 1.5, a); const fl = Math.sin(t * 22 + f.ph) * 1.1; f.ws[0].rotation.z = fl; f.ws[1].rotation.z = -fl; }
 }
 // 덩굴 타기 줄: 손에서 위 나뭇가지까지
 function rope(K, x, y, z, on) {
@@ -799,6 +855,16 @@ function makeMonster() {
   const arms = [-1, 1].map(s => { const a = new THREE.Group(); a.position.set(s * 1.2, 2.8, 0); inner.add(a);
     add(new THREE.CylinderGeometry(.32, .26, 2.1, 10), fur, 0, -1.05, 0, 1, 1, 1, a); add(S, skin, 0, -2.2, 0, .42, .38, .42, a); return a; });
   const legs = [-1, 1].map(s => { const l = new THREE.Group(); l.position.set(s * .6, 1.1, 0); inner.add(l); add(new THREE.CylinderGeometry(.36, .3, 1.1, 10), fur, 0, -.55, 0, 1, 1, 1, l); add(S, skin, 0, -1.05, -.15, .4, .18, .55, l); return l; });
+  // 더 자세히: 은빛 등털, 삐죽 털, 귀, 콧구멍, 입과 이빨, 울퉁불퉁 팔, 손가락 마디, 발가락
+  const silver = MAT('#8a8a96', {roughness:.9}), dark = MAT('#1e1e26', {roughness:.9}), cone = new THREE.ConeGeometry(.16, .5, 5);
+  add(S, silver, 0, 2.2, .55, .95, .8, .5);
+  for (let k = 0; k < 14; k++) { const a = k / 14 * 6.28, m = add(cone, k % 3 ? fur : dark, Math.cos(a) * 1.15, 2.1 + Math.sin(a * 2) * .5, Math.sin(a) * .9); m.lookAt(m.position.x * 3, m.position.y, m.position.z * 3); m.rotateX(Math.PI / 2); }
+  for (const s of [-1, 1]) { add(cone, fur, s * 1.15, 3.05, 0, 1.3, 1, 1.3).rotation.z = -s * .7; add(S, skin, s * .62, .05, -.05, .14, .2, .1, head); add(S, dark, s * .1, -.08, -.72, .07, .05, .04, head);
+    add(S, fur, s * .25, .38, -.1, .25, .2, .25, head); }
+  add(S, dark, 0, -.32, -.62, .3, .1, .08, head);                                       // 벌린 입
+  for (let k = 0; k < 4; k++) add(S, white, -.13 + k * .087, -.27, -.68, .035, .04, .03, head); // 앞니
+  for (const a of arms) { add(S, fur, 0, -.55, -.08, .42, .55, .42, a); for (let k = 0; k < 4; k++) add(S, dark, -.21 + k * .14, -2.5, -.22, .09, .07, .09, a); } // 알통, 손가락 마디
+  for (const l of legs) for (let k = 0; k < 3; k++) add(S, dark, -.16 + k * .16, -1.08, -.65, .08, .06, .08, l); // 발가락
   return {obj, inner, arms, legs, head};
 }
 // 걷기 / 잡기(두 팔 번쩍) / 가슴 두드리기
