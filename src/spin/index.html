@@ -200,15 +200,18 @@ function makeKid(col) {
 }
 // 걷기·숙이기·넘어지기 움직임
 function poseKid(K, st, ph, dt) {
-  const run = st.speed > .5, sw = run ? Math.sin(ph * 14) * .5 : 0;
+  const run = st.speed > .5 && !st.stun, sw = run ? Math.sin(ph * 14) * .5 : 0;
   K.legs[0].rotation.x = sw; K.legs[1].rotation.x = -sw;
   K.arms[0].position.z = sw * .25; K.arms[1].position.z = -sw * .25;
   const sy = st.duck ? .55 : 1;
   K.inner.scale.y += (sy - K.inner.scale.y) * Math.min(1, dt * 18);
   K.inner.scale.x = K.inner.scale.z = 1 + (1 - K.inner.scale.y) * .35;
   K.inner.position.y = run && !st.air ? Math.abs(Math.sin(ph * 14)) * .08 : 0;
-  K.inner.rotation.z = st.stun ? Math.sin(ph * 30) * .5 : 0;
-  K.inner.rotation.x = st.cheer ? 0 : run ? -.15 : 0;
+  // 맞으면 뒤로 발라당 누웠다가 다시 일어나요
+  K.lie = (K.lie || 0) + ((st.stun ? 1 : 0) - (K.lie || 0)) * Math.min(1, dt * (st.stun ? 7 : 4.5));
+  K.inner.position.y += K.lie * .42; K.inner.rotation.z = 0;
+  K.inner.rotation.x = (st.cheer ? 0 : run ? -.15 : 0) * (1 - K.lie) + K.lie * 1.45;
+  if (st.stun) { K.legs[0].rotation.x = -.9 + Math.sin(ph * 18) * .4; K.legs[1].rotation.x = -.9 - Math.sin(ph * 18) * .4; }
   if (st.cheer) { K.arms[0].position.y = K.arms[1].position.y = 1.2 + Math.sin(ph * 10) * .1; K.inner.position.y = Math.abs(Math.sin(ph * 6)) * .35; }
   else K.arms[0].position.y = K.arms[1].position.y = .78;
 }
@@ -298,14 +301,14 @@ $('#codeBox').addEventListener('keydown', e => { if (e.key === 'Enter') $('#code
 
 /* =================== 선생님 화면 =================== */
 let H = null;
-const W = 7, PR = .45, SPEED = 5.5, JUMP = 7, GRAV = 21, LEN = 100; // 길 반폭, 꼬마 반지름, 달리기 빠르기, 길이
-const LOW_Y = .45, HIGH_Y = 1.3, ARM = 4.3; // 낮은 막대·높은 막대 높이, 막대 반 길이
+const W = 7, PR = .45, SPEED = 5.5, JUMP = 7, GRAV = 21, LEN = 130; // 길 반폭, 꼬마 반지름, 달리기 빠르기, 길이
+const LOW_Y = .45, HIGH_Y = 1.3, ARM = W - .05; // 낮은 막대·높은 막대 높이, 막대 반 길이
 // 판마다 새 장애물이 하나씩 늘고 빨라져요
 // low 점프 · high 숙이기 · hammer 옆으로 · water 돌다리 점프 · punch 벽 주먹 · tiles 사라지는 발판 · ball 굴러오는 공 · cross 십자 막대 · belt 거꾸로 길
 const KINDS = ['low', 'high', 'hammer', 'water', 'punch', 'tiles', 'ball', 'cross', 'belt'];
 function roundPlan(r) {
   const kinds = KINDS.slice(0, [1, 2, 3, 4, 5, 6, 8, 9][Math.min(r, 8) - 1]);
-  return {kinds, n:Math.min(4 + r, 12), w:Math.min(.75 + r * .13, 1.6)};
+  return {kinds, n:Math.min(4 + r, 10), w:Math.min(.75 + r * .13, 1.6)};
 }
 const TIPS = {low:'🦘 낮은 막대는 점프!', high:'🙇 높은 막대는 숙이기!', hammer:'🔨 망치는 옆으로 피해요!', cross:'✖️ 십자 막대 조심!',
   water:'🌊 돌다리를 점프로 건너요!', punch:'👊 벽 주먹 조심!', tiles:'🧊 발판이 사라져요! 빨리!', ball:'🎳 굴러오는 공을 피해요!', belt:'🔄 거꾸로 길! 힘껏 달려요!'};
@@ -406,11 +409,15 @@ function buildCourse() {
   rr = seeded(H.seed);
   for (const o of H.obs) H.S.remove(o.g);
   H.obs = [];
-  const plan = roundPlan(H.round), stripe = stripeTex(), gap = (LEN - 22) / plan.n;
+  const plan = roundPlan(H.round), stripe = stripeTex();
+  // 장애물마다 길이가 달라서, 길이만큼 자리를 나눠 줘요 (긴 빙글 막대끼리 겹치지 않게)
+  const types = [...Array(plan.n)].map((_, i) => plan.kinds[plan.kinds.length - 1 - i % plan.kinds.length]);
+  const SIZE = {low:ARM, high:ARM, cross:ARM, hammer:1.5, water:1.8, tiles:3, punch:2.5, ball:4, belt:3}, need = types.reduce((a, t) => a + SIZE[t] * 2, 0), free = Math.max(1, (LEN - 26 - need) / plan.n);
+  let zc = -12;
   const pole = MAT('#0e1c36', {roughness:.4}), cap = MAT('#ffd34a', {roughness:.4}), barM = new THREE.MeshStandardMaterial({map:stripe, roughness:.6});
   for (let i = 0; i < plan.n; i++) {
     // 새로 나온 장애물이 먼저, 더 자주 나와요
-    const z = -14 - i * gap, type = plan.kinds[plan.kinds.length - 1 - i % plan.kinds.length], g = new THREE.Group();
+    const type = types[i], z = zc - SIZE[type] - free / 2, g = new THREE.Group(); zc = z - SIZE[type] - free / 2;
     const dir = i % 2 ? 1 : -1, w = plan.w * dir * rr(.9, 1.1);
     g.position.z = z;
     if (type === 'water' || type === 'tiles') {
@@ -462,7 +469,7 @@ function buildCourse() {
       for (const s of [-1, 1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(.96, .96, .12, 20), cap); c.rotation.x = Math.PI / 2; c.position.set(0, -6.2, s * .82); sw.add(c); }
       H.obs.push({type, g, sw, z, x:0, A:.8, w:Math.abs(w) * 1.6, ph:rr(0, 6.28), th:0, thv:0});
     } else {
-      const x = [-2.2, 2.2, 0][i % 3];
+      const x = 0; // 가운데 기둥, 막대는 길 양 끝까지 (옆으로 빠져나갈 수 없어요)
       g.position.x = x;
       const tall = type === 'low' ? 1.05 : 1.85;
       const p = new THREE.Mesh(new THREE.CylinderGeometry(.55, .6, tall, 18), pole); p.position.y = tall / 2; p.castShadow = true; g.add(p);
@@ -607,7 +614,7 @@ function dunk(p, o) {
 }
 function knock(p, dx, side) {
   // 뒤로 퉁! (출발선 쪽으로) + 막대가 미는 쪽으로 조금. side면 옆으로 세게
-  p.vx = dx * (side ? 10 : 4.5); p.vz = side ? 2 : 8; p.vy = 5.5; p.stun = .9; p.imm = 1.5; p.wantJump = 0;
+  p.vx = dx * (side ? 10 : 4.5); p.vz = side ? 2 : 8; p.vy = 5.5; p.stun = 1.4; p.imm = 2.1; p.wantJump = 0;
   sfx.bonk(); if (p.conn) H.net.send(p.conn, {t:'hit'});
 }
 function botThink(p, dt) {
