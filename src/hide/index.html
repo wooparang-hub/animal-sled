@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>변신 숨바꼭질</title>
+<title>고깔 숨바꼭질</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
 <style>
 /*
 VOICE: 몰래몰래, 킥킥. TV에는 글씨를 최소로
-IDEA: 진짜 같은 방 안에서 아이들이 물건으로 변신해요. 불이 꺼지면 움직이고 켜지면 얼음
+IDEA: 정돈된 진짜 교실에서 하는 숨바꼭질. 술래는 고깔 구멍만 한 동그라미로만 봐요
 COLOUR and TYPE: 나무 갈색, 전등 노랑, 벽돌 주황. Jua 한 가지 글꼴
 */
 :root{--pink:#e2603c;--cyan:#ffc857;--ink:#1d1510;--paper:#3a2a1e;--line:#6b4d34;--txt:#fff6e6}
@@ -74,25 +74,20 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--cyan);outline-o
 #play{display:flex;flex-direction:column;padding:10px 12px max(12px,env(safe-area-inset-bottom));gap:8px}
 #status{background:var(--paper);border:2px solid var(--line);border-radius:18px;padding:8px 14px;font-size:clamp(20px,5.4vw,26px);line-height:1.15;text-align:center}
 #status small{display:block;font-size:16px;opacity:.8;margin-top:2px}
-body.dark #status{background:#17234d;border-color:#4b66b8}
-body.light #status{background:#8c2c14;border-color:#ffb36b}
-#view{flex:1;min-height:0;border-radius:18px;overflow:hidden;border:2px solid var(--line);position:relative}
+#view{flex:1;min-height:0;border-radius:18px;overflow:hidden;border:2px solid var(--line);position:relative;touch-action:none}
 #view canvas{display:block}
-#view::after{content:'';position:absolute;inset:0;pointer-events:none;background:#6f8bea;mix-blend-mode:multiply;opacity:0;transition:opacity .25s}
-body.dark #view::after{opacity:.85}
+#mask{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#beat{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 90px 30px #e0182a;opacity:0}
+#hold{position:absolute;left:0;right:0;bottom:8%;text-align:center;font-size:clamp(26px,8vw,40px);pointer-events:none;text-shadow:0 3px 0 #000,0 0 18px #000}
+.tap{position:absolute;width:70px;height:70px;margin:-35px;font-size:50px;line-height:70px;text-align:center;pointer-events:none;animation:tap .5s ease-out forwards}
+@keyframes tap{from{transform:scale(.5)}40%{transform:scale(1.25)}to{transform:scale(1);opacity:0}}
 #ctl{flex:none;display:flex;align-items:center;justify-content:space-around;gap:16px;touch-action:none}
 #joy{width:min(42vw,25vh,200px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#5a4230 0,#2a1d14 70%);border:3px solid var(--cyan);position:relative;touch-action:none}
 #knob{position:absolute;left:50%;top:50%;width:40%;height:40%;margin:-20% 0 0 -20%;border-radius:50%;background:var(--cyan);pointer-events:none}
-body.light #joy{border-color:#ff6a4d;opacity:.55}
-#morph{width:min(32vw,19vh,150px);aspect-ratio:1;border-radius:50%;background:var(--pink);font-size:clamp(22px,6.4vw,32px);box-shadow:0 8px 0 #8a3219;touch-action:none}
-#morph:active,#shoot:active{transform:translateY(5px);box-shadow:0 3px 0 #8a3219}
-#morph[disabled]{filter:grayscale(1) brightness(.6)}
-#seek{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px}
-#pad{flex:1;min-height:0;border-radius:22px;border:3px dashed var(--cyan);background:radial-gradient(circle,#4b3625,#271b13);display:grid;place-items:center;text-align:center;font-size:22px;touch-action:none;position:relative;overflow:hidden}
-#pad span{opacity:.6;pointer-events:none}
-#shoot{flex:none;height:min(24vh,170px);border-radius:26px;background:var(--pink);font-size:clamp(34px,10vw,54px);box-shadow:0 8px 0 #8a3219;touch-action:manipulation}
-#shoot[disabled]{filter:grayscale(1) brightness(.55)}
-@media(orientation:landscape) and (max-height:520px){#ctl{position:absolute;left:12px;right:12px;bottom:12px;justify-content:space-between;padding:0 4vw;pointer-events:none}#ctl>*{pointer-events:auto}#joy{width:40vh}#morph{width:30vh}#seek{flex-direction:row}#shoot{width:34vw;height:auto}}
+#act{width:min(34vw,20vh,160px);aspect-ratio:1;border-radius:50%;background:var(--pink);font-size:clamp(24px,7vw,34px);line-height:1.1;box-shadow:0 8px 0 #8a3219;touch-action:none}
+#act:active{transform:translateY(5px);box-shadow:0 3px 0 #8a3219}
+#act[disabled]{filter:grayscale(1) brightness(.55)}
+@media(orientation:landscape) and (max-height:520px){#ctl{position:absolute;left:12px;right:12px;bottom:12px;justify-content:space-between;padding:0 4vw;pointer-events:none}#ctl>*{pointer-events:auto}#joy{width:40vh}#act{width:30vh}}
 @media(prefers-reduced-motion:reduce){#banner.pop{animation:none}}
 </style>
 </head>
@@ -100,9 +95,9 @@ body.light #joy{border-color:#ff6a4d;opacity:.55}
 
 <section id="home" class="view">
   <div class="homecard">
-    <div class="homeEmo">🪴👀</div>
-    <h1>변신 숨바꼭질</h1>
-    <p>화분, 의자, 곰 인형으로 변신! 불이 꺼지면 살금살금 움직이고, 불이 켜지면 얼음! 술래는 가짜 물건을 찾아내요.</p>
+    <div class="homeEmo">🥳👀</div>
+    <h1>고깔 숨바꼭질</h1>
+    <p>책상 밑, 커튼 뒤, 사물함 속에 꼭꼭 숨어라! 술래는 고깔 구멍으로 조그맣게만 보면서 찾아다녀요. 가까이 오면 쿵쿵쿵, 꼼짝 마!</p>
     <button class="btn red" id="hostBtn">선생님 화면 열기</button>
     <div class="codein"><input id="codeBox" inputmode="numeric" maxlength="4" placeholder="방 번호" aria-label="방 번호"><button class="btn cyan" id="codeGo">입장</button></div>
     <p class="small" style="margin-top:14px">학생은 선생님 화면의 QR을 찍거나 방 번호 4자리를 입력해요.</p>
@@ -130,7 +125,7 @@ body.light #joy{border-color:#ff6a4d;opacity:.55}
 
 <section id="join" class="view" hidden>
   <div class="phone">
-    <div class="homeEmo">🪴👀</div>
+    <div class="homeEmo">🥳👀</div>
     <h2>이름을 써요</h2>
     <input id="nameIn" maxlength="8" placeholder="이름" aria-label="이름" autocomplete="off">
     <button class="btn red" id="joinBtn">들어가기!</button>
@@ -140,9 +135,8 @@ body.light #joy{border-color:#ff6a4d;opacity:.55}
 
 <section id="play" class="view" hidden>
   <div id="status">연결하는 중…</div>
-  <div id="view" hidden></div>
-  <div id="ctl" hidden><div id="joy"><div id="knob"></div></div><button id="morph">변신!</button></div>
-  <div id="seek" hidden><div id="pad"><span>👆 여기를 문질러요<br>TV 돋보기가 움직여요</span></div><button id="shoot">찾았다!</button></div>
+  <div id="view" hidden><canvas id="mask"></canvas><div id="beat"></div><div id="hold"></div></div>
+  <div id="ctl" hidden><div id="joy"><div id="knob"></div></div><button id="act">숨기!</button></div>
   <button class="btn" id="retryBtn" hidden>다시 연결하기</button>
 </section>
 
