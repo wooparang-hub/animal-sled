@@ -307,10 +307,22 @@ const sfx = {
 };
 // 신나는 배경 음악: 통통 베이스 + 반짝 멜로디 (달리는 동안만)
 let bgm = 0;
-function bgmOn() { if (!AX || bgm) return; const B = [131, 131, 196, 175, 147, 147, 220, 196], M = [523, 659, 784, 659, 587, 698, 880, 698, 523, 659, 784, 1047, 988, 784, 659, 587]; let i = 0;
+function bgmOn() { if (MUS.el) { MUS.el.currentTime = 0; MUS.el.play().catch(() => {}); return; } if (!AX || bgm) return; const B = [131, 131, 196, 175, 147, 147, 220, 196], M = [523, 659, 784, 659, 587, 698, 880, 698, 523, 659, 784, 1047, 988, 784, 659, 587]; let i = 0;
   const step = () => { const t = AX.currentTime; if (i % 2 === 0) osc('triangle', B[(i >> 1) % 8], t, .22, .22); osc('square', M[i % 16], t, .12, .035); i++; };
   bgm = setInterval(step, 190); }
-function bgmOff() { clearInterval(bgm); bgm = 0; }
+function bgmOff() { clearInterval(bgm); bgm = 0; if (MUS.el) MUS.el.pause(); }
+// 선생님이 고른 음악 (mp3 등). 이 컴퓨터에 저장해 두어서 다음에 열어도 그대로예요
+const MUS = {el:null, name:''}, MUS_KEY = 'spin-music';
+function idb(fn) { try { const r = indexedDB.open('classgame-music', 1); r.onupgradeneeded = () => r.result.createObjectStore('m'); r.onsuccess = () => fn(r.result.transaction('m', 'readwrite').objectStore('m')); } catch (_) {} }
+function setMusic(file, save) {
+  if (MUS.el) { MUS.el.pause(); URL.revokeObjectURL(MUS.el.src); }
+  MUS.el = null; MUS.name = '';
+  if (file) { MUS.el = new Audio(URL.createObjectURL(file)); MUS.el.loop = true; MUS.el.volume = .7; MUS.name = file.name.replace(/\.[^.]+$/, ''); }
+  if (save) idb(st => file ? st.put(file, MUS_KEY) : st.delete(MUS_KEY));
+  if (H && H.phase === 'run' && MUS.el) { clearInterval(bgm); bgm = 0; MUS.el.play().catch(() => {}); }
+  if (H && H.net) renderCtrl();
+}
+function pickMusic() { const i = document.createElement('input'); i.type = 'file'; i.accept = 'audio/*'; i.onchange = () => i.files[0] && setMusic(i.files[0], true); i.click(); }
 
 $('#hostBtn').onclick = () => startHost();
 $('#codeGo').onclick = () => { const v = $('#codeBox').value.replace(/\D/g, ''); if (v.length === 4) location.search = '?room=' + v + (LOCAL ? '&local' : ''); };
@@ -346,6 +358,7 @@ function startHost() {
     error(type) { if (type === 'unavailable-id') { location.reload(); return; } warn('연결 서버에 닿지 않아요. 학교 인터넷이 막고 있을 수 있어요. 잠시 후 새로고침해 보세요.'); },
     msg: onMsg, leave: onLeave
   });
+  idb(st => { const r = st.get(MUS_KEY); r.onsuccess = () => { if (r.result) setMusic(r.result, false); }; });
   buildWorld($('#cv')); H.seed = 1 + Math.floor(Math.random() * 1e6); buildCourse(); renderCtrl(); renderLobby();
   if (LOCAL) window.__H = H;
   let last = now(), fN = 0, fT = now(), q = 2;
@@ -580,6 +593,8 @@ function renderLobby() {
 function renderCtrl() {
   const box = $('#ctrl'); box.textContent = '';
   const b = (t, f, hot) => { const e = document.createElement('button'); e.className = 'btn' + (hot ? ' hot' : ''); e.textContent = t; e.onclick = f; box.append(e); return e; };
+  const mb = b(MUS.el ? '🎵 ' + MUS.name.slice(0, 12) : '🎵 음악 넣기', pickMusic); mb.title = '음악 파일 고르기';
+  if (MUS.el) b('✕ 음악 빼기', () => setMusic(null, true));
   if (H.phase === 'lobby') { b('🤖 연습 친구 5명', () => addBots(5)); b('🏁 출발!', startRace, true).disabled = !H.players.size; }
   else if (H.phase === 'count' || H.phase === 'run') b('그만! 순위 보기', endRace);
   else { b('🔁 같은 판 다시', () => toLobby(false)); b('▶ 다음 판 (더 어렵게)', () => toLobby(true), true); }
