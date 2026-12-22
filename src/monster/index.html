@@ -108,6 +108,7 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--gold);outline-o
 #knob{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px;opacity:.85;border-radius:50%;background:#fff;box-shadow:0 6px 0 #9aa8c0;display:grid;place-items:center;font-size:32px;color:var(--ink)}
 .act{opacity:.9;border-radius:30px;border:6px solid var(--ink);box-shadow:0 9px 0 var(--ink);background:#fff;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:clamp(22px,6.5vw,32px);touch-action:none;font-family:Jua,sans-serif}
 .act b{font-size:52px;line-height:1}
+#jumpBtn::before{content:'';position:absolute;inset:-34px -24px -44px -34px;border-radius:50%}
 #jumpBtn{position:absolute;right:18px;bottom:max(38px,env(safe-area-inset-bottom));width:124px;height:124px;border-radius:50%;background:#ffe27a;opacity:.82}
 .act.on{transform:translateY(7px);box-shadow:0 2px 0 var(--ink);filter:brightness(.92)}
 #retryBtn{position:absolute;left:50%;bottom:30px;transform:translateX(-50%)}
@@ -676,7 +677,7 @@ function moveKid(p, dt) {
   if (ground) for (const o of H.obs) if (o.type === 'web' && Math.abs(p.z - o.z) < 2) for (const [x, z] of o.bits) if (Math.hypot(p.x - x, p.z - z) < 1.9) slow = .4;
   slow *= clamp(1.08 - (H.mz - p.z - 6) * .022, .78, 1.08); // 뒤처진 아이는 조금 빠르게, 앞선 아이는 조금 느리게: 모두 괴물 앞에서 우르르
   if (p.stun > 0) { p.stun -= dt; const f = Math.exp(-3 * dt); p.vx *= f; p.vz *= f; }
-  else { const k = Math.min(1, dt * (ground ? 10 : 4)); p.vx += (p.ix * SPEED * slow - p.vx) * k; p.vz += (-p.iy * SPEED * slow - p.vz) * k; }
+  else { const k = Math.min(1, dt * (ground ? 22 : 10)); p.vx += (p.ix * SPEED * slow - p.vx) * k; p.vz += (-p.iy * SPEED * slow - p.vz) * k; }
   if (p.wantJump > 0) { if (ground && p.stun <= 0) { p.vy = JUMP * (slow < .6 ? .8 : 1); p.wantJump = 0; } else p.wantJump -= dt; }
   p.vy -= GRAV * dt; p.y += p.vy * dt; if (p.y < 0) { p.y = 0; p.vy = 0; }
   p.x = clamp(p.x + p.vx * dt, -W + PR, W - PR); p.z = Math.min(p.z + p.vz * dt, H.mz - 1.5); p.imm -= dt;
@@ -935,7 +936,12 @@ function padLoop() {
   requestAnimationFrame(padLoop); if ($('#play').hidden || V.mz === undefined) return;
   const tn = now(), dt = Math.min(.05, (tn - (V.lt || tn)) / 1000), lag = Math.min(.5, (tn - V.Tat) / 1000); V.lt = tn; H.t = V.T + lag; animCourse(H.t, dt); const q = Math.min(1, dt * 12), M = H.M;
   V.mx += (V.tmx - V.mx) * q; V.mz += (V.tmz - V.mz) * q; put(M.g, V.mx, 0, V.mz); poseMonster(M, V.g ? 'gape' : H.mst, V.mu + lag, H.t, H.inBelly, dt); seatBelly(M, [...V.kids.values()].filter(k => k.f & 8 && !(V.g && k === V.kids.get(V.me)) && k.K.obj.visible).map(k => k.K), H.t);
-  for (const [id, k] of V.kids) { if (!k.K.obj.visible || k.tx === undefined) continue; if (!(k.f & 8)) unseat(k.K); const ox = k.x, oz = k.z; k.x += (k.tx - k.x) * q; k.y += (k.ty - k.y) * q; k.z += (k.tz - k.z) * q; let d = k.ta - k.a; d = Math.atan2(Math.sin(d), Math.cos(d)); k.a += d * q; k.ph += dt;
+  for (const [id, k] of V.kids) { if (!k.K.obj.visible || k.tx === undefined) continue; if (!(k.f & 8)) unseat(k.K); const ox = k.x, oz = k.z;
+    // 내 꼬마는 TV 대답을 기다리지 않고 손가락대로 먼저 움직여요 (마지막 소식 뒤로 흐른 시간만큼 앞서 그려요)
+    const mine = id === V.me && V.s === 'run' && !(k.f & 63), lead = Math.min(1, dt * 25), e = mine ? Math.min(1, dt * 20) : q; if (id === V.me) { V.px = (V.px || 0) + ((mine ? P.ix : 0) - (V.px || 0)) * lead; V.pz = (V.pz || 0) + ((mine ? -P.iy : 0) - (V.pz || 0)) * lead; V.jt = Math.min(9, (V.jt === undefined ? 9 : V.jt) + dt); }
+    const ahead = SPEED * (.08 + Math.min(.2, lag)), px = mine ? V.px * ahead : 0, pz = mine ? V.pz * ahead : 0; k.x += (clamp(k.tx + px, -W + PR, W - PR) - k.x) * e; k.z += (k.tz + pz - k.z) * e;
+    if (mine && V.jt < 1) k.y = Math.max(0, JUMP * V.jt - GRAV / 2 * V.jt * V.jt); else k.y += (k.ty - k.y) * q;
+    let d = (mine && Math.hypot(P.ix, P.iy) > .3 ? Math.atan2(-P.ix, P.iy) : k.ta) - k.a; d = Math.atan2(Math.sin(d), Math.cos(d)); k.a += d * q; k.ph += dt;
     if (!(k.f & 8)) { put(k.K.obj, k.x, k.y, k.z); k.K.obj.rotation.y += k.a; } const sp = Math.hypot(k.x - ox, k.z - oz) / Math.max(dt, .001);
     poseKid(k.K, {speed:k.f & 8 ? 0 : sp, air:k.y > .05, stun:!!(k.f & 2), cheer:k.f & 4 && sp < 1, hide:!!(k.f & 1) && sp < 1.5, scared:H.mst === 'chase', fly:!!(k.f & 48)}, k.ph, dt); }
   const L = V.kids.get(V.lk); if (L && L.K.obj.visible) lash(true, L.K.obj.position.clone().setY(L.y + .8)); else lash(false);
@@ -973,20 +979,22 @@ function connect() {
 }
 const setSt = t => { $('#stTxt').textContent = t; };
 const vib = a => { try { navigator.vibrate && navigator.vibrate(a); } catch (_) {} };
-function sendIn(force) { if (!P || !P.net) return; const s = P.ix.toFixed(2) + ',' + P.iy.toFixed(2) + ',' + P.j; if (s === P.sent && !force) return; P.sent = s; P.net.send({t:'in', x:+P.ix.toFixed(2), y:+P.iy.toFixed(2), j:P.j}); }
+function sendIn(force) { if (!P || !P.net) return; const s = P.ix.toFixed(2) + ',' + P.iy.toFixed(2) + ',' + P.j; if (s === P.sent && !force) return; P.sent = s; P.at = now(); P.net.send({t:'in', x:+P.ix.toFixed(2), y:+P.iy.toFixed(2), j:P.j}); }
 // 조이스틱: 화면 아무 데나 누른 곳에서 밀어요 (위 = 앞으로). 손가락이 멀리 가면 따라와요
 {
-  const st = $('#stick'), knob = $('#knob'), base = $('#stick .base'), r = 52; let id = null, cx = 0, cy = 0;
+  const st = $('#stick'), knob = $('#knob'), base = $('#stick .base'), r = 34; let id = null, cx = 0, cy = 0;
   const move = e => { const dx = e.clientX - cx, dy = e.clientY - cy, l = Math.hypot(dx, dy), k = l > r ? r / l : 1; cx += dx * (1 - k); cy += dy * (1 - k);
-    base.style.cssText = `left:${cx}px;top:${cy - 68}px;bottom:auto`; knob.style.transform = `translate(${dx * k}px,${dy * k}px)`; P.ix = dx * k / r; P.iy = -dy * k / r; };
+    base.style.cssText = `left:${cx}px;top:${cy - 68}px;bottom:auto`; knob.style.transform = `translate(${dx * k}px,${dy * k}px)`; 
+    // 살짝만 밀어도(20픽셀) 온 힘으로 달려요. 방향이 바뀌면 기다리지 않고 바로 알려요
+    const v = l < 5 ? 0 : Math.min(1, .5 + l / 40) / l; P.ix = dx * v; P.iy = -dy * v; if (now() - (P.at || 0) > 33) sendIn(); };
   st.addEventListener('pointerdown', e => { e.preventDefault(); if (id !== null) return; id = e.pointerId; st.setPointerCapture(id); cx = e.clientX; cy = e.clientY; move(e); sendIn(); });
   st.addEventListener('pointermove', e => { if (e.pointerId === id) move(e); });
   const up = e => { if (e.pointerId !== id) return; id = null; knob.style.transform = base.style.cssText = ''; P.ix = P.iy = 0; sendIn(); };
   st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
-  setInterval(() => sendIn(), 50);
+  setInterval(() => sendIn(), 33);
   setInterval(() => sendIn(true), 1000); // 메시지가 빠져도 1초마다 다시 알려요
   const jb = $('#jumpBtn');
-  jb.addEventListener('pointerdown', e => { e.preventDefault(); P.j = (P.j + 1) % 1000; jb.classList.add('on'); vib(20); sendIn(); if (V && V.cls === 'belly') { V.shake = .14; sfx.thump(); } });
+  jb.addEventListener('pointerdown', e => { e.preventDefault(); P.j = (P.j + 1) % 1000; if (V && V.cls !== 'belly' && V.cls !== 'safe' && !(V.jt < .7)) V.jt = 0; jb.classList.add('on'); vib(20); sendIn(); if (V && V.cls === 'belly') { V.shake = .14; sfx.thump(); } });
   const jup = () => jb.classList.remove('on'); jb.addEventListener('pointerup', jup); jb.addEventListener('pointercancel', jup); jb.addEventListener('pointerleave', jup);
   $('#retryBtn').onclick = () => location.reload();
   document.addEventListener('contextmenu', e => e.preventDefault());
