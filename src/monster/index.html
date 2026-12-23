@@ -125,7 +125,7 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--gold);outline-o
   <div class="homecard">
     <img id="homeArt" src="cover.jpg" alt="" onerror="this.remove()">
     <h1 class="big">괴물이 온다!</h1>
-    <p>뒤에서 쿵쿵! 괴물을 피해 집까지 도망가요.<br>킁킁거리면 숨고, 잡힌 친구는 종을 쳐서 구해요!</p>
+    <p>뒤에서 쿵쿵! 괴물을 피해 집까지 도망가요.<br>킁킁거리면 숨고, 잡힌 친구는 종을 쳐서 구해요!<br><b>괴물 8마리 총출동!</b></p>
     <button class="btn hot" id="hostBtn">선생님 화면 열기</button>
     <div class="codein"><input id="codeBox" inputmode="numeric" maxlength="4" placeholder="방 번호" aria-label="방 번호"><button class="btn" id="codeGo">입장</button></div>
     <p class="small" style="margin-top:14px">학생은 선생님 화면의 QR을 찍거나 방 번호 4자리를 입력해요.</p>
@@ -277,12 +277,15 @@ function poseKid(K, st, ph, dt) {
   K.inner.rotation.x = -K.lie * 1.4 + (run ? -.16 : 0) * (1 - K.lie) + (st.fly ? ph * 9 : 0); // 앞으로 철퍼덕
 }
 
-/* ---------- 괴물 다섯 (코드로 만듦). 앞은 -z, 아이들 쪽이에요 ---------- */
+/* ---------- 괴물 여덟 (코드로 만듦). 앞은 -z, 아이들 쪽이에요 ---------- */
 const MONS = [
   {name:'꿀꺽이', body:'#4fb83a', dark:'#2a7a2a', eyes:1, iris:'#ffb020', size:1},
   {name:'털북숭이', body:'#4a8ae0', dark:'#254f9a', eyes:2, iris:'#ff5a3a', size:1.06, fur:1},
   {name:'눈알 괴물', body:'#9a4ad0', dark:'#5a2290', eyes:5, iris:'#5aff9a', size:1.1, tent:1},
   {name:'호박 대왕', body:'#f0801e', dark:'#3a2a1a', eyes:0, iris:'#ffe04a', size:1.16, pump:1},
+  {name:'꽁꽁 설인', body:'#dcf0ff', dark:'#4a80c0', eyes:2, iris:'#2a7aff', size:1.18, fur:1, ice:1, tall:1},
+  {name:'해골 대왕', body:'#f4ecd4', dark:'#33284a', eyes:0, iris:'#5aff7a', size:1.2, bone:1, tall:1},
+  {name:'고철 로봇', body:'#8fa2ba', dark:'#38445a', eyes:2, iris:'#ff2a2a', size:1.24, robot:1, tall:1},
   {name:'불꽃 마왕', body:'#3a1420', dark:'#1a0a10', eyes:3, iris:'#ffcc20', size:1.32, fire:1}
 ];
 function makeMonster(k) {
@@ -292,7 +295,7 @@ function makeMonster(k) {
   const M = {g, all, k, c, legs:[], arms:[], eyes:[], wob:[]};
   const torso = new THREE.Group(); torso.position.y = 1.1; all.add(torso); M.torso = torso;
   const T = (...a) => { const m = mesh(...a); m.castShadow = true; torso.add(m); return m; };
-  T(SPH, c.pump ? dark : body, 0, 1.6, .35, 2.15, 2.25, 1.7);
+  T(SPH, c.pump || c.bone ? dark : body, 0, 1.6, .35, 2.15, 2.25, 1.7);
   // 속이 비치는 배: 잡힌 친구들이 여기서 꼼지락거려요
   M.belly = new THREE.Group(); M.belly.position.set(0, 1.5, -1.15); torso.add(M.belly);
   const back = mesh(new THREE.CircleGeometry(1.45, 28), GLOW('#ff9ab0'), 0, 0, -.42); back.rotation.y = Math.PI; back.scale.y = .98; M.belly.add(back); M.bellyM = back.material;
@@ -331,12 +334,26 @@ function makeMonster(k) {
     for (const s of [-1, 1]) for (let j = 0; j < 5; j++) { const v = mesh(SPH, MAT('#4a8a2a'), s * (1.2 + j * .22), 2.7 - j * .5, -.9 + j * .1, .3, .14, .3); v.rotation.z = j; torso.add(v); }
   }
   // 뿔·털·불꽃·날개
-  if (!c.pump && !c.tent) { const hs = c.fire ? 1.5 : c.fur ? 1.1 : .7, hm = c.fire ? MAT('#1a1014', {roughness:.3}) : MAT('#ffe8b0');
+  if (!c.pump && !c.tent && !c.bone && !c.robot) { const hs = c.fire ? 1.5 : c.fur ? 1.1 : .7, hm = c.ice ? MAT('#6ac8ff', {roughness:.1, emissive:lin('#1a6ac0'), emissiveIntensity:.5}) : c.fire ? MAT('#1a1014', {roughness:.3}) : MAT('#ffe8b0');
     for (const s of [-1, 1]) for (let j = 0; j < 5; j++) { const h = mesh(CONE, hm, s * (1.0 + Math.sin(j * .5) * .75 * hs), 1.3 + j * .32 * hs, f + .1, (.36 - j * .06) * (hs * .5 + .5), .62 * hs, (.36 - j * .06) * (hs * .5 + .5)); h.rotation.z = -s * (.9 - j * .28); up.add(h); } }
   if (c.fur) { const d = new THREE.Object3D(), n = 260, fm = new THREE.InstancedMesh(new THREE.ConeGeometry(.17, .75, 5), body, n); let q = 0;
-    for (let i = 0; i < n; i++) { const y = 1 - 2 * (i + .5) / n, a = i * 2.4, r = Math.sqrt(1 - y * y), x = Math.cos(a) * r, z = Math.sin(a) * r; if (z < -.45 && y < .75) continue; d.position.set(x * 2.15, 1.6 + y * 2.25, .35 + z * 1.7); d.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(x, y - .7, z).normalize()); d.updateMatrix(); fm.setMatrixAt(q++, d.matrix); } fm.count = q; torso.add(fm);
+    for (let i = 0; i < n; i++) { const y = 1 - 2 * (i + .5) / n, a = i * 2.4, r = Math.sqrt(1 - y * y), x = Math.cos(a) * r, z = Math.sin(a) * r; if (z < -.45 && y < .75 || z > .4 && Math.abs(x) < .72 && Math.abs(y - .15) < .7) continue; d.position.set(x * 2.15, 1.6 + y * 2.25, .35 + z * 1.7); d.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(x, y - .7, z).normalize()); d.updateMatrix(); fm.setMatrixAt(q++, d.matrix); } fm.count = q; torso.add(fm);
     for (let i = 0; i < 26; i++) { const a = i * 2.4, r = Math.sqrt(i / 26) * 1.35, t = mesh(new THREE.ConeGeometry(.17, .8, 5), body, Math.cos(a) * r, Math.sqrt(Math.max(0, 3 - r * r)) * .95 + .15, f + Math.abs(Math.sin(a) * r) * .9); t.rotation.set(.3, 0, -Math.cos(a) * r * .5); up.add(t); } }
-  if (!c.fur && !c.pump && !c.fire) for (let i = 0; i < 12; i++) { const a = i * 2.4; T(SPH, dark, Math.cos(a) * 1.7, 1.6 + Math.sin(a) * 1.7, .9 + (i % 3) * .3, .28, .28, .28); }
+  if (!c.fur && !c.pump && !c.fire && !c.bone && !c.robot) for (let i = 0; i < 12; i++) { const a = i * 2.4; T(SPH, dark, Math.cos(a) * 1.7, 1.6 + Math.sin(a) * 1.7, .9 + (i % 3) * .3, .28, .28, .28); }
+  if (c.ice) { const ic = MAT('#8ad8ff', {roughness:.08, emissive:lin('#2a80d0'), emissiveIntensity:.45, flatShading:true}), g6 = new THREE.ConeGeometry(1, 1, 5); // 머리와 어깨에 삐죽삐죽 얼음, 고드름 수염
+    for (let i = 0; i < 7; i++) { const x = (i - 3) * .42, k = mesh(g6, ic, x, 1.9 - Math.abs(x) * .3, f + .35, .3, 1.7 - Math.abs(x) * .55, .3); k.rotation.set(.35, 0, -x * .35); k.castShadow = true; up.add(k); }
+    for (const q of [-1, 1]) for (let i = 0; i < 4; i++) { const k = mesh(g6, ic, q * (1.35 + i * .28), 3.55 - i * .25, .5 + (i % 2) * .5, .3, 1.5 - i * .2, .3); k.rotation.z = -q * (.35 + i * .22); k.castShadow = true; torso.add(k); }
+    for (let i = -3; i <= 3; i++) { const k = mesh(g6, ic, i * .4, -1.25 + Math.abs(i) * .12, f - 1.25 + Math.abs(i) * .12, .16, .9 - Math.abs(i) * .12, .16); k.rotation.x = Math.PI; jaw.add(k); } }
+  if (c.bone) { const gold = MAT('#ffc830', {roughness:.3, emissive:lin('#a06800'), emissiveIntensity:.4}); // 갈비뼈, 텅 빈 눈에 초록 불, 금관
+    for (let i = 0; i < 6; i++) { const y = .1 + i * .6, w = Math.sqrt(Math.max(.1, 1 - ((y - 1.6) / 2.35) ** 2)), b = mesh(new THREE.TorusGeometry(1, .085, 7, 30), body, 0, y, .35, 2.2 * w, 1.78 * w, 2.2); b.rotation.x = Math.PI / 2; b.castShadow = true; torso.add(b); }
+    for (const q of [-1, 1]) { up.add(mesh(SPH, black, q * .72, .8, f - 1.28, .5, .55, .32), mesh(SPH, GLOW('#5aff7a'), q * .72, .8, f - 1.56, .18)); for (let i = 0; i < 3; i++) { const k = mesh(CONE, body, q * (1.75 + i * .3), 3.5 - i * .35, .5, .24, 1.2 - i * .2, .24); k.rotation.z = -q * (.5 + i * .3); torso.add(k); } }
+    up.add(mesh(SPH, black, 0, .35, f - 1.68, .16, .22, .1)); const cr = mesh(new THREE.CylinderGeometry(1.32, 1.2, .7, 24, 1, true), gold, 0, 1.55, f); cr.material.side = THREE.DoubleSide; cr.castShadow = true; up.add(cr);
+    for (let i = 0; i < 8; i++) { const a = i * .785, x = Math.cos(a) * 1.3, z = f + Math.sin(a) * 1.3; up.add(mesh(CONE, gold, x, 2.3, z, .3, .9, .3), mesh(SPH, GLOW(i % 2 ? '#ff3a6a' : '#3ad0ff'), x * 1.02, 1.6, f + (z - f) * 1.04, .17)); } }
+  if (c.robot) { const red = GLOW('#ff3030'), org = GLOW('#ffa020'), tooth = (R, n, m) => { const G = new THREE.Group(), w = mesh(CYL, m, 0, 0, 0, R, .3, R); w.rotation.z = Math.PI / 2; G.add(w); for (let i = 0; i < n; i++) { const a = i / n * 6.283, b = mesh(BOX, m, 0, Math.cos(a) * R, Math.sin(a) * R, .3, .36, .36); b.rotation.x = a; G.add(b); } return G; };
+    M.gear = []; for (const q of [-1, 1]) { const G = tooth(.95, 9, MAT('#d08a3a', {roughness:.4})), G2 = tooth(.6, 7, dark); G.position.set(q * 2.25, 1.3, .7); G2.position.set(q * 2.2, 2.7, 1); torso.add(G, G2); M.gear.push([G, q], [G2, -q * 1.6]); // 톱니바퀴, 굴뚝, 더듬이
+      const p = mesh(CYL, dark, q * 1.25, 4.1, 1.15, .27, 2.4, .27); p.castShadow = true; torso.add(p, mesh(CYL, org, q * 1.25, 5.32, 1.15, .2, .06, .2), mesh(CYL, MAT('#d08a3a'), q * 1.25, 5.05, 1.15, .34, .25, .34));
+      const an = mesh(CYL, dark, q * .8, 2.1, f, .07, 1.6, .07); an.rotation.z = -q * .3; up.add(an, mesh(SPH, red, q * 1.05, 2.95, f, .25)); }
+    const band = mesh(new THREE.CylinderGeometry(1.8, 1.8, .3, 28, 1, true), dark, 0, .25, f); up.add(band); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; up.add(mesh(SPH, org, Math.cos(a) * 1.82, .25, f + Math.sin(a) * 1.82, .1)); T(SPH, dark, Math.cos(a) * 1.75, 3.05, .35 + Math.sin(a) * 1.4, .14); } }
   if (c.fire) { M.fl = []; const fl = [GLOW('#ff5a10', {transparent:true, opacity:.9}), GLOW('#ffc020', {transparent:true, opacity:.9})];
     for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283, m = mesh(CONE, fl[i % 2], Math.cos(a) * .95, 1.75, f + Math.sin(a) * .8 + .15, .32, 1.3, .32); up.add(m); M.fl.push(m); }
     for (const s of [-1, 1]) { const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(1.5, 2.4); sh.lineTo(4, 2.8); sh.quadraticCurveTo(3.2, 1.6, 3.4, .5); sh.quadraticCurveTo(2.4, .8, 2.1, -.4); sh.quadraticCurveTo(1.2, .2, 0, -.9); const w = mesh(new THREE.ShapeGeometry(sh), MAT('#7a1020', {side:THREE.DoubleSide, emissive:lin('#5a0808')}), s * 1.2, 2.2, 1.4); w.scale.x = s; torso.add(w); M.wob.push([w, -1, s]); }
@@ -370,9 +387,10 @@ function poseMonster(M, st, u, t, n, dt) {
   M.arms.forEach(({g, s}, i) => { to(g.rotation, 'x', armX + (mv ? s * sm * .3 : 0)); to(g.rotation, 'y', st === 'ache' || st === 'happy' ? s * .75 : mv ? s * .15 : 0); });
   for (const E of M.eyes) { E.p.rotation.y = st === 'warn' || st === 'sniff' ? Math.sin(u * 5) * .5 : 0; to(E.lid.rotation, 'x', lid ? -1.5 * lid : st === 'roar' ? .1 : -.45); }
   for (const [b, j, i] of M.wob) if (j < 0) b.rotation.y = i * (.25 + Math.sin(t * 7) * .4); else b.position.y = -.12 * j + Math.sin(t * 5 + j * .7 + i) * .1 * j;
+  if (M.gear) for (const [G, v] of M.gear) G.rotation.x = t * v * (mv ? 4 : 1);
   if (M.fl) M.fl.forEach((f, i) => { f.scale.y = 1.1 + Math.sin(t * 13 + i * 1.9) * .45; f.rotation.z = Math.sin(t * 9 + i) * .15; });
   const bs = 1 + Math.min(.3, n * .02) + (st === 'ache' ? Math.sin(u * 30) * .05 : 0); M.belly.scale.setScalar(bs);
-  M.snf.visible = st === 'warn' || st === 'sniff'; const top = 7.3 * M.c.size + (M.k === 2 ? 1.6 : 0); M.snf.position.set(1.8, top + Math.sin(t * 14) * .12, -1); M.stars.visible = st === 'bonk' || st === 'ache'; M.stars.position.y = top - .3; M.stars.rotation.y = t * 4;
+  M.snf.visible = st === 'warn' || st === 'sniff'; const top = 7.3 * M.c.size + (M.c.tent || M.c.tall ? 1.6 : 0); M.snf.position.set(1.8, top + Math.sin(t * 14) * .12, -1); M.stars.visible = st === 'bonk' || st === 'ache'; M.stars.position.y = top - .3; M.stars.rotation.y = t * 4;
 }
 // 잡힌 친구를 배 속 자리에 앉혀요 (해바라기 씨처럼 빙 둘러서)
 function seatBelly(M, Ks, t) {
@@ -386,7 +404,7 @@ function faceBack(back) { const M = H.M; M.belly.position.set(0, back ? 2.1 : 1.
 const mouthPos = () => { const v = new THREE.Vector3(0, 0, -1.9); H.M.head.updateWorldMatrix(true, false); return H.M.head.localToWorld(v); };
 // 혀 끝을 (wx,y,wz)까지 뻗어요
 function lash(on, v) { const M = H.M; M.lash.visible = M.lashTip.visible = on; if (!on) return; const a = mouthPos(), d = v.clone().sub(a), L = d.length(); M.lash.position.copy(a); M.lash.scale.set(1, L, 1); M.lash.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); M.lashTip.position.copy(v); }
-function setMonster(r) { const k = (r - 1) % 5; if (H.M && H.M.k === k) return; for (const K of kidKs()) unseat(K); if (H.M) H.S.remove(H.M.g, H.M.lash, H.M.lashTip); H.M = makeMonster(k); H.S.add(H.M.g, H.M.lash, H.M.lashTip); }
+function setMonster(r) { const k = (r - 1) % MONS.length; if (H.M && H.M.k === k) return; for (const K of kidKs()) unseat(K); if (H.M) H.S.remove(H.M.g, H.M.lash, H.M.lashTip); H.M = makeMonster(k); H.S.add(H.M.g, H.M.lash, H.M.lashTip); }
 const kidKs = () => V ? [...V.kids.values()].map(k => k.K) : [...H.players.values()].map(p => p.K).filter(Boolean);
 
 /* ---------- 연결: 인터넷(PeerJS) 또는 같은 컴퓨터 탭끼리(?local) ---------- */
@@ -492,7 +510,7 @@ $('#codeBox').addEventListener('keydown', e => { if (e.key === 'Enter') $('#code
 
 /* =================== 선생님 화면 =================== */
 let H = null, V = null;
-const W = 10, PR = .45, SPEED = 5.5, JUMP = 7, GRAV = 21, LEN = 170, ROUNDS = 5; // 길 반폭, 꼬마 반지름, 달리기 빠르기, 점프, 중력, 길이, 판 수
+const W = 10, PR = .45, SPEED = 5.5, JUMP = 7, GRAV = 21, LEN = 170, ROUNDS = 8; // 길 반폭, 꼬마 반지름, 달리기 빠르기, 점프, 중력, 길이, 판 수
 // 꾸불꾸불 길: 놀이 계산은 곧은 길(x = 옆, z = 앞뒤)로 하고, 그릴 때만 휘게 해요
 const CX = s => 8 * Math.sin(s / 22) + 2 * Math.sin(s / 11 + 1);
 const CXd = s => 8 / 22 * Math.cos(s / 22) + 2 / 11 * Math.cos(s / 11 + 1);
@@ -505,10 +523,13 @@ function put(m, x, y, z, ry = 0) { const [wx, wz] = toW(x, z); m.position.set(wx
 // sniff 혀를 내미는 시간, free 종이 없어도 저절로 퉤 하는 시간(0은 안 함), again 모두 잡혔을 때 다시 나오는 횟수
 const LVS = [
   {v:2.4, near:9, pack:0, trip:.35, few:.82, from:26, sniff:1, free:5, again:99, warn:6, gap:14, mod:1, both:1, bells:4, kinds:['box']},
-  {v:3.4, near:7.5, pack:.1, trip:.45, few:.72, from:20, sniff:2.5, free:10, again:99, warn:5, gap:12, mod:1, both:1, bells:4, kinds:['box', 'puddle']},
-  {v:4, near:6.4, pack:.2, trip:.55, few:.62, from:16, sniff:5, free:0, again:4, warn:4.4, gap:10.5, mod:1, both:1, bells:4, kinds:['box', 'puddle', 'barrel']},
-  {v:4.4, near:5.6, pack:.3, trip:.7, few:.52, from:16, sniff:7, free:0, again:3, warn:4, gap:9.5, mod:1, both:1, bells:3, kinds:['puddle', 'box', 'barrel', 'hand']},
-  {v:4.8, near:4.7, pack:.42, trip:.85, few:.45, from:16, sniff:7, free:0, again:2, warn:3.6, gap:9, mod:2, both:1, bells:3, kinds:['box', 'barrel', 'hand', 'web', 'wall']}
+  {v:3.4, near:7.5, pack:.1, trip:.45, few:.72, from:20, sniff:2.5, free:10, again:99, warn:5, gap:11.5, mod:1, both:1, bells:4, kinds:['box', 'puddle', 'ice']},
+  {v:3.9, near:6.6, pack:.18, trip:.5, few:.64, from:16, sniff:4.5, free:0, again:4, warn:4.5, gap:10.3, mod:1, both:1, bells:4, kinds:['box', 'puddle', 'ball', 'barrel']},
+  {v:4.1, near:6.2, pack:.22, trip:.55, few:.6, from:16, sniff:5, free:0, again:4, warn:4.3, gap:9.9, mod:1, both:1, bells:4, kinds:['box', 'ball', 'puddle', 'barrel', 'hand']},
+  {v:4.3, near:5.9, pack:.26, trip:.6, few:.57, from:16, sniff:5.5, free:0, again:4, warn:4.1, gap:9.6, mod:1, both:1, bells:4, kinds:['box', 'ice', 'barrel', 'wall', 'ball', 'ice']},
+  {v:4.45, near:5.5, pack:.31, trip:.65, few:.54, from:16, sniff:6, free:0, again:3, warn:4, gap:9.4, mod:1, both:1, bells:3, kinds:['box', 'web', 'ball', 'hand', 'swing']},
+  {v:4.6, near:5.2, pack:.36, trip:.7, few:.52, from:16, sniff:6.5, free:0, again:3, warn:3.8, gap:9.2, mod:1, both:1, bells:3, kinds:['box', 'swing', 'barrel', 'fire', 'wall', 'spin']},
+  {v:4.8, near:4.8, pack:.42, trip:.8, few:.47, from:16, sniff:7, free:0, again:3, warn:3.6, gap:9, mod:2, both:1, bells:3, kinds:['box', 'web', 'swing', 'hand', 'spin', 'ball', 'barrel', 'fire']}
 ];
 const LV = r => LVS[clamp(r, 1, ROUNDS) - 1];
 
@@ -612,7 +633,7 @@ function renderLobby() {
 function renderCtrl() {
   const box = $('#ctrl'); box.textContent = '';
   const b = (t, f, hot) => { const e = document.createElement('button'); e.className = 'btn' + (hot ? ' hot' : ''); e.textContent = t; e.onclick = f; box.append(e); return e; };
-  if (H.phase === 'lobby') { b('🤖 연습 친구 5명', () => addBots(5)); b('👹 도망가자!', startRace, true).disabled = !H.players.size; }
+  if (H.phase === 'lobby') { b('🔄 다른 괴물', () => toLobby(H.round % ROUNDS + 1)); b('🤖 연습 친구 5명', () => addBots(5)); b('👹 도망가자!', startRace, true).disabled = !H.players.size; }
   else if (H.phase !== 'result') b('그만! 결과 보기', endRace);
   else { b('🔁 같은 괴물 다시', () => toLobby(H.round)); H.round < ROUNDS ? b('▶ 다음 괴물', () => toLobby(H.round + 1), true) : b('🏠 처음부터', () => { for (const p of H.players.values()) p.star = 0; toLobby(1); }, true); }
 }
@@ -662,7 +683,8 @@ function botThink(p, dt) {
   const b = H.inBelly && H.bells.find(b => !b.used && b.z < p.z && p.z - b.z < 14); if (b) tx = b.x;
   for (const o of H.obs) { const d = p.z - (o.type === 'barrel' ? o.zz : o.z); if (d < 0 || d > 5) continue;
     if (o.type === 'puddle' || o.type === 'web') { for (const [x] of o.bits) if (Math.abs(x - p.x) < 2.2) tx = x + (p.x > x ? 2.6 : -2.6); }
-    else if (d < 1.9 && Math.random() < dt * 14) p.wantJump = .1; }
+    else if (o.type === 'ball' || o.type === 'fire') { for (const b of o.bits) if (Math.abs(b.x - p.x) < 1.4) tx = b.x + (p.x > b.x ? 2 : -2); }
+    else if (o.type !== 'ice' && d < (o.type === 'spin' ? 4 : 1.9) && Math.random() < dt * 14) p.wantJump = .1; }
   p.ix = clamp((tx - p.x) * .7, -1, 1);
 }
 function hitObstacles(p, ground) {
@@ -672,6 +694,10 @@ function hitObstacles(p, ground) {
     else if (o.type === 'box') { if (p.y < .6 && Math.abs(p.z - o.z) < .85 && o.bits.some(x => Math.abs(p.x - x) < 1)) trip(p, 3); }
     else if (o.type === 'wall') { if (p.y < .42 && Math.abs(p.z - o.z) < .65) trip(p, 3); }
     else if (o.type === 'barrel') { if (o.u > .08 && o.u < .92 && Math.abs(p.z - o.zz) < .75 && p.y < .55) trip(p, 4); }
+    else if (o.type === 'ball') { if (o.bits.some(b => b.up > .6 && p.y < 1 && Math.hypot(p.x - b.x, p.z - b.zz) < 1.05)) trip(p, 4); }
+    else if (o.type === 'swing') { if (o.bits.some(b => b.by < 2.2 && Math.abs(p.z - o.z) < .95 && Math.abs(p.x - b.bx) < 1.1)) trip(p, 3); }
+    else if (o.type === 'spin') { if (p.y < .6) for (const b of o.bits) { const dx = p.x - b.x, dz = p.z - o.z, c = Math.cos(b.a), q = Math.sin(b.a); if (Math.abs(dx * c - dz * q) < 3.8 && Math.abs(dx * q + dz * c) < .5) { trip(p, 3); break; } } }
+    else if (o.type === 'fire') { if (o.bits.some(b => b.up > .5 && Math.hypot(p.x - b.x, p.z - b.z) < .8)) trip(p, 3); }
     else if (o.type === 'hand') { for (const b of o.bits) if (b.up > .6 && p.y < .5 && Math.hypot(p.x - b.x, p.z - b.z) < .75) { trip(p, 0); break; } }
   }
 }
@@ -687,7 +713,7 @@ function moveKid(p, dt) {
   if (ground) for (const o of H.obs) if (o.type === 'web' && Math.abs(p.z - o.z) < 2) for (const [x, z] of o.bits) if (Math.hypot(p.x - x, p.z - z) < 1.9) slow = .4;
   slow *= clamp(1.08 - (H.mz - p.z - 6) * .022, .78, 1.08); // 뒤처진 아이는 조금 빠르게, 앞선 아이는 조금 느리게: 모두 괴물 앞에서 우르르
   if (p.stun > 0) { p.stun -= dt; const f = Math.exp(-3 * dt); p.vx *= f; p.vz *= f; }
-  else { const k = Math.min(1, dt * (ground ? 22 : 10)); p.vx += (p.ix * SPEED * slow - p.vx) * k; p.vz += (-p.iy * SPEED * slow - p.vz) * k; }
+  else { const k = Math.min(1, dt * (!ground ? 10 : H.obs.some(o => o.type === 'ice' && Math.abs(p.z - o.z) < 2.3) ? 2.2 : 22)); p.vx += (p.ix * SPEED * slow - p.vx) * k; p.vz += (-p.iy * SPEED * slow - p.vz) * k; }
   if (p.wantJump > 0) { if (ground && p.stun <= 0) { p.vy = JUMP * (slow < .6 ? .8 : 1); p.wantJump = 0; } else p.wantJump -= dt; }
   p.vy -= GRAV * dt; p.y += p.vy * dt; if (p.y < 0) { p.y = 0; p.vy = 0; }
   p.x = clamp(p.x + p.vx * dt, -W + PR, W - PR); p.z = Math.min(p.z + p.vz * dt, H.mz - 1.5); p.imm -= dt;
@@ -834,6 +860,7 @@ const LANES = [...Array(11)].map((_, i) => (i - 5) * 1.74);
 function buildCourse() {
   rr = seeded(H.seed); if (H.course) H.S.remove(H.course); H.course = new THREE.Group(); H.S.add(H.course); H.obs = []; H.spots = []; H.bells = [];
   const L = LV(H.round), C = H.course, wood = MAT('#b07a48'), woodD = MAT('#7a4e2c'), bushM = MAT('#3f9a4a', {roughness:.9}), bushL = MAT('#5aba5a', {roughness:.9}), stone = MAT('#a09ab8', {roughness:.95, flatShading:true}), gold = MAT('#ffc830', {metalness:.3, roughness:.3, emissive:lin('#a06800'), emissiveIntensity:.35}), skinM = MAT('#8ac070'), web = new THREE.MeshBasicMaterial({map:webTex(), transparent:true, depthWrite:false});
+  const iceM = MAT('#86cdee', {roughness:.15, emissive:lin('#2a78b8'), emissiveIntensity:.3}), iron = MAT('#3a3850', {roughness:.4});
   const n = Math.floor((LEN - 12 - L.from) / L.gap), bellAt = [...Array(L.bells)].map((_, i) => Math.round((i + .7) * n / L.bells));
   const hideout = (s, zs) => { const x = s * rr(3.4, 6.8), G = put(new THREE.Group(), x, 0, zs), bar = -zs < LEN / 2 && rr(0, 1) < .5;
       if (bar) for (const [a, b, h] of [[-.9, .5, 1.3], [.1, .85, 1.5], [1, .4, 1.25], [-.35, -.75, .85], [.6, -.7, .8]]) { const q = mesh(CYL, wood, a, h / 2, b, .5, h, .5); q.castShadow = true; G.add(q); for (const y of [.25, .75]) G.add(mesh(CYL, woodD, a, h * y, b, .53, .09, .53)); }
@@ -846,6 +873,12 @@ function buildCourse() {
     if (type === 'barrel') { o.outer = live(new THREE.Group()); o.inner = new THREE.Group(); const m = mesh(CYL, wood, 0, 0, 0, .5, W * 2 - .4, .5); m.rotation.z = Math.PI / 2; m.castShadow = true; o.inner.add(m); for (let x = -9; x <= 9; x += 3) { const h = mesh(new THREE.TorusGeometry(.51, .06, 6, 18), woodD, x, 0, 0); h.rotation.y = Math.PI / 2; o.inner.add(h); } for (const [y, zz] of [[.5, 0], [-.5, 0], [0, .5], [0, -.5]]) o.inner.add(mesh(BOX, woodD, 0, y, zz, W * 2 - .4, .05, .05)); o.outer.add(o.inner); g.add(o.outer); }
     if (type === 'hand') LANES.forEach((x, k) => { if (rr(0, 1) < L.few) return; const h = live(new THREE.Group()), dz = rr(-1.3, 1.3); h.add(mesh(CYL, skinM, 0, -.1, 0, .17, 1.1, .17), mesh(SPH, skinM, 0, .5, 0, .27, .27, .14)); for (let f = -2; f <= 2; f++) { const q = mesh(CYL, skinM, f * .13, .82 - Math.abs(f) * .07, -.03, .055, .42, .055); q.rotation.set(-.35, 0, -f * .16); h.add(q); } const G = put(new THREE.Group(), x, 0, z + dz); G.add(mesh(SPH, MAT('#4a3a3a'), 0, 0, 0, .5, .14, .5), h); g.add(G); o.bits.push({x, z:z + dz, h, ph:rr(0, 1), up:0}); });
     if (type === 'web') for (const [a, b] of [[-W + 2, -5], [-1.5, 1.5], [5, W - 2]]) { const x = rr(a, b); o.bits.push([x, z]); g.add(put(mesh(new THREE.CircleGeometry(2, 24).rotateX(-Math.PI / 2), web), x, .05, z)); const s = new THREE.Group(); s.add(mesh(SPH, MAT('#2a1a3a'), 0, .3, 0, .34, .26, .4), mesh(SPH, GLOW('#ff4a5a'), -.1, .36, .36, .06), mesh(SPH, GLOW('#ff4a5a'), .1, .36, .36, .06)); for (let q = 0; q < 8; q++) { const l = mesh(CYL, MAT('#2a1a3a'), (q % 2 ? 1 : -1) * .45, .25, -.3 + (q >> 1) * .2, .03, .7, .03); l.rotation.z = (q % 2 ? 1 : -1) * 1; s.add(l); } g.add(put(s, x + .6, 0, z - .8)); }
+    if (type === 'ice') g.add(ribbon(-W, W, z + 2.3, z - 2.3, .035, iceM), ...[...Array(7)].map(() => put(mesh(BOX, GLOW('#ffffff'), 0, 0, 0, rr(.8, 1.8), .02, .07), rr(-8, 8), .05, z + rr(-1.8, 1.8), rr(.3, 1))));
+    if (type === 'ball') { const snow = MONS[H.round - 1].ice; for (let k = 0; k < 4; k++) { const x = -7.5 + k * 5 + rr(-1.3, 1.3), h = live(new THREE.Group()), q = mesh(new THREE.IcosahedronGeometry(.85, 1), snow ? MAT('#f4faff', {flatShading:true}) : stone); q.castShadow = true; h.add(q); g.add(h); o.bits.push({x, h, ph:rr(0, 1), z}); } }
+    if (type === 'swing') { g.add(put(mesh(BOX, woodD, 0, 0, 0, W * 2 + 1, .28, .28), 0, 5.6, z)); for (const e of [-1, 1]) g.add(put(mesh(BOX, woodD, 0, 0, 0, .4, 5.6, .4), e * (W + .3), 2.8, z));
+      for (const x of [-4.9, 4.9]) { const h = live(new THREE.Group()), q = mesh(SPH, iron, 0, -4.6, 0, .85); q.castShadow = true; h.add(mesh(CYL, iron, 0, -2, 0, .07, 4, .07), q); for (let i = 0; i < 6; i++) { const a = i * 1.047, c = mesh(CONE, iron, Math.cos(a) * .95, -4.6 + Math.sin(a) * .95, 0, .18, .45, .18); c.rotation.z = a - Math.PI / 2; h.add(c); } g.add(h); o.bits.push({x, h, ph:rr(0, 6)}); } }
+    if (type === 'spin') for (const x of [-4.9, 4.9]) { const h = live(new THREE.Group()), q = mesh(CYL, wood, 0, 0, 0, .28, 7.4, .28); q.rotation.z = Math.PI / 2; q.castShadow = true; h.add(q); for (const e of [-3, -1.6, 1.6, 3]) { const c = mesh(CYL, MAT('#e8343c'), e, 0, 0, .3, .5, .3); c.rotation.z = Math.PI / 2; h.add(c); } g.add(h, put(mesh(CYL, woodD, 0, 0, 0, .42, 1.1, .42), x, .55, z)); o.bits.push({x, h, ph:rr(0, 6), v:rr(0, 1) < .5 ? 1.7 : -1.7}); }
+    if (type === 'fire') { const vent = rr(0, 10) | 0; LANES.forEach((x, k) => { if (rr(0, 1) < L.few && k !== vent) return; const dz = rr(-1.3, 1.3), h = live(new THREE.Group()); { const fl = GLOW('#ff5a10', {transparent:true, opacity:.8}), ye = GLOW('#ffd83a'); h.add(mesh(SPH, fl, 0, .7, 0, .72, .8, .72), mesh(CONE, fl, 0, 2.1, 0, .6, 2.3, .6), mesh(SPH, ye, 0, .6, 0, .48, .65, .48), mesh(CONE, ye, 0, 1.45, 0, .38, 1.4, .38)); for (const e of [-1, 1]) { const c = mesh(CONE, fl, e * .5, 1.5, 0, .32, 1.4, .32); c.rotation.z = -e * .3; h.add(c); } } const G = put(new THREE.Group(), x, 0, z + dz); G.add(mesh(CYL, iron, 0, .04, 0, .72, .08, .72), mesh(CYL, GLOW('#ff7a20'), 0, .09, 0, .45, .03, .45), h); g.add(G); o.bits.push({x, z:z + dz, h, ph:rr(0, 1), up:0}); }); }
     if (type === 'wall') for (let k = -7; k <= 7; k++) { const m = mesh(BOX, stone, 0, .32, 0, 1.36, .64 + rr(-.06, .06), .7); m.castShadow = true; g.add(put(m, k * 1.36, .32, z, rr(-.06, .06))); }
     H.obs.push(o);
     // 숨을 곳: 덤불, 나무통 무더기 (장애물 사이 가운데)
@@ -869,6 +902,10 @@ function animCourse(t, dt) {
   for (const o of H.obs) {
     if (o.type === 'barrel') { const v = t * .42 + o.z * .13; o.u = v - Math.floor(v); o.zz = o.z - 3 + o.u * 6; const s = Math.max(.01, Math.min(1, o.u * 7, (1 - o.u) * 7)); put(o.outer, 0, .5 * s, o.zz); o.outer.scale.set(1, s, s); o.inner.rotation.x = v * 6 / .5; }
     if (o.type === 'hand') for (const b of o.bits) { const u = (t / 2.6 + b.ph) % 1; b.up = clamp(Math.min(u, .62 - u) * 12, 0, 1); b.h.position.y = -1.2 + b.up * 1.3; b.h.rotation.z = Math.sin(t * 7 + b.ph * 9) * .22; }
+    if (o.type === 'ball') for (const b of o.bits) { const v = t * .4 + b.ph, u = v - Math.floor(v), q = Math.max(.01, Math.min(1, u * 7, (1 - u) * 7)); b.up = q; b.zz = o.z - 3.4 + u * 6; put(b.h, b.x, .85 * q, b.zz); b.h.scale.setScalar(q); b.h.children[0].rotation.x = u * 7; }
+    if (o.type === 'swing') for (const b of o.bits) { const a = Math.sin(t * 1.7 + b.ph) * .85; put(b.h, b.x, 5.6, o.z); b.h.rotation.z = a; b.bx = b.x + Math.sin(a) * 4.6; b.by = 5.6 - Math.cos(a) * 4.6; }
+    if (o.type === 'spin') for (const b of o.bits) { b.a = t * b.v + b.ph; put(b.h, b.x, .5, o.z, b.a); }
+    if (o.type === 'fire') for (const b of o.bits) { const u = (t / 2.6 + b.ph) % 1; b.up = clamp(Math.min(u, .5 - u) * 10, 0, 1); b.h.visible = b.up > .02; b.h.scale.set(1, Math.max(.01, b.up * (1 + Math.sin(t * 23 + b.ph * 9) * .12)), 1); }
   }
   const hide = H.mst === 'warn' || H.mst === 'sniff' || H.mst === 'lick';
   H.marks.visible = hide; H.marks.position.y = Math.sin(t * 9) * .25;
@@ -973,7 +1010,7 @@ function padLoop() {
     V.shake = Math.max(0, (V.shake || 0) - dt * .5); let kx, ky, kz, lx, ly, lz;
     if (front || me.f & 4) { const z = me.f & 4 ? -LEN - 13 : me.f & 40 ? V.mz - 9 : me.z - 6; kx = me.f & 40 ? V.mx * .5 : me.x * .6; ky = 4.4; kz = z; lx = me.f & 40 ? V.mx : me.x * .5; ly = 3; lz = z + 10; } // 배 속·출발 전·탈출 뒤: 앞에서 괴물을 봐요
     else { // 카메라를 괴물 머리 바로 위에 둬서, 손과 이마는 아래에서 불쑥 나와도 내 꼬마는 안 가려요
-      const z = M.c.size, b = gap < 16 ? clamp(gap + .8, 5, 13) : 9, h = clamp((7 * z + (M.c.fire || M.c.tent ? 1.8 : 0)) / (1 - 2.5 * z / Math.max(gap, 4)), 11.5, 18), side = clamp((7 - gap) / 3, 0, 1) * (V.mx > 0 ? -1 : 1) * 1.8;
+      const z = M.c.size, b = gap < 16 ? clamp(gap + .8, 5, 13) : 9, h = clamp((7 * z + (M.c.fire || M.c.tent || M.c.tall ? 1.8 : 0)) / (1 - 2.5 * z / Math.max(gap, 4)), 11.5, 18), side = clamp((7 - gap) / 3, 0, 1) * (V.mx > 0 ? -1 : 1) * 1.8;
       kx = me.x * .9 + side; ky = (gap < 16 ? h : 11.5) + me.y * .3; kz = me.z + b; lx = me.x * .92; ly = 0; lz = me.z - 3.5; }
     if (!V.camOn || V.cf !== front + (me.f & 4)) { V.cam = [kx, ky, kz, lx, ly, lz]; V.camOn = true; V.cf = front + (me.f & 4); } [kx, ky, kz, lx, ly, lz].forEach((v, i) => V.cam[i] += (v - V.cam[i]) * Math.min(1, dt * 7));
     const C = V.cam, [wx, wz] = toW(C[0], C[2]), [ax, az] = toW(C[3], C[5]), j = V.shake; if (!eaten) { c.position.set(wx + rnd(-j, j), C[1] + rnd(-j, j), wz); c.lookAt(ax, C[4], az); }
