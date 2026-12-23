@@ -568,7 +568,6 @@ function onMsg(cid, m) {
   const p = H.players.get(H.byConn.get(cid)); if (!p) return;
   if (m.t === 'in') {
     let ix = +m.x || 0, iy = +m.y || 0; const l = Math.hypot(ix, iy); if (l > 1) { ix /= l; iy /= l; }
-    if (p.hide && Math.hypot(p.ix, p.iy) < .2 && Math.hypot(ix, iy) > .5) p.spot = null; // 손을 뗐다가 다시 밀면 나와요 (계속 밀고 있던 손은 괜찮아요)
     p.ix = ix; p.iy = iy;
     if (m.j !== p.jn) { p.jn = m.j; if (p.belly) punch(); else if (hiding()) p.spot = p.spot || nearSpot(p); else p.wantJump = .18; } // 0.18초 안에 땅에 닿으면 바로 점프
   }
@@ -687,8 +686,9 @@ function moveKid(p, dt) {
   if (p.wantJump > 0) { if (ground && p.stun <= 0) { p.vy = JUMP * (slow < .6 ? .8 : 1); p.wantJump = 0; } else p.wantJump -= dt; }
   p.vy -= GRAV * dt; p.y += p.vy * dt; if (p.y < 0) { p.y = 0; p.vy = 0; }
   p.x = clamp(p.x + p.vx * dt, -W + PR, W - PR); p.z = Math.min(p.z + p.vz * dt, H.mz - 1.5); p.imm -= dt;
-  p.hide = false; if (!hiding()) p.spot = null; else { // 숨기 버튼을 누른 아이만 숨어요
-    if (p.spot) { const a = p.order * 2.4, q = {x:p.spot.x + Math.cos(a) * .6, z:p.spot.z + Math.sin(a) * .5}, d = far2(q, p), k = Math.min(1, dt * 9 / Math.max(d, .01)); p.hide = d < 1.5; p.x += (q.x - p.x) * k; p.z += (q.z - p.z) * k; p.vx = p.vz = 0; } }
+  // 숨기 버튼을 누른 아이만 숨어요. 누르는 순간부터 킁킁이 끝날 때까지 안전!
+  if (!hiding()) p.spot = null; p.hide = !!p.spot;
+  if (p.spot) { const a = p.order * 2.4, q = {x:p.spot.x + Math.cos(a) * .6, z:p.spot.z + Math.sin(a) * .5}, d = far2(q, p), k = Math.min(1, dt * 9 / Math.max(d, .01)); p.x += (q.x - p.x) * k; p.z += (q.z - p.z) * k; p.vx = p.vz = 0; }
   if (!p.spot) hitObstacles(p, ground);
   if (H.inBelly && H.mst !== 'spit') for (const b of H.bells) if (!b.used && Math.hypot(b.x - p.x, b.z - p.z) < 1.5) { ring(b, p); break; }
   if (p.z <= -LEN) { p.fin = 1; p.finI = H.fin.length; p.hide = false; H.fin.push(p); sfx.fin(); sync(p); }
@@ -714,13 +714,14 @@ function moveMonster(dt) {
     if (H.mu > L.warn) { mset('sniff'); H.sniffEnd = L.sniff; } return; }
   // 혀: 쭉 뻗어 철썩 붙이고(둘레 친구까지) 입으로
   if (H.lickP) { const p = H.lickP; if (s === 'lick') H.sniffEnd -= dt;
+      if (!p.lick && p.hide) { H.lickP = null; mset('sniff'); return; } // 혀가 오는 사이에 숨었으면 헛스윙!
       if (H.mu > .2 && !p.lick) H.lickL = [p, ...f.filter(q => q !== p && !q.fly && !q.hide && Math.hypot(q.x - p.x, q.z - p.z) < 2).slice(0, 3)], H.lickL.forEach(q => { q.lick = true; q.lx = q.x; q.lz = q.z; });
       if (p.lick) { const u = clamp((H.mu - .2) / .22, 0, 1); for (const q of H.lickL) { q.x = q.lx + (H.mx - q.lx) * u; q.z = q.lz + (H.mz - 2 - q.lz) * u; q.y = 4.5 * u; } }
       if (H.mu > .42) { H.lickP = null; H.lickL.filter(q => H.players.has(q.pid)).forEach(swallow); if (s === 'whip') mset('chase'); else { mset('sniff'); H.mu = .45; } } return; }
   if (s === 'whip') { mset('chase'); return; }
   if (s === 'sniff' || s === 'lick') { H.sniffEnd -= dt;
     // 숨지 않은 친구를 아무나 골라 혀로 낼름
-    if (H.mu > .55) { const p = H.sniffEnd > 0 && f.filter(p => !p.fly && !p.hide && p.imm < 1 && H.mz - p.z < 75).sort(() => Math.random() - .5)[0]; if (p) { H.lickP = p; p.lx = p.x; p.lz = p.z; mset('lick'); sfx.lick(); } else if (H.mu > 1.3) { for (const q of f) if (q.hide) q.imm = 3.4; mset('roar'); sfx.roar(); H.nextSniff = rnd(6.5, 10); } }
+    if (H.mu > .55) { const p = H.sniffEnd > 0 && f.filter(p => !p.fly && !p.hide && p.imm < 1 && H.mz - p.z < 75).sort(() => Math.random() - .5)[0]; if (p) { H.lickP = p; p.lx = p.x; p.lz = p.z; mset('lick'); sfx.lick(); } else if (H.mu > 1.3) { for (const q of f) if (q.hide) q.imm = 5; mset('roar'); sfx.roar(); H.nextSniff = rnd(6.5, 10); } }
     return; }
   // 쫓기: 뒤쪽 무리(pack)와 멀어지면 빨라져서 늘 등 뒤에 있어요
   const tg = f.filter(p => !p.fly).sort((a, b) => b.z - a.z), r = tg[0]; if (!r) return;
@@ -939,7 +940,7 @@ function padStatus(me, gap) {
   if (s === 'result') t = '이번 판 ⭐ ' + (V.got || 0) + ' · 모두 ⭐ ' + (V.star || 0);
   else if (s === 'lobby') t = P.name + ' · 곧 괴물이 와요…'; else if (s === 'count') t = '쉿… 괴물이 깨요!';
   else if (f & 4) t = '🏠 탈출 성공!'; else if (V.g) t = V.g.t < SUCK ? '👅 으아악!' : '꿀꺽!'; else if (f & 40) { t = '😱 배 속이다! 콩콩 두드려!'; c = 'belly'; } else if (f & 16) t = '퉤! 다시 도망가!'; else if (s === 'finale') t = '휴~';
-  else if (hide) { t = f & 1 ? '🤫 쉿! 다시 밀면 나가' : '👃 킁킁… 숨기를 눌러!'; c = f & 1 ? 'safe' : 'hide'; } else if (H.inBelly) { t = '🔔 종을 쳐서 구해 줘!'; } else t = gap < 9 ? '👹 바로 뒤야!!' : '🏃 도망가!';
+  else if (hide) { t = f & 1 ? '🤫 쉿! 이제 안전해' : '👃 킁킁… 숨기를 눌러!'; c = f & 1 ? 'safe' : 'hide'; } else if (H.inBelly) { t = '🔔 종을 쳐서 구해 줘!'; } else t = gap < 9 ? '👹 바로 뒤야!!' : '🏃 도망가!';
   if (t !== V.stT) setSt(V.stT = t); const jb = s !== 'run' ? '🦘' : f & 40 ? '👊' : c ? '🤫' : '🦘'; if (jb + c !== V.jb) { V.jb = jb + c; $('#jumpBtn').innerHTML = `<b>${jb}</b>${{'👊':'콩콩!', '🤫':c === 'safe' ? '쉿…' : '숨기!'}[jb] || '점프'}`; }
   if (c !== V.cls) { $('#play').classList.remove('belly', 'hide', 'safe'); if (c) $('#play').classList.add(c); if (c === 'hide') vib([80, 60, 80]); V.cls = c; }
   const near = s === 'run' && !(f & 60) && !hide ? clamp((12 - gap) / 8, 0, 1) : 0; $('#danger').style.opacity = near * (.6 + Math.sin(H.t * 10) * .3);
