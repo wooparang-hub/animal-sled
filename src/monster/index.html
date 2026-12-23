@@ -471,11 +471,14 @@ const sfx = {
   fin:T0(t => [784, 1047].forEach((f, i) => osc('triangle', f, t + i * .08, .25, .15))),
   win:T0(t => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => osc('triangle', f, t + i * .13, .4, .2)))
 };
-// 배경 음악: 대기 화면부터 계속 흘러요. 괴물이 킁킁거리면 확 작아지고 심장 소리만 두근두근
+// 배경 음악: "도망가자!"를 누르면 처음부터 나오고, 판이 끝나면 스르륵 멈춰요. 괴물이 킁킁거리면 확 작아지고 심장 소리만 두근두근
 const MUSIC = new Audio(); MUSIC.preload = 'none'; MUSIC.loop = true;
-function musicOn() { if (!MUSIC.src) { MUSIC.src = 'music.mp3'; MUSIC.volume = .35; } if (MUSIC.paused) MUSIC.play().catch(() => {}); }
+function musicOn() { if (!MUSIC.src) MUSIC.src = 'music.mp3'; MUSIC.currentTime = 0; MUSIC.volume = .4; MUSIC.play().catch(() => {}); }
+const racing = () => H && (H.phase === 'count' || H.phase === 'run' || H.phase === 'finale');
+document.addEventListener('visibilitychange', () => { if (document.hidden) MUSIC.pause(); else if (racing() && H.net) MUSIC.play().catch(() => {}); }); // 다른 창으로 가면 멈춰요
 function musicStep(dt) {
-  const run = H.phase === 'run', hide = run && hiding(), v = hide ? .08 : run ? .6 : .35; MUSIC.volume = clamp(MUSIC.volume + (v - MUSIC.volume) * Math.min(1, dt * 4), 0, 1);
+  const hide = H.phase === 'run' && hiding(), v = !racing() ? 0 : hide ? .08 : H.phase === 'run' ? .6 : .4; MUSIC.volume = clamp(MUSIC.volume + (v - MUSIC.volume) * Math.min(1, dt * 4), 0, 1);
+  if (!v && MUSIC.volume < .02 && !MUSIC.paused) MUSIC.pause();
   if (hide && H.t > (H.hb || 0)) { H.hb = H.t + .9; sfx.heart(1); }
 }
 
@@ -506,7 +509,7 @@ const LVS = [
 const LV = r => LVS[clamp(r, 1, ROUNDS) - 1];
 
 function startHost() {
-  show('host'); initAudio(); musicOn();
+  show('host'); initAudio();
   const code = String(Math.floor(1000 + Math.random() * 9000));
   H = {players:new Map(), byConn:new Map(), order:0, phase:'lobby', round:1, obs:[], spots:[], bells:[], fin:[], botN:0, t:0, code, mz:16, mx:0, mst:'sleep', mu:0, inBelly:0, shake:0};
   $('#bigCode').textContent = code; $('#codeTag').textContent = code;
