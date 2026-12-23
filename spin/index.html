@@ -334,13 +334,13 @@ const W = 7, PR = .45, SPEED = 5.5, JUMP = 7, GRAV = 21, LEN = 130; // 길 반�
 const LOW_Y = .45, HIGH_Y = 1.3, ARM = W - .05; // 낮은 막대·높은 막대 높이, 막대 반 길이
 // 판마다 새 장애물이 하나씩 늘고 빨라져요
 // low 점프 · high 숙이기 · hammer 옆으로 · water 돌다리 점프 · punch 벽 주먹 · tiles 사라지는 발판 · ball 굴러오는 공 · cross 십자 막대 · belt 거꾸로 길
-const KINDS = ['low', 'high', 'hammer', 'water', 'punch', 'tiles', 'ball', 'cross', 'belt'];
+const KINDS = ['low', 'high', 'hammer', 'water', 'punch', 'tiles', 'ball', 'cross', 'belt', 'bee', 'lift', 'gate'];
 function roundPlan(r) {
-  const kinds = KINDS.slice(0, [1, 2, 3, 4, 5, 6, 8, 9][Math.min(r, 8) - 1]);
-  return {kinds, n:Math.min(4 + r, 10), w:Math.min(.75 + r * .13, 1.6)};
+  const kinds = KINDS.slice(0, [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12][Math.min(r, 11) - 1]);
+  return {kinds, n:Math.min(4 + r, 12), w:Math.min(.75 + r * .13, 1.6)};
 }
 const TIPS = {low:'🦘 낮은 막대는 점프!', high:'🙇 높은 막대는 숙이기!', hammer:'🔨 망치는 옆으로 피해요!', cross:'✖️ 십자 막대 조심!',
-  water:'🌊 돌을 잘 보고 콩! 콩! 뛰어서 건너요!', punch:'👊 벽 주먹 조심!', tiles:'🧊 발판이 사라져요! 빨리!', ball:'🎳 굴러오는 공을 피해요!', belt:'🔄 거꾸로 길! 힘껏 달려요!'};
+  water:'🌊 돌을 잘 보고 콩! 콩! 뛰어서 건너요!', punch:'👊 벽 주먹 조심!', tiles:'🧊 발판이 사라져요! 빨리!', ball:'🎳 굴러오는 공을 피해요!', bee:'🐝 벌떼 그림자를 피해요!', lift:'↕️ 막대가 내려오면 점프, 올라가면 숙이기!', gate:'🚪 문이 열릴 때 쏙! 닫히면 꽝!', belt:'🔄 거꾸로 길! 힘껏 달려요!'};
 const BELT = 3; // 거꾸로 길이 뒤로 미는 빠르기
 
 function startHost() {
@@ -442,7 +442,7 @@ function buildCourse() {
   const plan = roundPlan(H.round), stripe = stripeTex();
   // 장애물마다 길이가 달라서, 길이만큼 자리를 나눠 줘요 (긴 빙글 막대끼리 겹치지 않게)
   const types = [...Array(plan.n)].map((_, i) => plan.kinds[plan.kinds.length - 1 - i % plan.kinds.length]);
-  const SIZE = {low:ARM, high:ARM, cross:ARM, hammer:1.5, water:5.8, tiles:3, punch:2.5, ball:4, belt:3}, need = types.reduce((a, t) => a + SIZE[t] * 2, 0), free = Math.max(1, (LEN - 26 - need) / plan.n);
+  const SIZE = {low:ARM, high:ARM, cross:ARM, hammer:1.5, water:5.8, tiles:3, punch:2.5, ball:4, belt:3, bee:3.5, lift:1.5, gate:2.6}, need = types.reduce((a, t) => a + SIZE[t] * 2, 0), free = Math.max(1, (LEN - 26 - need) / plan.n);
   let zc = -12;
   const pole = MAT('#0e1c36', {roughness:.4}), cap = MAT('#ffd34a', {roughness:.4}), barM = new THREE.MeshStandardMaterial({map:stripe, roughness:.6});
   for (let i = 0; i < plan.n; i++) {
@@ -470,6 +470,32 @@ function buildCourse() {
         }
       }
       H.obs.push(o);
+    } else if (type === 'bee') {
+      // 🐝 벌떼 두 무리가 길 위를 붕붕 왔다 갔다. 바닥 그림자를 보고 피해요
+      const o = {type, g, z, x:0, half:3.5, swarms:[]}, yel = MAT('#ffd23a', {roughness:.4}), blk = MAT('#2a2a2a'), wing = new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:.6});
+      const sh = new THREE.CircleGeometry(1.5, 20), shM = new THREE.MeshBasicMaterial({color:0x000000, transparent:true, opacity:.28, depthWrite:false});
+      for (let k = 0; k < 2; k++) { const sw = new THREE.Group(), bees = [];
+        for (let b = 0; b < 9; b++) { const bee = new THREE.Group(); bee.scale.setScalar(1.6); const body = new THREE.Mesh(new THREE.SphereGeometry(.16, 8, 6), yel); body.scale.set(1, 1, 1.4); bee.add(body);
+          const st = new THREE.Mesh(new THREE.TorusGeometry(.13, .04, 4, 10), blk); st.position.z = -.05; bee.add(st);
+          for (const s2 of [-1, 1]) { const w2 = new THREE.Mesh(new THREE.CircleGeometry(.13, 8), wing); w2.position.set(s2 * .14, .1, 0); w2.rotation.x = -1.2; bee.add(w2); }
+          sw.add(bee); bees.push({bee, a:rr(0, 6.28), r:rr(.3, 1), h:rr(-.4, .4)}); }
+        const shadow = new THREE.Mesh(sh, shM); shadow.rotation.x = -Math.PI / 2; shadow.position.y = .04; g.add(sw, shadow);
+        o.swarms.push({sw, bees, shadow, ph:rr(0, 6.28) + k * 3, w:(1.1 + H.round * .04) * (k ? -1 : 1), x:0, zz:z}); }
+      H.obs.push(o);
+    } else if (type === 'lift') {
+      // ↕️ 오르락내리락 막대: 내려오면 점프, 올라가면 숙이기
+      for (const s2 of [-1, 1]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(.5, 2.6, .5), pole); leg.position.set(s2 * (W + .3), 1.3, 0); g.add(leg);
+        const lt = new THREE.Mesh(new THREE.SphereGeometry(.28, 10, 8), cap); lt.position.set(s2 * (W + .3), 2.75, 0); g.add(lt); }
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(W * 2 + .6, .32, .32), barM); bar.castShadow = true; g.add(bar);
+      H.obs.push({type, g, bar, z, x:0, P:3.4 / Math.min(plan.w, 1.3), ph:rr(0, 1), y:LOW_Y});
+    } else if (type === 'gate') {
+      // 🚪 문 두 겹: 문짝이 쾅 닫혔다가 스르륵 열려요. 열린 틈으로 쏙!
+      const o = {type, g, z, x:0, half:1.6, gates:[]}, wallM = MAT('#3a6ad8', {roughness:.5}), doorM = MAT('#ff5a7a', {roughness:.4});
+      for (const [dz, ph] of [[1.6, 0], [-1.6, .5]]) { const gx = rr(-W + 3, W - 3), gw = 3.4;
+        for (const [a, b] of [[-W - .4, gx - gw / 2], [gx + gw / 2, W + .4]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(b - a, 2.4, .6), wallM); m.position.set((a + b) / 2, 1.2, dz); m.castShadow = true; g.add(m); }
+        const doors = [-1, 1].map(s2 => { const d = new THREE.Mesh(new THREE.BoxGeometry(gw / 2, 2.2, .5), doorM); d.castShadow = true; g.add(d); return d; });
+        o.gates.push({gx, gw, dz, z:z + dz, ph:ph + rr(0, .2), doors, ow:gw / 2}); }
+      o.P = 3.2 / Math.min(plan.w, 1.3); H.obs.push(o);
     } else if (type === 'belt') {
       // 거꾸로 흐르는 길 (화살표가 출발선 쪽으로 흘러요)
       const m = new THREE.Mesh(new THREE.PlaneGeometry(W * 2, 6), new THREE.MeshBasicMaterial({map:H.beltTex})); m.rotation.x = -Math.PI / 2; m.position.y = .02; g.add(m);
@@ -655,7 +681,7 @@ function botThink(p, dt) {
   p.iy = 1; p.bt = (p.bt || 0) - dt;
   if (p.bt <= 0) { p.bt = rnd(.6, 1.6); p.tx = rnd(-W + 1.5, W - 1.5); }
   p.ix = clamp((p.tx - p.x) * .4, -.7, .7); p.duck = false;
-  for (const o of H.obs) { const d = p.z - o.z, wa = o.type === 'water' ? o.half : 0; if (d < -1 - wa || d > 3 + wa) continue;
+  for (const o of H.obs) { const d = p.z - o.z, wa = o.type === 'water' ? o.half : o.type === 'bee' || o.type === 'gate' ? o.half + 1.5 : 0; if (d < -1 - wa || d > 3 + wa) continue;
     if (o.type === 'low' && Math.random() < dt * 5) p.wantJump = .18;
     if (o.type === 'high') p.duck = Math.random() < .9;
     if (o.type === 'cross') { if (Math.random() < .5) p.duck = true; else if (Math.random() < dt * 4) p.wantJump = .18; }
@@ -665,6 +691,9 @@ function botThink(p, dt) {
       const tz = nx ? nx.z : o.z - o.half - 1; if ((on || p.z > o.z + o.half) && p.z <= tz + 3.7) p.wantJump = .18; } // 다음 돌에 딱 닿는 곳에서 콩!
     if (o.type === 'tiles' && d < o.half + .8 && d > -o.half && Math.random() < dt * 4) p.wantJump = .18;
     if (o.type === 'punch' && o.fists.some(f => f.ext > 3)) p.iy = .3;
+    if (o.type === 'bee') for (const s2 of o.swarms) if (Math.abs(s2.zz - p.z) < 3 && Math.abs(s2.x - p.x) < 2.6) p.ix = p.x > s2.x ? 1 : -1;
+    if (o.type === 'lift' && d < 1.8 && d > -.3) { if (o.y < LOW_Y + .1) p.wantJump = .18; else if (o.y > HIGH_Y - .3) p.duck = true; else p.iy = 0; }
+    if (o.type === 'gate') { const q = o.gates.find(q => q.z < p.z + .5) || o.gates[1]; if (q && p.z - q.z < 4 && p.z - q.z > -.5) { p.ix = clamp((q.gx - p.x) * 1.5, -1, 1); if (q.ow < 1.2 && p.z - q.z < 2.2) p.iy = 0; } }
     if (o.type === 'ball') for (const b of o.balls) if (Math.abs(b.x - p.x) < 2.2 && b.zz < p.z) p.ix = p.x > b.x ? 1 : -1;
   }
 }
@@ -684,6 +713,19 @@ function animObs(t) {
       b.m.position.set(b.x, 1.2 * sc, b.zz - o.z); b.m.scale.setScalar(Math.max(.01, sc)); b.m.rotation.x = v * 8 / 1.2;
     });
     else if (o.type === 'tiles') for (const tl of o.tiles) { tl.m.visible = tl.st !== 2; tl.m.material.opacity = tl.st === 1 ? .4 + .6 * Math.abs(Math.sin(t * 25)) : 1; }
+    else if (o.type === 'bee') for (const s2 of o.swarms) {
+      const a = t * s2.w + s2.ph; s2.x = (W - 1.6) * Math.sin(a); s2.zz = o.z + 2 * Math.sin(a * .63 + s2.ph);
+      s2.sw.position.set(s2.x, 1.2, s2.zz - o.z); s2.shadow.position.set(s2.x, .04, s2.zz - o.z);
+      for (const b of s2.bees) { const q = t * 7 + b.a; b.bee.position.set(Math.cos(q) * b.r, b.h + Math.sin(q * 1.7) * .2, Math.sin(q) * b.r); b.bee.rotation.y = -q; }
+    }
+    else if (o.type === 'lift') { // 낮게 1초 → 올라감 → 높게 1초 → 내려옴
+      const u = (t / o.P + o.ph) % 1, e = u < .35 ? 0 : u < .5 ? (u - .35) / .15 : u < .85 ? 1 : 1 - (u - .85) / .15;
+      o.y = LOW_Y + (HIGH_Y - LOW_Y) * e; o.bar.position.y = o.y;
+    }
+    else if (o.type === 'gate') for (const q of o.gates) { // 열림 → 닫힘(쾅) → 열림
+      const u = (t / o.P + q.ph) % 1, f = u < .45 ? 1 : u < .55 ? 1 - (u - .45) / .1 : u < .8 ? 0 : (u - .8) / .2;
+      q.ow = q.gw / 2 * f; q.doors[0].position.set(q.gx - q.ow - q.gw / 4, 1.1, q.dz); q.doors[1].position.set(q.gx + q.ow + q.gw / 4, 1.1, q.dz);
+    }
     else if (o.rot) { o.a = o.a0 + o.w * t; o.rot.rotation.y = -o.a; }
   }
   H.waterTex.offset.x = t * .15; H.beltTex.offset.y = -t * BELT / 1.5;
@@ -737,6 +779,24 @@ function update(dt) {
       if (o.type === 'ball') {
         if (p.imm > 0) continue;
         for (const b of o.balls) if (b.u > .1 && b.u < .9 && Math.hypot(p.x - b.x, p.z - b.zz) < 1.2 + PR * .8) { knock(p, Math.sign(p.x - b.x) || 1); break; }
+        continue;
+      }
+      if (o.type === 'bee') {
+        if (p.imm > 0) continue;
+        for (const s2 of o.swarms) if (Math.hypot(p.x - s2.x, p.z - s2.zz) < 1.3 + PR * .5) { knock(p, Math.sign(p.x - s2.x) || 1); break; }
+        continue;
+      }
+      if (o.type === 'lift') {
+        if (Math.abs(dz) > .16 + PR || p.imm > 0) continue;
+        if (o.y < LOW_Y + .1 && p.y > .5) continue;        // 내려왔을 때 점프
+        if (o.y > HIGH_Y - .1 && duck) continue;           // 올라갔을 때 숙이기
+        knock(p, 0); continue;
+      }
+      if (o.type === 'gate') {
+        for (const q of o.gates) { const qz = p.z - q.z; if (Math.abs(qz) > .3 + PR) continue;
+          const ax = Math.abs(p.x - q.gx); if (ax < q.ow - PR * .6) continue;          // 열린 틈으로 쏙
+          if (ax < q.gw / 2 + PR && p.imm <= 0 && q.ow < q.gw / 2 - .1) { knock(p, 0); break; } // 문에 꽝!
+          p.z = q.z + (qz >= 0 ? .3 + PR : -.3 - PR); p.vz = 0; }                    // 벽은 못 지나가요
         continue;
       }
       if (o.type === 'hammer') {

@@ -368,12 +368,12 @@ const toW = (x, z) => { const s = -z, d = CXd(s), l = Math.hypot(1, d); return [
 function put(m, x, y, z, ry = 0) { const [wx, wz] = toW(x, z); m.position.set(wx, y, wz); m.rotation.y = HEAD(z) + ry; return m; }
 // 판마다 새 장애물이 하나씩 늘고 빨라져요
 // low 빙글 통나무(점프) · croc 악어 강 · log 굴러오는 통나무 · high 높은 빙글 통나무(숙이기) · mud 진흙탕 · vine 덩굴 타기 · banana 원숭이 바나나 · bridge 흔들 다리
-const KINDS = ['low', 'croc', 'banana', 'log', 'high', 'mud', 'vine', 'bridge'];
+const KINDS = ['low', 'croc', 'banana', 'log', 'high', 'mud', 'vine', 'bridge', 'snake', 'boulder', 'sink'];
 function roundPlan(r) {
-  return {kinds:KINDS.slice(0, Math.min(r + 1, KINDS.length)), n:Math.min(4 + r, 11), w:Math.min(.75 + r * .12, 1.5)};
+  return {kinds:KINDS.slice(0, Math.min(r + 1, KINDS.length)), n:Math.min(4 + r, 12), w:Math.min(.75 + r * .12, 1.5)};
 }
 const TIPS = {low:'🦘 빙글 통나무는 점프!', croc:'🐊 악어 등을 밟고 건너요! 입 벌리면 퐁당!', log:'🪵 굴러오는 통나무는 점프!', high:'🙇 높은 통나무는 숙이기!',
-  mud:'🟫 진흙탕은 느릿느릿! 옆으로 돌아가요', vine:'🌿 낭떠러지 앞에서 점프! 덩굴 타고 휘~', banana:'🐒🍌 바나나 껍질 밟으면 미끄덩!', bridge:'🌉 흔들 다리에서 떨어지지 마요!'};
+  mud:'🟫 진흙탕은 느릿느릿! 옆으로 돌아가요', vine:'🌿 낭떠러지 앞에서 점프! 덩굴 타고 휘~', snake:'🐍 뱀이 내려오면 점프, 올라가면 숙이기!', boulder:'🪨 굴러오는 바위는 옆으로 피해요!', sink:'🪵 가라앉는 돌! 흔들리면 얼른 옆 돌로!', banana:'🐒🍌 바나나 껍질 밟으면 미끄덩!', bridge:'🌉 흔들 다리에서 떨어지지 마요!'};
 
 function startHost() {
   show('host'); initAudio();
@@ -619,7 +619,7 @@ function buildCourse() {
   const plan = roundPlan(H.round);
   // 장애물마다 길이가 달라서, 길이만큼 자리를 나눠 줘요
   const types = [...Array(plan.n)].map((_, i) => plan.kinds[plan.kinds.length - 1 - i % plan.kinds.length]);
-  const SIZE = {low:ARM, high:ARM, log:4, croc:2.6, mud:3, vine:2.8, banana:4.2, bridge:5}, need = types.reduce((a, t) => a + SIZE[t] * 2, 0), free = Math.max(1.5, (LEN - 26 - need) / plan.n);
+  const SIZE = {low:ARM, high:ARM, log:4, croc:2.6, mud:3, vine:2.8, banana:4.2, bridge:5, snake:1.5, boulder:4.5, sink:3.6}, need = types.reduce((a, t) => a + SIZE[t] * 2, 0), free = Math.max(1.5, (LEN - 26 - need) / plan.n);
   let zc = -14;
   const stump = MAT('#7a4a26', {roughness:.8}), leafM = MAT('#3aaa3a'), logM = new THREE.MeshStandardMaterial({map:H.barkTex, roughness:.8});
   for (let i = 0; i < plan.n; i++) {
@@ -657,6 +657,36 @@ function buildCourse() {
       const pm = MAT('#b07a40', {roughness:.8});
       for (let dz = o.half - .45; dz > -o.half; dz -= .95) { const m = new THREE.Mesh(new THREE.BoxGeometry(o.bw * 2, .18, .8), pm); m.castShadow = true; g.add(m); o.planks.push({m, dz}); }
       for (const s of [-1, 1]) for (const e of [1, -1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.18, .18, 2, 8), stump); g.add(put(p, s * 2.6, .8, z + e * (o.half + .2))); }
+    } else if (type === 'snake') {
+      // 🐍 큰 뱀이 나무 사이에 걸쳐서 오르락내리락: 내려오면 점프, 올라가면 숙이기
+      o = {type, g, z, P:3.6 / Math.min(plan.w, 1.3), ph:rr(0, 1), y:LOW_Y};
+      const base = put(new THREE.Group(), 0, 0, z); g.add(base);
+      for (const sd of [-1, 1]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(.5, .7, 7, 10), stump); t.position.set(sd * (W + 1.4), 3.5, 0); base.add(t);
+        const cr = new THREE.Mesh(new THREE.SphereGeometry(1.8, 10, 8), leafM); cr.position.set(sd * (W + 1.4), 7.4, 0); base.add(cr); }
+      const sn = new THREE.Group(); base.add(sn); o.sn = sn;
+      const green = MAT('#4ab83a', {roughness:.5}), dark = MAT('#1f5a18', {roughness:.6}), yel = MAT('#e8d040', {roughness:.5});
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, W * 2 + 2.2, 14), green); body.rotation.z = Math.PI / 2; body.castShadow = true; sn.add(body);
+      for (let x = -W; x <= W; x += .9) { const sp = new THREE.Mesh(new THREE.SphereGeometry(.13, 6, 4), (Math.round(x / .9) % 2) ? dark : yel); sp.scale.set(1.3, .5, 1); sp.position.set(x, .18, 0); sn.add(sp); }
+      for (const sd of [-1, 1]) { const coil = new THREE.Mesh(new THREE.TorusGeometry(.5, .2, 8, 16), green); coil.rotation.y = Math.PI / 2; coil.position.set(sd * (W + 1.1), 0, 0); sn.add(coil); }
+      const hd = new THREE.Group(); hd.position.set(-W + .6, .45, .25); sn.add(hd);
+      const hm = new THREE.Mesh(new THREE.SphereGeometry(.38, 12, 8), green); hm.scale.set(1.25, .8, 1); hd.add(hm);
+      for (const sd of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(.1, 8, 6), MAT('#ffffff')); e.position.set(.15, .2, sd * .22); hd.add(e);
+        const pu = new THREE.Mesh(new THREE.SphereGeometry(.05, 6, 4), new THREE.MeshBasicMaterial({color:0x111111})); pu.position.set(.22, .22, sd * .25); hd.add(pu); }
+      const tg = new THREE.Mesh(new THREE.BoxGeometry(.45, .03, .08), MAT('#e0304a')); tg.position.set(.55, -.05, 0); hd.add(tg); o.tongue = tg; o.head = hd;
+      for (const sd of [-1, 1]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 1, 6), MAT('#3a8a2a')); r.position.set(sd * (W + 1.1), 0, 0); base.add(r); o['r' + sd] = r; }
+    } else if (type === 'boulder') {
+      // 🪨 데굴데굴 굴러오는 큰 바위 (점프로는 못 넘어요, 옆으로 피하기!)
+      o = {type, g, z, half:4.5, sp:3 + Math.min(H.round, 10) * .12, rocks:[]}; const rm = MAT('#8a8478', {roughness:.95, flatShading:true}), mossM = MAT('#4a7a2a', {roughness:1});
+      for (let k = 0; k < (H.round >= 10 ? 3 : 2); k++) { const outer = new THREE.Group(), inner = new THREE.Group(), m = new THREE.Mesh(new THREE.IcosahedronGeometry(1.05, 1), rm); m.castShadow = true; inner.add(m);
+        for (let q = 0; q < 4; q++) { const mo = new THREE.Mesh(new THREE.SphereGeometry(.35, 6, 4), mossM); mo.position.setFromSphericalCoords(.95, rr(0, 3), rr(0, 6.28)); mo.scale.y = .4; mo.lookAt(0, 0, 0); inner.add(mo); }
+        outer.add(inner); g.add(outer); o.rocks.push({outer, inner, u:0, x:0, zz:z, k}); }
+    } else if (type === 'sink') {
+      // 🪵 가라앉는 돌다리: 돌이 부르르 떨다가 쏙 가라앉아요. 물에 빠지면 퐁당!
+      o = {type, g, z, half:3.4, stones:[], P:Math.max(3, 4.6 - H.round * .1)}; g.add(ribbon(-W - 1, W + 1, z + o.half, z - o.half, .03, H.waterM, 3));
+      const sm = MAT('#a39a8a', {roughness:.9}), top = MAT('#6a8a4a', {roughness:1});
+      [2.25, 0, -2.25].forEach((dz, row) => [-4.5, -1.5, 1.5, 4.5].forEach((x, col) => { const st = new THREE.Group(), m = new THREE.Mesh(new THREE.CylinderGeometry(.95, 1.05, .5, 14), sm); m.castShadow = true; st.add(m);
+        const mo = new THREE.Mesh(new THREE.CylinderGeometry(.75, .8, .06, 12), top); mo.position.y = .26; st.add(mo); g.add(st);
+        o.stones.push({st, x:x + rr(-.25, .25), z:z + dz, ph:col / 4 + row * .37 + rr(0, .08), sunk:0, warn:0}); }));
     } else if (type === 'log') {
       // 앞에서 데굴데굴 굴러오는 통나무 (점프!)
       o = {type, g, z, half:4, sp:2.8 + Math.min(H.round, 8) * .15, logs:[]};
@@ -843,6 +873,9 @@ function botThink(p, dt) {
     if (o.type === 'mud') for (const m of o.pits) if (Math.abs(m.z - p.z) < m.r + 2 && Math.abs(m.x - tx) < m.r + .6) tx = m.x + (m.x > 0 ? -1 : 1) * (m.r + 1);
     if (o.type === 'vine' && d > o.half - .2 && d < o.half + 1.2 && Math.random() < dt * 6) p.wantJump = .18;
     if (o.type === 'bridge') { tx = o.bx; if (Math.abs(o.bx - p.x) > 1 && d > o.half - .5) p.iy = .15; }
+    if (o.type === 'snake' && d < 1.8 && d > -.4) { if (o.y < LOW_Y + .1) p.wantJump = .18; else if (o.y > HIGH_Y - .3) p.duck = true; else p.iy = 0; }
+    if (o.type === 'boulder') for (const b of o.rocks) if (b.zz < p.z + 1 && p.z - b.zz < 5 && Math.abs(b.x - p.x) < 2.4) tx = b.x + (p.x > b.x ? 3 : -3);
+    if (o.type === 'sink') { const nx = o.stones.filter(q => q.z < p.z - .4 && q.z > p.z - 3.2 && !q.sunk && !q.warn); if (nx.length) { const q = nx.reduce((a, b) => Math.abs(b.x - p.x) < Math.abs(a.x - p.x) ? b : a); tx = q.x; if (Math.abs(q.x - p.x) > .8) p.iy = .15; } else if (d < o.half + .6) p.iy = 0; }
     if (o.type === 'banana') for (const b of o.peels) if (b.z < p.z && p.z - b.z < 2 && Math.abs(b.x - p.x) < 1) tx = b.x + (p.x > b.x ? 1.6 : -1.6);
   }
   p.ix = clamp((tx - p.x) * .6, -1, 1);
@@ -856,6 +889,15 @@ function animObs(t) {
       put(l.outer, 0, .45 * sc, l.zz); l.outer.scale.set(1, Math.max(.01, sc), Math.max(.01, sc)); l.inner.rotation.x = v * 8 / .45;
     });
     else if (o.type === 'bridge') { o.bx = o.A * Math.sin(t * o.w + o.ph); for (const pl of o.planks) { const zz = o.z + pl.dz, k = Math.cos((pl.dz / o.half) * Math.PI / 2); put(pl.m, o.bx * k, .08, zz); pl.m.rotation.z = Math.cos(t * o.w + o.ph) * .12 * k; } }
+    else if (o.type === 'snake') { const u = (t / o.P + o.ph) % 1, e = u < .35 ? 0 : u < .5 ? (u - .35) / .15 : u < .85 ? 1 : 1 - (u - .85) / .15;
+      o.y = LOW_Y + (HIGH_Y - LOW_Y) * e; o.sn.position.y = o.y; o.sn.position.z = Math.sin(t * 3) * .06; o.tongue.visible = Math.sin(t * 9) > 0; o.head.rotation.y = Math.sin(t * 2) * .3;
+      for (const sd of [-1, 1]) { const r = o['r' + sd], top = 6.6, len = top - o.y; r.scale.y = len; r.position.y = o.y + len / 2; } }
+    else if (o.type === 'boulder') for (const b of o.rocks) {
+      const v = t * o.sp / 9 + b.k / o.rocks.length; b.u = v - Math.floor(v); b.x = -W + 1.6 + hash(Math.floor(v) * 17 + b.k * 5 + o.z) * (W * 2 - 3.2); b.zz = o.z - 4.5 + b.u * 9;
+      const sc = Math.min(1, b.u * 8, (1 - b.u) * 8); put(b.outer, b.x, 1.05 * sc, b.zz); b.outer.scale.setScalar(Math.max(.01, sc)); b.inner.rotation.x = v * 9 / 1.05; }
+    else if (o.type === 'sink') for (const s2 of o.stones) { const u = (t / o.P + s2.ph) % 1; // 떠 있음 → 부르르 → 가라앉음 → 올라옴
+      s2.warn = u > .55 && u < .7; s2.sunk = u >= .7 && u < .92; const y = u < .7 ? 0 : u < .76 ? -(u - .7) / .06 * .7 : u < .92 ? -.7 : -.7 + (u - .92) / .08 * .7;
+      put(s2.st, s2.x + (s2.warn ? Math.sin(t * 50) * .06 : 0), y - .05, s2.z); }
     else if (o.type === 'vine') o.vines.forEach((v, k) => { v.v.rotation.x = Math.sin(t * 1.6 + k) * .18; });
     else if (o.monkeys) animMonkeys(o, t);
     else if (o.rot) { o.a = o.a0 + o.w * t; o.rot.rotation.y = -o.a; }
@@ -992,6 +1034,24 @@ function update(dt) {
         if (Math.abs(dz) > o.half - .2) continue;
         if (!ground) { const v = o.vines.reduce((a, b) => Math.abs(b.x - p.x) < Math.abs(a.x - p.x) ? b : a); p.swing = {t:0, z0:p.z, z1:o.z - o.half - .8, x:v.x}; sfx.swing(); break; }
         wetNow = true; continue;
+      }
+      if (o.type === 'snake') {
+        if (Math.abs(dz) > .25 + PR || p.imm > 0) continue;
+        if (o.y < LOW_Y + .1 && p.y > .5) continue;        // 내려왔을 때 점프
+        if (o.y > HIGH_Y - .1 && duck) continue;           // 올라갔을 때 숙이기
+        knock(p, 0); continue;
+      }
+      if (o.type === 'boulder') {
+        if (p.imm > 0) continue;
+        for (const b of o.rocks) if (b.u > .08 && b.u < .92 && Math.hypot(p.x - b.x, p.z - b.zz) < 1.05 + PR * .7) { knock(p, Math.sign(p.x - b.x) || 1); break; }
+        continue;
+      }
+      if (o.type === 'sink') {
+        if (!ground || Math.abs(dz) > o.half) continue;
+        const st = o.stones.find(q => Math.hypot(p.x - q.x, p.z - q.z) < 1.15);
+        if (st && st.sunk) { dunk(p, o); break; }      // 돌이 가라앉았어요!
+        if (!st) wetNow = true;
+        continue;
       }
       if (o.type === 'banana') {
         if (!ground || p.imm > 0) continue;
