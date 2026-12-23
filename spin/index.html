@@ -340,7 +340,7 @@ function roundPlan(r) {
   return {kinds, n:Math.min(4 + r, 10), w:Math.min(.75 + r * .13, 1.6)};
 }
 const TIPS = {low:'🦘 낮은 막대는 점프!', high:'🙇 높은 막대는 숙이기!', hammer:'🔨 망치는 옆으로 피해요!', cross:'✖️ 십자 막대 조심!',
-  water:'🌊 징검다리를 콩콩콩 건너요!', punch:'👊 벽 주먹 조심!', tiles:'🧊 발판이 사라져요! 빨리!', ball:'🎳 굴러오는 공을 피해요!', belt:'🔄 거꾸로 길! 힘껏 달려요!'};
+  water:'🌊 돌을 잘 보고 콩! 콩! 뛰어서 건너요!', punch:'👊 벽 주먹 조심!', tiles:'🧊 발판이 사라져요! 빨리!', ball:'🎳 굴러오는 공을 피해요!', belt:'🔄 거꾸로 길! 힘껏 달려요!'};
 const BELT = 3; // 거꾸로 길이 뒤로 미는 빠르기
 
 function startHost() {
@@ -442,7 +442,7 @@ function buildCourse() {
   const plan = roundPlan(H.round), stripe = stripeTex();
   // 장애물마다 길이가 달라서, 길이만큼 자리를 나눠 줘요 (긴 빙글 막대끼리 겹치지 않게)
   const types = [...Array(plan.n)].map((_, i) => plan.kinds[plan.kinds.length - 1 - i % plan.kinds.length]);
-  const SIZE = {low:ARM, high:ARM, cross:ARM, hammer:1.5, water:4, tiles:3, punch:2.5, ball:4, belt:3}, need = types.reduce((a, t) => a + SIZE[t] * 2, 0), free = Math.max(1, (LEN - 26 - need) / plan.n);
+  const SIZE = {low:ARM, high:ARM, cross:ARM, hammer:1.5, water:5.8, tiles:3, punch:2.5, ball:4, belt:3}, need = types.reduce((a, t) => a + SIZE[t] * 2, 0), free = Math.max(1, (LEN - 26 - need) / plan.n);
   let zc = -12;
   const pole = MAT('#0e1c36', {roughness:.4}), cap = MAT('#ffd34a', {roughness:.4}), barM = new THREE.MeshStandardMaterial({map:stripe, roughness:.6});
   for (let i = 0; i < plan.n; i++) {
@@ -452,12 +452,13 @@ function buildCourse() {
     g.position.z = z;
     if (type === 'water' || type === 'tiles') {
       // 물웅덩이: 돌다리(water) 또는 밟으면 사라지는 얼음 발판(tiles)
-      const half = type === 'water' ? 4 : 3, wm = new THREE.Mesh(new THREE.PlaneGeometry(W * 2, half * 2), H.waterM); wm.rotation.x = -Math.PI / 2; wm.position.y = .02; g.add(wm);
+      const half = type === 'water' ? 5.6 : 3, wm = new THREE.Mesh(new THREE.PlaneGeometry(W * 2, half * 2), H.waterM); wm.rotation.x = -Math.PI / 2; wm.position.y = .02; g.add(wm);
       const o = {type, g, z, x:0, half};
       if (type === 'water') {
         o.stones = [];
-        // 징검다리 세 줄, 줄마다 돌 세 개를 지그재그로 (콩콩콩 연속 점프). 줄 사이는 물이라 빠져요
-        for (const lx of [-4.4, 0, 4.4]) { const x0 = lx + rr(-.4, .4); for (const [dz, zx] of [[2.8, -.45], [0, .45], [-2.8, -.45]]) {
+        // 징검다리 세 줄, 줄마다 돌 세 개. 돌 사이 간격이 들쭉날쭉해서 점프만 연타하면 빠지고, 보고 콩! 콩! 뛰어야 건너요
+        for (const lx of [-4.4, 0, 4.4]) { const x0 = lx + rr(-.4, .4), g1 = rr(2.9, 4.7), g2 = rr(2.9, 4.7), c = (g1 - g2) / 2;
+          for (const [dz, zx] of [[g1 - c, -.45], [-c, .45], [-g2 - c, -.45]]) {
           const x = x0 + zx, m = new THREE.Mesh(new THREE.CylinderGeometry(.95, 1.05, .3, 18), MAT('#9aa3ad', {roughness:.9})); m.position.set(x, -.08, dz); m.receiveShadow = true; g.add(m);
           o.stones.push({x, z:z + dz});
         } }
@@ -659,7 +660,9 @@ function botThink(p, dt) {
     if (o.type === 'high') p.duck = Math.random() < .9;
     if (o.type === 'cross') { if (Math.random() < .5) p.duck = true; else if (Math.random() < dt * 4) p.wantJump = .18; }
     if (o.type === 'hammer' && Math.abs(o.th) < .5) p.iy = .2;
-    if (o.type === 'water' && d < o.half + 3 && d > -o.half) { const sx = o.stones.reduce((a, b) => Math.hypot(b.x - p.x, (b.z - p.z) * .3) < Math.hypot(a.x - p.x, (a.z - p.z) * .3) ? b : a).x; p.ix = clamp((sx - p.x) * 1.5, -1, 1); if (Math.abs(sx - p.x) > .6 && d > o.half - .3) p.iy = .1; }
+    if (o.type === 'water' && d < o.half + 3 && d > -o.half) { const sx = o.stones.reduce((a, b) => Math.hypot(b.x - p.x, (b.z - p.z) * .3) < Math.hypot(a.x - p.x, (a.z - p.z) * .3) ? b : a).x; p.ix = clamp((sx - p.x) * 1.5, -1, 1); if (Math.abs(sx - p.x) > .6 && d > o.half - .3) p.iy = .1;
+      const ln = o.stones.filter(s => Math.abs(s.x - sx) < 1.5), on = ln.find(s => Math.hypot(p.x - s.x, p.z - s.z) < 1.2), nx = ln.filter(s => s.z < p.z - 1.2).sort((a, b) => b.z - a.z)[0];
+      const tz = nx ? nx.z : o.z - o.half - 1; if ((on || p.z > o.z + o.half) && p.z <= tz + 3.7) p.wantJump = .18; } // 다음 돌에 딱 닿는 곳에서 콩!
     if (o.type === 'tiles' && d < o.half + .8 && d > -o.half && Math.random() < dt * 4) p.wantJump = .18;
     if (o.type === 'punch' && o.fists.some(f => f.ext > 3)) p.iy = .3;
     if (o.type === 'ball') for (const b of o.balls) if (Math.abs(b.x - p.x) < 2.2 && b.zz < p.z) p.ix = p.x > b.x ? 1 : -1;
@@ -718,9 +721,9 @@ function update(dt) {
       if (o.type === 'water' || o.type === 'tiles' || o.type === 'belt') {
         if (!ground || Math.abs(dz) > o.half) continue;
         if (o.type === 'belt') { p.z += BELT * dt; continue; }
-        if (o.type === 'water') { // 한 발만 돌에 닿아도 괜찮고, 돌 사이 물에 0.15초 넘게 있으면 풍덩
-          if (o.stones.some(s => Math.hypot(p.x - s.x, p.z - s.z) < 1.3)) { p.wet = 0; continue; }
-          p.wet = (p.wet || 0) + dt; if (p.wet > .15) { p.wet = 0; dunk(p, o); break; } continue; }
+        if (o.type === 'water') { // 한 발만 돌에 걸쳐도 OK. 돌 밖 물에 발이 닿으면 바로 풍덩
+          if (o.stones.some(s => Math.hypot(p.x - s.x, p.z - s.z) < 1.2)) continue;
+          dunk(p, o); break; }
         const t = o.tiles[clamp(Math.floor((dz + o.half) / 2), 0, 2) * 4 + clamp(Math.floor((p.x + W) / 3.5), 0, 3)];
         if (t.st === 2) { dunk(p, o); break; }
         if (t.st === 0) { t.st = 1; t.t = .7; }
