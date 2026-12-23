@@ -1,4 +1,4 @@
-// 규칙 확인: node test.js play|touch|bots [그림 저장할 폴더] (장소별 터치는 node test.js touch '' 0~5) (build.py를 먼저 돌려요)
+// 규칙 확인: node test.js play|touch|bots [그림 저장할 폴더] (장소별 터치는 node test.js touch '' 0~8) (build.py를 먼저 돌려요)
 const {chromium} = require('playwright'), assert = require('assert'), path = require('path');
 (async () => {
   const part = process.argv[2], dir = process.argv[3], b = await chromium.launch({args:['--enable-webgl', '--ignore-gpu-blocklist', '--use-gl=swiftshader']}), c = await b.newContext({viewport:dir ? {width:1280, height:720} : {width:480, height:300}}), errs = [], url = 'file://' + path.resolve(__dirname, '../../hide/index.html');
@@ -38,7 +38,7 @@ const {chromium} = require('playwright'), assert = require('assert'), path = req
       for (const b of W3.ob.values()) { if (b.spot < 0) continue; const s = S[b.spot]; m.x = s.ex; m.z = s.ez; World.collide(m); const d = Math.hypot(m.x - s.x, m.z - s.z); let ok = false; for (const h of [.3, .7, 1.05]) { aim(s, h); const t = performance.now(); ok = ok || T.pick(x, y).i === b.spot; ms = Math.max(ms, performance.now() - t); } if (!ok) miss.push([b.spot, +d.toFixed(2)]);
         for (let a = 0; a < 6; a++) { m.x = s.x + Math.sin(a) * 4; m.z = s.z + Math.cos(a) * 4; World.collide(m); aim(s, s.pose === 'stand' ? 1.05 : .75); const q = T.pick(x, y); n++; if (q.i === b.spot) seen++; } } }
       return {miss, seen, n, ms:Math.round(ms)}; }); console.log(JSON.stringify(r)); assert.deepEqual(r.miss, []); assert(r.seen > 10);
-  } else {   // 연습 친구만으로 여섯 판
+  } else {   // 연습 친구만으로 아홉 판
     // 선생님 혼자 TV만 켜도: 장소 구경, 시작, 장소 전체가 보이는지, 다음 판
     const press = n => tv.evaluate(n => { const b = [...document.querySelectorAll('#ctrl button')].find(b => b.textContent.includes(n)); if (!b || b.disabled) throw Error('안 눌림: ' + n); b.click(); return [T.H.phase, World.R.at, T.H.peek]; }, n);
     assert.deepEqual(await press('🌲'), ['lobby', 2, false]); assert.deepEqual(await press('시작'), ['hide', 2, true]); assert.deepEqual(await press('바로 찾기'), ['seek', 2, true]); assert.deepEqual(await press('다음 판'), ['hide', 3, true]); assert.deepEqual(await press('🛝'), ['hide', 1, true]); // 오래 못 찾으면 구멍이 커지고 방향을 알려 줘요. 찾으면 되돌아가요
