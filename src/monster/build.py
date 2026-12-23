@@ -9,6 +9,8 @@ for path in ['../sled/lib/three.min.js', '../sled/lib/peerjs.min.js', '../sled/l
 if os.path.exists('cover.jpg'):
     assert s.count('src="cover.jpg"') == 1
     s = s.replace('src="cover.jpg"', 'src="data:image/jpeg;base64,' + base64.b64encode(open('cover.jpg', 'rb').read()).decode() + '"')
+assert s.count("'music.mp3'") == 1
+s = s.replace("'music.mp3'", "'data:audio/mpeg;base64," + base64.b64encode(open('music.mp3', 'rb').read()).decode() + "'")
 os.makedirs('../../monster', exist_ok=True)
 open('../../monster/index.html', 'w', encoding='utf-8').write(s)
 print('ok', len(s) // 1024, 'KB')
