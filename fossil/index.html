@@ -18,7 +18,7 @@
 .num{width:58px;height:58px;border-radius:20px;font-size:36px;line-height:1;padding:0}
 .num.on{background:var(--l0);box-shadow:0 5px 0 var(--ink)}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.small{border-radius:18px;padding:10px 20px;font-size:24px}
+.small{display:inline-block;text-decoration:none;color:inherit;background:#fff;border:4px solid var(--ink);border-radius:18px;padding:10px 20px;font-size:24px}
 .conn:not(:empty){background:#fff;border-radius:12px;padding:4px 14px}
 /* 설정: 지층을 눌러서 골라요 */
 .top{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;padding-top:10px}
@@ -79,6 +79,7 @@
 .pr .md{font-size:36px;width:70px;text-align:center}.pr .nm{flex:1}.pr .pt{font-size:40px}
 .pr.first{background:var(--l0);border-width:6px}
 .endbtns{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.solo{justify-self:start;margin-bottom:12px}
 </style>
 </head>
 <body>
@@ -92,6 +93,7 @@
    <div class="box"><h2>한 모둠에 몇 명?</h2><div class="row" id="sizes"></div></div>
   </div>
   <button class="go" id="toLobby">모둠 QR 띄우기</button>
+  <a class="small solo" href="../solo.html?fossil">폰이나 컴퓨터 하나로 혼자 해 보기</a>
   <div class="box"><h2>인원이 다른 모둠은 여기서 바꿔요</h2><div class="each" id="each"></div></div>
  </div></div>
 </section>
@@ -124,14 +126,15 @@
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rnd=n=>Math.floor(Math.random()*n);
-let room;try{room=localStorage.getItem('fossil-room')}catch(e){}
-if(!room||room.length<6){room=String(100000+rnd(900000));try{localStorage.setItem('fossil-room',room)}catch(e){}}
+const store=NET.mode==='local'?sessionStorage:localStorage;   // 혼자 해 보기가 진짜 수업 점수를 건드리지 않게
+let room;try{room=store.getItem('fossil-room')}catch(e){}
+if(!room||room.length<6){room=String(100000+rnd(900000));try{store.setItem('fossil-room',room)}catch(e){}}
 const ROOM='rooms/'+room;
 // 저장되는 것: 설정, 진행 상황, 판별 결과
 let D={sel:U.map((u,i)=>i),G:6,n:4,s:{phase:'lobby',round:0},used:[],res:{}};
-try{const o=JSON.parse(localStorage.getItem('fossil-tv')||'null');if(o&&o.s)D=o}catch(e){}
+try{const o=JSON.parse(store.getItem('fossil-tv')||'null');if(o&&o.s)D=o}catch(e){}
 const size=g=>(D.sizes&&D.sizes[g])||D.n;
-const save=()=>{try{localStorage.setItem('fossil-tv',JSON.stringify(D))}catch(e){}};
+const save=()=>{try{store.setItem('fossil-tv',JSON.stringify(D))}catch(e){}};
 let K={};
 const ALL='지층과 화석 전체';
 const rangeLabel=()=>{const s=new Set(D.sel);if(s.size===U.length)return ALL;
