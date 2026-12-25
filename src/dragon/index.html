@@ -1010,6 +1010,17 @@ function startHost(V) {
   });
   pylonTx.wrapS = THREE.RepeatWrapping; pylonTx.repeat.set(4, 1);
   // 물결 (바둑판처럼 이어지는 무늬로 물 표면을 반짝이게)
+  // 땅 무늬: 풀잎·모래알 같은 잔무늬 (색은 꼭짓점 색, 이 그림은 살짝 밝기만 바꿔요)
+  const grainTx = (() => {
+    const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d');
+    x.fillStyle = '#f2f2f2'; x.fillRect(0, 0, N, N);
+    for (let i = 0; i < 2600; i++) {
+      const px = Math.random() * N, py = Math.random() * N, l = 2 + Math.random() * 5, v = 200 + Math.random() * 55 | 0;
+      x.strokeStyle = `rgb(${v},${v},${v})`; x.lineWidth = 1 + Math.random(); x.beginPath(); x.moveTo(px, py); x.lineTo(px + (Math.random() - 0.5) * 2, py - l); x.stroke();
+    }
+    for (let i = 0; i < 900; i++) { const v = 225 + Math.random() * 30 | 0; x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(Math.random() * N, Math.random() * N, 2, 2); }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
+  })();
   const waterN = (() => {
     const N = 128, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), im = x.createImageData(N, N);
     const H = (i, j) => Math.sin((i / N) * Math.PI * 2 * 3 + Math.sin((j / N) * Math.PI * 2 * 2) * 1.5) + Math.sin((j / N) * Math.PI * 2 * 5 + (i / N) * Math.PI * 2 * 2) * 0.6 + Math.sin(((i + j) / N) * Math.PI * 2 * 7) * 0.3;
@@ -1100,10 +1111,12 @@ function startHost(V) {
         c.set(pal[0]).lerp(c2.set(pal[1]), nn).lerp(c2.set(pal[2] || pal[1]), t * 0.8);
         if (o.road && Math.abs(x - cx) < hw + 0.5) c.set(o.road).multiplyScalar(0.92 + nn * 0.15);
         else if (o.walk && Math.abs(x - cx) < hw + (o.walkW || 3)) c.set(o.walk);
-        c.multiplyScalar(0.9 + (fbm(x * 0.4, zz * 0.4) - 0.5) * 0.25); col.push(c.r, c.g, c.b);
+        else if (o.river && Math.abs(x - cx) < hw + 8.5) c.set(Math.abs(x - cx) < hw + 4.5 ? '#cbbf98' : '#e3d6ab');
+        c.multiplyScalar(0.98 + (fbm(x * 0.4, zz * 0.4) - 0.5) * 0.3); col.push(c.r, c.g, c.b);
       }
       geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
-      const m = mesh(g, geo, vcMat, 0, 0, zc); m.receiveShadow = true; m.userData.noCast = 1; return m;
+      const gt = grainTx.clone(); gt.needsUpdate = true; gt.repeat.set(W / 7, len / 7);
+      const m = mesh(g, geo, new THREE.MeshLambertMaterial({vertexColors:true, map:gt}), 0, 0, zc); m.receiveShadow = true; m.userData.noCast = 1; return m;
     }
     const water = (g, st, y = -0.35, W = 560) => { const m = mesh(g, new THREE.PlaneGeometry(W, st.z0 - st.z1 + 60), waterMat, 0, y, (st.z0 + st.z1) / 2); m.rotation.x = -Math.PI / 2; m.receiveShadow = true; m.userData.noCast = 1; return m; };
     // 절벽: 길을 따라 굽이굽이 (층층이 다른 색, 울퉁불퉁). 위는 평평한 고원
@@ -1116,7 +1129,7 @@ function startHost(V) {
           if (side > 0) for (let i = pIdx(zz) - 2; i <= pIdx(zz) + 2; i++) if (i >= 0 && i < PWH.length) PWH[i] = Math.max(PWH[i], Hh - 1);
           for (let j = 0; j < ncol; j++) {
             let x, y;
-            if (j <= nY) { y = Hh * j / nY; const nn = fbm(zz * 0.07 + seed, y * 0.11 + side * 9); x = cx + side * (hw + 0.7 + nn * 3.4 + (fbm(zz * 0.3, y * 0.4) - 0.3) * 1.2 + (Math.floor(y / 5) % 2) * 1.5 + (j / nY) * 1.2); const cr = fbm(zz * 0.35 + 3, y * 0.5); c.set(pal[Math.floor((y + nn * 4) / 4.5) % pal.length]).multiplyScalar((0.72 + nn * 0.5) * (0.5 + 0.5 * Math.min(1, y / (Hh * 0.4 + 0.1))) * (cr < 0.38 ? 0.62 : 1)); }
+            if (j <= nY) { y = Hh * j / nY; const nn = fbm(zz * 0.07 + seed, y * 0.11 + side * 9); x = cx + side * (hw + 0.7 + nn * 3.4 + (fbm(zz * 0.3, y * 0.4) - 0.3) * 1.2 + (Math.floor(y / 5) % 2) * 1.5 + (j / nY) * 1.2); const cr = fbm(zz * 0.35 + 3, y * 0.5); c.set(pal[Math.floor((y + nn * 4) / 4.5) % pal.length]).multiplyScalar((0.82 + nn * 0.5) * (0.66 + 0.34 * Math.min(1, y / (Hh * 0.4 + 0.1))) * (cr < 0.38 ? 0.76 : 1)); }
             else { const kq = j - nY, nn = fbm(zz * 0.05 + kq * 0.7, seed + side * 3); x = cx + side * (hw + 5 + kq * 5 + nn * 3); y = Hh + (nn - 0.4) * 3 * ramp; c.set(topPal[(kq + Math.floor(nn * 3)) % topPal.length]).multiplyScalar(0.85 + nn * 0.3); }
             pos.push(x, y, zz); col.push(c.r, c.g, c.b);
           }
@@ -1161,7 +1174,7 @@ function startHost(V) {
       water(g, st);
       // 강변 산책로와 나무
       const trees = [], apts = [[], [], [], []], towers = [], tops = [], roofs = [];
-      street(st.z0, st.z1, 7.5, 8, (x, zz, s, ry) => trees.push([x + (rnd() - 0.5), 0, zz, 1, 0.9 + rnd() * 0.3, 1, '#ffffff', rnd() * 6]));
+      street(st.z0, st.z1, 7.5, 8, (x, zz, s, ry) => trees.push([x + (rnd() - 0.5), 0, zz, 1, 0.9 + rnd() * 0.3, 1, pick(['#ffffff', '#e8ffd8', '#fff4d0', '#d8f0c8']), rnd() * 6]));
       let ai = 0;
       street(st.z0, st.z1, 20, 22, (x, zz, s, ry) => { const h = 30 + rnd() * 14; apts[ai++ % 4].push([x + s * 4, h / 2, zz, 7, h, 17, '#ffffff', ry]); roofs.push([x + s * 4, h + 0.5, zz, 7.4, 1, 17.4, '#e8e2d6', ry]); });
       street(st.z0, st.z1, 46, 26, (x, zz, s, ry) => {
@@ -1471,7 +1484,7 @@ function startHost(V) {
       const RG = [[['#6f9aa6', '#8fb3c4'], 46], [['#86a69a', '#a6bfc6'], 30], [['#d9b98c', '#e8cfa8'], 26, 'mesa'], [['#b8664a', '#cf9a86'], 40, 'mesa'], [['#5e8a80', '#8fb0ad'], 60, 'karst']][si];
       if (RG) ridge(st.g, st, ...RG);
       st.rays = [];
-      st.g.traverse(o => { if (o.isMesh) { o.castShadow = !o.userData.noCast; o.receiveShadow = true; if (!o.userData.noCast) st.rays.push(o); } });
+      st.g.traverse(o => { if (o.isMesh) { o.castShadow = !o.userData.noCast; o.receiveShadow = true; if (!o.userData.noCast && (!o.isInstancedMesh || o.geometry === BOX)) st.rays.push(o); } });
       // 길 따라 고리 채우기 (랜드마크 근처는 비우고, 물건과 겹치지 않게)
       let rz = st.z0 - (si === 0 ? 40 : 16), nn = 0;
       while (rz > st.z1 + 10) {
@@ -1926,14 +1939,26 @@ function startHost(V) {
   }
   // 용들과 카메라 사이를 바위·벽이 막으면, 카메라를 그 앞(용들 쪽)으로 당겨요
   const camRC = new THREE.Raycaster(), camTgt = new THREE.Vector3(0, 0, 1e9), rayDir = new THREE.Vector3();
-  let rayN = 0, rayMax = 1e9;
+  let rayN = 0, rayMax = 1e9; const fading = new Set();
+  function fadeUpdate(dt) {
+    for (const o of fading) {
+      o.userData.fadeT -= dt; const want = o.userData.fadeT > 0 ? 0.28 : 1, m = o.material;
+      m.transparent = true; m.opacity += (want - m.opacity) * Math.min(1, dt * 8); m.depthWrite = m.opacity > 0.9;
+      if (want === 1 && m.opacity > 0.98) { m.opacity = 1; m.transparent = false; m.depthWrite = true; fading.delete(o); }
+    }
+  }
   function camRay(c, tg) {
     rayDir.subVectors(c, tg); const d = rayDir.length(); if (d < 4) return; rayDir.multiplyScalar(1 / d);
     if (rayN++ % 3 === 0) {
       camRC.set(tg, rayDir); camRC.near = 0; camRC.far = d;
       const list = []; for (const st of stages) if (st.g && st.g.visible && st.rays && st.z1 < c.z + 10 && st.z0 > tg.z - 10) for (const o of st.rays) list.push(o);
-      const h = camRC.intersectObjects(list, false)[0];
-      rayMax = h ? Math.max(3.5, h.distance - 1.2) : 1e9;
+      // 기둥·바위처럼 작은 건 반투명하게 비쳐 보이고, 절벽·벽처럼 큰 것만 카메라를 앞으로 당겨요
+      rayMax = 1e9;
+      for (const h of camRC.intersectObjects(list, false)) {
+        const o = h.object, rr = o.geometry.boundingSphere.radius * Math.max(o.scale.x, o.scale.y, o.scale.z);
+        if (rr < 35 && !o.isInstancedMesh && !Array.isArray(o.material)) { if (!o.userData.own) { o.material = o.material.clone(); o.userData.own = 1; } o.userData.fadeT = 0.5; fading.add(o); }
+        else { rayMax = Math.max(3.5, h.distance - 1.2); break; }
+      }
     }
     if (d > rayMax) c.copy(tg).addScaledVector(rayDir, rayMax);
   }
@@ -2043,7 +2068,7 @@ function startHost(V) {
       $('#timeTxt').textContent = Math.max(0, raceT).toFixed(1) + '초';
     }
     // 고리 반짝, 바람 줄, 먼지
-    for (const r of rings) { r.tor.rotation.z = t * (r.gold ? 1.2 : 0.3); r.star.material.rotation = Math.sin(t * 2 + r.z) * 0.4; const gotMe = VIEW && me && me.got && me.got.has(r); r.star.visible = !gotMe; }
+    for (const r of rings) { r.tor.rotation.z = t * (r.gold ? 1.2 : 0.3); r.star.material.rotation = Math.sin(t * 2 + r.z) * 0.4; const gotMe = VIEW && me && me.got && me.got.has(r); r.star.visible = !gotMe; if (!VIEW) r.m.visible = camPos.distanceToSquared(r.m.position) > 110; }
     for (const w of winds) for (const s of w.streaks || []) { s.position.x += w.dir * s.userData.sp * dt; if (Math.abs(s.position.x) > HW + 8) s.position.x = -w.dir * (HW + 8); }
     for (let i = puffs.length - 1; i >= 0; i--) {
       const f = puffs[i]; f.life -= dt; const k = 1 - f.life / 0.8;
@@ -2151,11 +2176,13 @@ function startHost(V) {
         if (Math.abs(lx - o.x) < o.r + 2) { const sg = Math.sign(camAX - o.x) || 1; cx2 = clamp(o.x + sg * (o.r + 3), cxAt(pz) - hwAt(pz) + 2, cxAt(pz) + hwAt(pz) - 2); }
       }
       pos = new THREE.Vector3(cx2, cy, pz); look = new THREE.Vector3(cxAt(lz) + off * 0.5, camAY + 1, lz);
-      camTgt.set(camAX, camAY + 1, tail);
+      // 가림 확인은 맨 뒤 용 쪽으로 (가운데 평균은 기둥 속일 수 있어요)
+      if (r.length) { const q = r[r.length - 1]; camTgt.set(q.x, q.y + 1, q.z); }
       tvBank = r.length ? r.reduce((s2, p) => s2 + (p.bank || 0), 0) / r.length : 0;
     }
     if (pos) { const kp = Math.min(1, dt * (VIEW ? 4.5 : 2.2)); camPos.lerp(pos, kp); camLook.lerp(look, kp); }
     if (phase === 'fly' && !skyT) { camClear(camPos, camLook.y); if (!VIEW && camTgt.z < 1e8) camRay(camPos, camTgt); }
+    fadeUpdate(dt);
     camera.position.copy(camPos); camera.lookAt(camLook);
     airUpdate(!airOff && phase === 'fly' && !skyT && !(m0 && m0.fin));
     if (VIEW && me && !me.fin) { camRoll += ((me.bank || 0) * 0.55 - camRoll) * Math.min(1, dt * 4); camera.rotateZ(camRoll); }
@@ -2246,6 +2273,7 @@ function startHost(V) {
   // 화질 자동 낮추기: 2초 동안 평균이 초당 40장보다 느리면 한 단계씩 (선명도 → 그림자 → 더 흐리게, 바람 알갱이 끔)
   let qLvl = 0, qT = 0, qN = 0;
   function autoQuality(now) {
+    if (Q.has('hq')) return; // 시험용: 화질 그대로
     if (!qT) qT = now; qN++;
     if (now - qT < 2000) return;
     const fps = qN * 1000 / (now - qT); qT = now; qN = 0;
