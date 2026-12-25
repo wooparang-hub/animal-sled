@@ -22,4 +22,7 @@ const{chromium}=require('playwright'),assert=require('assert'),path=require('pat
  // 다음 판은 안 뛴 친구부터
  assert.equal(await tv.evaluate(()=>__H.phase),'lobby');const s2=await sel();assert.equal(s2.length,6);assert(await tv.evaluate(s=>s.every(i=>!__H.I.get(i).ran),s2));await tv.waitForTimeout(300);await shot(tv,'lobby2');
  await tv.click('#lens button:nth-child(2)');await tv.click('#go');await tv.click('#stage .btn');await tv.waitForTimeout(500);assert.equal(await tv.evaluate(()=>GATES),26);assert.equal(await tv.evaluate(()=>__H.I.size),24);
+ // 폰으로 주소를 바로 열면 혼자 해 보기
+ const m=await b.newContext({viewport:{width:360,height:740},screen:{width:360,height:740},isMobile:true,hasTouch:true});await m.route('**/fonts.g*/**',r=>r.abort());const so=await m.newPage();so.on('pageerror',e=>errs.push('혼자 '+e.message));await so.goto(url);await so.waitForSelector('#in:not([disabled])');await so.fill('#name','하늘');await shot(so,'solo0');await so.tap('#in');await st(so,'race');await so.evaluate(()=>__V.auto());await so.waitForTimeout(9000);await shot(so,'solo1');assert(+(await so.textContent('#sack b'))>0);await so.evaluate(()=>{__V.r.x=END-600;__V.r.g=0});await st(so,'end');await so.waitForTimeout(300);await shot(so,'solo2');await so.tap('#fin .btn.hot');await st(so,'race');assert((await so.evaluate(()=>__V.r.x))<500);
+ await so.goto(url+'?tv');assert(await so.isVisible('#lobby'));
  assert.deepEqual(errs,[]);await b.close();console.log('모두 통과')})().catch(e=>{console.error(e);process.exit(1)});

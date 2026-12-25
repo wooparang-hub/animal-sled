@@ -21,7 +21,9 @@ const seq=(type,fs,gap,dur,vol)=>fs.forEach((f,i)=>osc(type,f,i*gap,dur,vol));
 const sfx={jump(){osc('square',300,0,.14,.09,640)},yes(){osc('sawtooth',170,0,.2,.16,75);seq('triangle',[660,880,1320],.05,.13,.17)},no(){osc('square',260,0,.12,.16,90);osc('sawtooth',120,.12,.28,.16,50)},fall(){osc('sine',900,0,.5,.16,130)},beep(){osc('square',520,0,.16,.12)},go(){seq('square',[1040,1040],.1,.25,.12)},win(){seq('triangle',[523,659,784,1047,784,1047],.13,.4,.24)}};
 const MEL=[392,0,523,587,659,0,587,523,440,0,523,440,392,0,330,0,392,0,523,587,659,784,659,587,523,0,587,523,523,0,0,0],BAS=[131,131,110,110,87,98,131,98];let beat=0;setInterval(()=>{if(!AX||!window.__song)return;const i=beat++%32;if(MEL[i])osc('triangle',MEL[i],0,.17,.1);if(i%2==0)osc('square',BAS[i/4|0],0,.14,.045);if(i%4==2)osc('square',2600,0,.03,.016)},165);
 const glide=(p,dt)=>{p.sx+=p.v*dt;p.age=(p.age||0)+dt;const to=p.x+p.v*min(.5,p.age);p.sx=abs(to-p.sx)>500?to:p.sx+(to-p.sx)*min(1,dt*8);p.sy+=(p.y-p.sy)*min(1,dt*16)};
-ROOM?phone():tv();
+// 방 번호 없이 폰으로 열면 혼자 해 보기 (TV 화면은 ?tv)
+const SOLO=!ROOM&&!Q.has('tv')&&(Q.has('solo')||matchMedia('(pointer:coarse)').matches&&min(screen.width,screen.height)<600);
+ROOM||SOLO?phone():tv();
 
 /* =================== TV =================== */
 function tv(){
@@ -103,6 +105,18 @@ function tv(){
 }
 function hole(c,X){c.fillStyle='#1a0c2e';c.fill(blob(X,2,105,24));c.fillStyle='rgba(120,220,255,.35)';c.fill(blob(X,8,78,13));tag(c,'아래 지층으로!',X-30,-240,40,'#e5383b')}
 
+/* =================== 혼자 해 보기: 폰 안에서 연습 공룡 셋과 겨뤄요 =================== */
+function soloNet(h){let me=null,L=[],C=[],seed=0,t0=0,fin=0,acc=0,last=0,timer=0,endT=0;const S=(s,o={})=>h.msg({t:'st',s,me:0,c:0,seed,len:SHORT,cd:max(0,t0-now()),x:0,no:0,w:[],fin:me.fin,of:4,...o});
+ const rank=()=>[...L].sort((a,b)=>(a.fin||1e9)-(b.fin||1e9)||b.x-a.x);
+ function race(o){clearInterval(timer);setLen(SHORT);seed=Math.random()*1e9|0;C=makeCourse(seed);fin=acc=endT=0;t0=now()+3500;me={id:0,name:o.name,k:o.k,d:o.d,x:0,y:0,v:0,fin:0,n:0};
+  L=[me,...['콩이','몽이','쿵이'].map((name,i)=>({id:i+1,name,k:KINDS.filter(k=>k!=o.k)[(seed+i*2)%5],d:randDress(),x:0,y:0,v:0,fin:0,n:0,r:runner(),sk:.45+i*.18}))];
+  h.msg({t:'ros',l:L.map((p,i)=>[p.id,p.name,p.k,p.d,i])});S('race');last=now();timer=setInterval(tick,90)}
+ function tick(){const n=now(),dt=min(.3,(n-last)/1000);last=n;if(n<t0)return;acc+=dt;while(acc>=DT){acc-=DT;for(const p of L)if(p.r&&!p.fin){think(p.r,C,p.sk);step(p.r,C,(g,k,it)=>it.ok&&p.n++);if(p.r.done)p.fin=++fin}}
+  for(const p of L)if(p.r)Object.assign(p,{x:p.r.x,y:p.r.y,v:p.fin?0:p.r.v});h.msg({t:'g',l:rank().map(p=>[p.id,p.x,p.y,p.v,p.r&&p.r.trip>0?1:0,p.fin,p.n])});
+  if(me.fin&&n>endT){clearInterval(timer);S('end',{rk:rank().indexOf(me)+1})}}
+ setTimeout(()=>h.open(),30);
+ return{send(m){if(m.t=='join')race(m);else if(m.t=='p'&&me&&!me.fin){me.x=m.x;me.y=m.y;me.v=m.v;if(m.x>=END){me.fin=++fin;endT=now()+2500;S('race',{fin:me.fin,x:END})}}},close(){clearInterval(timer)}}}
+
 /* =================== 폰 =================== */
 function phone(){
  $('#ph').hidden=false;const me=sget('me')||{},pid=me.pid||Math.random().toString(36).slice(2)+Date.now().toString(36);let k=kind(me.k||KINDS[Math.random()*6|0]),d=dress(me.d),tm=0,cat=0,joined=false,net=null,up=false,st={s:'join'},C=[],r=runner(),t0=0,acc=0,T=0,sendT=0,ok=0,no=0,words=[],mouth=0,say=0,G=new Map(),R=new Map(),pops=[],bad=[],my=0,lastS=0,cd=9,dust=[];
@@ -115,9 +129,10 @@ function phone(){
  const join=()=>net.send({t:'join',pid,name:$('#name').value,k,d});
  function connect(){let dead=false;const lost=()=>{if(dead)return;dead=true;up=false;$('#in').disabled=true;$('#in').textContent='연결 중';note('연결이 끊겼어요. 다시 붙는 중이에요');try{net.close()}catch(_){}setTimeout(connect,1500)};
   // shortcut: 끊긴 동안 먹은 낱말은 TV 점수에 안 들어가요, 자주 끊기면 다시 붙을 때 한꺼번에 보내기
-  net=padNet(ROOM,{open(){up=true;$('#in').disabled=false;$('#in').textContent='들어가기';note('');joined&&join()},msg,close(){lost()},error(){lost()}})}
+  net=(SOLO?soloNet:padNet.bind(null,ROOM))({open(){up=true;$('#in').disabled=false;$('#in').textContent=SOLO?'달리기':'들어가기';note('');joined&&join()},msg,close(){lost()},error(){lost()}})}
  connect();
  $('#in').onclick=()=>{initAudio();if(!$('#name').value.trim()){note('이름을 써 주세요');return $('#name').focus()}note('');save();joined=true;join();try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{})}catch(_){}};
+ if(SOLO){$('#ways').hidden=false;$('#toRoom').onclick=()=>{const n=(prompt('TV에 나온 방 번호 네 자리를 써 주세요')||'').replace(/\D/g,'');if(n.length==4)location.search='?room='+n+(LOCAL?'&local':'')};$('#toTv').onclick=()=>{location.search='?tv'+(LOCAL?'&local':'')}}
  const shout=(s,t=1)=>{$('#say').textContent=s;say=t};
  function msg(m){
   if(m.t=='full'){joined=false;note('자리가 다 찼어요')}
@@ -130,7 +145,7 @@ function phone(){
  function hud(){$('#ask2').textContent=st.s=='race'?STAGES[stageOf(r.x)].ask:st.s=='how'?'곧 출발! TV를 보세요':st.s=='next'?'다음 선수! 준비하세요':st.s=='watch'?'TV를 보며 응원해요':'차례를 기다려요. 톡! 점프 연습';$('#rk').hidden=st.s!='race'}
  function bagUI(){drawSack($('#sack canvas'),d,.78+min(1,words.length/22)*.22);$('#sack b').textContent=words.length;$('#sack div').replaceChildren(...words.slice(-3).reverse().map(w=>H('span',w,{className:'chip'})))}
  function card(m){const v=mkel('canvas'),e=m.s=='end',u=mkel('ul');$('#fin').hidden=false;$('#sack').hidden=true;if(e)for(const w of [...new Set(bad)].slice(0,5))u.append(mkel('li',{},H('b',w),' '+why(w)));
-  $('#fin').replaceChildren(H('h1',e?`${m.rk}등!`:`${m.fin}등 도착!`),v,H('p',`내 꾸러미에 낱말 ${words.length}개`),mkel('div',{className:'chips'},...chips(words)),u);if(e&&bad.length)u.before(H('p','내가 속은 낱말'));requestAnimationFrame(()=>pic(v,k,d,{fossil:1}))}
+  $('#fin').replaceChildren(H('h1',e?`${m.rk}등!`:`${m.fin}등 도착!`),v,H('p',`내 꾸러미에 낱말 ${words.length}개`),mkel('div',{className:'chips'},...chips(words)),u);if(e&&bad.length)u.before(H('p','내가 속은 낱말'));if(e&&SOLO)$('#fin').append(mkel('div',{className:'row'},B('한 번 더',join),B('다시 꾸미기',()=>{joined=false;st={s:'join'};$('#join').hidden=false;$('#hud').hidden=$('#fin').hidden=$('#sack').hidden=true;ui()},'sun')));requestAnimationFrame(()=>pic(v,k,d,{fossil:1}))}
  // 먹은 낱말이 꾸러미로 날아가요
  function fly(w,x,y){const e=H('span',w,{className:'chip fly'}),b=$('#sack canvas').getBoundingClientRect();document.body.append(e);const a=e.animate([{transform:`translate(${x}px,${y}px) translate(-50%,-50%) scale(1.05)`},{transform:`translate(${x}px,${b.top+10}px) translate(-50%,-50%) scale(.95)`,offset:.4},{transform:`translate(${b.left+b.width/2}px,${b.top+b.height*.35}px) translate(-50%,-50%) scale(.35)`}],{duration:520,easing:'ease-in'});a.onfinish=()=>{e.remove();bagUI();$('#sack canvas').animate([{transform:'scale(1)'},{transform:'scale(1.35,.8)'},{transform:'scale(.9,1.2)'},{transform:'scale(1)'}],{duration:320})}}
  const jump=()=>{if(st.s=='join'||r.done||st.s=='race'&&now()<t0)return;if(r.n<2&&r.trip<=0)sfx.jump();press(r)};
