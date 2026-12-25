@@ -11,14 +11,17 @@ const STAGES = [
     yes: ['삼엽충', '암모나이트', '공룡 발자국', '나뭇잎 화석', '호박 속 곤충', '공룡알 화석', '고사리 화석', '물고기 화석'],
     no: [['고인돌', '옛날 사람이 만든 무덤이에요'], ['돌도끼', '옛날 사람이 만든 도구예요'], ['치킨 뼈', '어제 먹은 거예요. 옛날 생물이 아니에요'], ['빗살무늬 토기', '옛날 사람이 흙으로 구운 그릇이에요'], ['고등어구이', '오늘 저녁 반찬이에요'], ['내 발자국', '옛날 생물의 흔적이 아니에요']] },
 ];
-const GATES = 32, GAP = 580, LEAD = 1000, SLEN = LEAD + GATES * GAP + 300, END = SLEN * STAGES.length;
+const GAP = 580, LEAD = 1000, SHORT = 10, LONG = 26;   // 무대마다 낱말 자리 수: 짧은 코스, 긴 코스
+let GATES, SLEN, END;
+const setLen = n => { GATES = n === LONG ? LONG : SHORT; SLEN = LEAD + GATES * GAP + 300; END = SLEN * STAGES.length; };
+setLen(SHORT);
 const LEVEL = [35, 175, 300];                       // 낱말 높이: 바닥, 한 번 점프, 두 번 점프
 const V = { run: 300, fast: 420, slow: 90, boost: 1.3, trip: .85, jump: 755, jump2: 640, g: 1900 };
 const DT = 1 / 120;
 
 const rng = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 // 낱말 놓기: y는 먹을 말, n은 피할 말. 숫자는 높이
-const EASY = ['y1', 'y0', 'n0', 'y1'], PAT = ['y1', 'y1', 'y2', 'y2', 'n0', 'n1', 'n0y1', 'n0y1', 'n0y1', 'y0n1', 'y0n1', 'n0y2', 'n0y2', 'y0n2'];
+const EASY = ['y1', 'n0'], PAT = ['y1', 'y1', 'y2', 'y2', 'n0', 'n1', 'n0y1', 'n0y1', 'n0y1', 'y0n1', 'y0n1', 'n0y2', 'n0y2', 'y0n2'];
 function makeCourse(seed) {
   const R = rng(seed), out = [];
   STAGES.forEach((S, s) => {
@@ -63,4 +66,4 @@ function think(r, C, skill, R = Math.random) {
   if (r.aim >= 1 && !r.j && r.y === 0 && r.trip <= 0 && t < (r.aim === 2 ? .7 : .38) && dx > 0) { press(r); r.j = 1; }
   else if (r.aim === 2 && r.j === 1 && r.y > 0 && r.vy < 60) { press(r); r.j = 2; }
 }
-if (typeof module !== 'undefined') module.exports = { STAGES, GATES, SLEN, END, V, DT, LEVEL, PAT, makeCourse, stageOf, runner, press, step, think, rng };
+if (typeof module !== 'undefined') module.exports = { STAGES, SHORT, LONG, setLen, get GATES() { return GATES; }, get SLEN() { return SLEN; }, get END() { return END; }, V, DT, LEVEL, PAT, makeCourse, stageOf, runner, press, step, think, rng };
