@@ -437,12 +437,20 @@ function startHost(V) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   $('#stage').appendChild(renderer.domElement);
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x8fcdf2);
-  scene.fog = new THREE.Fog(0xcfe6f5, 110, 340);
+  scene.background = new THREE.Color(0xcfe6f5);
+  scene.fog = new THREE.Fog(0xd8ebf7, 120, 360);
+  const skyDome = (() => {
+    const g = new THREE.SphereGeometry(650, 24, 16), c = [], top = new THREE.Color('#3f86d6'), mid = new THREE.Color('#8fc4ee'), hor = new THREE.Color('#e4f2fb'), t = new THREE.Color();
+    const pa = g.attributes.position;
+    for (let i = 0; i < pa.count; i++) { const y = pa.getY(i) / 650; if (y > 0.25) t.copy(mid).lerp(top, Math.min(1, (y - 0.25) / 0.6)); else t.copy(hor).lerp(mid, Math.max(0, y + 0.1) / 0.35); c.push(t.r, t.g, t.b); }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({vertexColors:true, side:THREE.BackSide, fog:false, depthWrite:false}));
+    m.renderOrder = -1; scene.add(m); return m;
+  })();
   const camera = new THREE.PerspectiveCamera(50, 1, 0.5, 750);
   const world = new THREE.Group(); world.rotation.x = -0.16; scene.add(world);
-  scene.add(new THREE.HemisphereLight(0xeaf6ff, 0x9fb6c8, 0.75));
-  const sun = new THREE.DirectionalLight(0xffffff, 0.75);
+  scene.add(new THREE.HemisphereLight(0xe2f0ff, 0x7f9bbd, 0.66));
+  const sun = new THREE.DirectionalLight(0xfff6e8, 0.82);
   sun.castShadow = !VIEW; sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, {left:-70, right:70, top:70, bottom:-70, near:1, far:200});
   world.add(sun); world.add(sun.target);
@@ -579,7 +587,7 @@ function startHost(V) {
   }
   const slopeAt = z => D(z + 1) - D(z);
   // 코너에서는 바깥쪽 길이 높아져요 (봅슬레이처럼)
-  const bank = (x, z) => -curv(z) * 17 * clamp(x, -HW - 8, HW + 8);
+  const bank = (x, z) => -clamp(curv(z), -0.022, 0.022) * 11 * clamp(x, -HW - 8, HW + 8);
   // 길 단면은 반쪽 파이프: 가운데가 낮고 양쪽 벽이 높아서 썰매가 벽을 타고 왔다 갔다 해요
   const pipe = x => { const ax = Math.abs(x); return ax <= HW ? 3.6 * (ax / HW) * (ax / HW) : 3.6 + Math.min(ax - HW, 8) * 0.9; };
   function Hg(x, z) { return Hb(x, z) + D(z) + bank(x, z) + pipe(x); }
@@ -603,7 +611,7 @@ function startHost(V) {
   let curveP = [0, 0];
   function cx(z) {
     const e = clamp((-z - 20) / 80, 0, 1);
-    return e ? e * (27 * Math.sin(z / 70 + curveP[0]) + 11 * Math.sin(z / 33 + curveP[1])) : 0;
+    return e ? e * (32 * Math.sin(z / 72 + curveP[0]) + 14 * Math.sin(z / 34 + curveP[1]) + 4.5 * Math.sin(z / 19 + curveP[0] * 1.7)) : 0;
   }
   const cxd = z => (cx(z + 0.5) - cx(z - 0.5));
   const yawAt = z => Math.atan(cxd(z));
@@ -616,12 +624,14 @@ function startHost(V) {
     for (const v of outer.slice().reverse()) xs.push(v);
     const z0 = 90, z1 = -(L + 260), stp = 2, rows = Math.ceil((z0 - z1) / stp) + 1, cols = xs.length;
     const pos = new Float32Array(rows * cols * 3), col = new Float32Array(rows * cols * 3);
-    const cT = new THREE.Color('#ffffff'), cB = new THREE.Color('#eef5fb'), cO = new THREE.Color('#d3e0ec'), cV = new THREE.Color('#a9d3f2'), tmpC = new THREE.Color();
+    const cT = new THREE.Color('#f3f8fd'), cB = new THREE.Color('#dde9f4'), cO = new THREE.Color('#c4d5e6'), cV = new THREE.Color('#a9d3f2'), cGroove = new THREE.Color('#c9dcec'), tmpC = new THREE.Color();
     for (let r = 0; r < rows; r++) {
       const z = z0 - r * stp;
       for (let c = 0; c < cols; c++) {
         const x = xs[c], i = (r * cols + c) * 3, ax = Math.abs(x), h = Hb(x, z), hy = Hg(x, z);
         tmpC.copy(ax <= HW + 0.01 ? cT : ax <= HW + 2.4 ? cB : cO);
+        if (ax <= HW + 0.01 && (c === 13 || c === 15 || c === 17 || c === 19)) tmpC.lerp(cGroove, 0.55); // 썰매 자국
+        { const nz = Math.sin(x * 0.37 + z * 0.11) * Math.sin(z * 0.053 - x * 0.21) + Math.sin(z * 0.9 + x * 1.3) * 0.25; tmpC.offsetHSL(0, 0, nz * (ax <= HW ? 0.012 : 0.03)); }
         const q = hillZones.find(q => z < q.z0 && z > q.z1);
         if (q && ax < HW + 9) tmpC.lerp(cV, clamp(1 - h / q.amp, 0, 1) * 0.85);
         pos[i] = x + cx(z); pos[i + 1] = hy; pos[i + 2] = z; col[i] = tmpC.r; col[i + 1] = tmpC.g; col[i + 2] = tmpC.b;
@@ -647,8 +657,8 @@ function startHost(V) {
   const bMats = {};
   const bMat = (c, ti) => bMats[c + ti] || (bMats[c + ti] = new THREE.MeshLambertMaterial({color:c, map:winTex[ti]}));
   // 산: 숲(한 번에 그리는 나무), 멀리 눈 덮인 봉우리, 결승선 아래 마을
-  const TREE_T = new THREE.CylinderGeometry(0.3, 0.4, 2, 6), TREE_C = new THREE.ConeGeometry(1.7, 4.2, 8), TREE_S = new THREE.ConeGeometry(0.95, 1.7, 8);
-  const MTN = new THREE.ConeGeometry(1, 1, 7), MTN_CAP = new THREE.ConeGeometry(1, 1, 7);
+  const TREE_T = new THREE.CylinderGeometry(0.3, 0.4, 2, 6), TIER = [new THREE.ConeGeometry(2.1, 2.8, 9), new THREE.ConeGeometry(1.6, 2.5, 9), new THREE.ConeGeometry(1.1, 2.2, 9)], TREE_S = new THREE.ConeGeometry(0.6, 1.1, 9);
+  const MTN = new THREE.ConeGeometry(1, 1, 11), MTN_CAP = new THREE.ConeGeometry(1, 1, 11);
   function buildMountain(parent) {
     const trees = [];
     for (const s of [-1, 1]) for (let z = 70; z > -L - 220; z -= 5 + rnd() * 6) {
@@ -656,18 +666,35 @@ function startHost(V) {
       trees.push([x, z, 0.7 + rnd() * 0.9]);
     }
     const n = trees.length, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3();
-    const parts = [[TREE_T, '#7d6b5d', 1], [TREE_C, '#2f7f55', 3.3], [TREE_S, '#ffffff', 5.2]];
-    for (const [geo, c, y] of parts) {
-      const im = new THREE.InstancedMesh(geo, mat(c), n); im.castShadow = !VIEW;
-      trees.forEach(([x, z, k], i) => { v.set(x + cx(z), Hg(x, z) + y * k, z); sc.set(k, k, k); m4.compose(v, q, sc); im.setMatrixAt(i, m4); });
+    const parts = [[TREE_T, '#7d6b5d', 1, 0], [TIER[0], '#ffffff', 2.9, 1], [TIER[1], '#ffffff', 4.5, 1], [TIER[2], '#ffffff', 5.9, 1], [TREE_S, '#f7fbff', 6.75, 0]];
+    const GREENS = ['#1f6e47', '#2a7d52', '#1b5f40', '#2f8a5a', '#246f4b'].map(c => new THREE.Color(c)), tc = new THREE.Color();
+    const rot = trees.map(() => rnd() * 6.3), shade = trees.map(() => Math.floor(rnd() * GREENS.length));
+    for (const [geo, c, y, green] of parts) {
+      const im = new THREE.InstancedMesh(geo, green ? new THREE.MeshLambertMaterial({color:'#ffffff'}) : mat(c), n); im.castShadow = !VIEW;
+      trees.forEach(([x, z, k], i) => {
+        q.setFromAxisAngle(v.set(0, 1, 0), rot[i]); v.set(x + cx(z), Hg(x, z) + y * k, z); sc.set(k, k, k); m4.compose(v, q, sc); im.setMatrixAt(i, m4);
+        if (green) im.setColorAt(i, tc.copy(GREENS[shade[i]]).offsetHSL(0, 0, y > 5 ? 0.03 : 0));
+      });
       parent.add(im);
     }
+    // 층마다 얹힌 눈
+    const snowT = new THREE.InstancedMesh(new THREE.ConeGeometry(1.9, 0.5, 9), mat('#f4f9ff'), n * 2);
+    trees.forEach(([x, z, k], i) => { for (let j = 0; j < 2; j++) { const yy = (j ? 4.1 : 2.6) * k + 0.9 * k; q.setFromAxisAngle(v.set(0, 1, 0), rot[i]); v.set(x + cx(z), Hg(x, z) + yy, z); const s2 = (j ? 0.62 : 0.85) * k; sc.set(s2, k, s2); m4.compose(v, q, sc); snowT.setMatrixAt(i * 2 + j, m4); } });
+    parent.add(snowT);
     // 멀리 보이는 큰 산들
     for (const s of [-1, 1]) for (let z = 120; z > -L - 300; z -= 55 + rnd() * 40) {
       const r = 45 + rnd() * 50, h = 70 + rnd() * 90, x = s * (130 + rnd() * 110), y = D(z) - 25;
       const g = new THREE.Group(); g.position.set(x + cx(z), y, z); parent.add(g);
       const b = new THREE.Mesh(MTN, mat(pick(['#8aa3bd', '#7f97b3', '#98afc6']))); b.scale.set(r, h, r); b.position.y = h / 2; g.add(b);
       const c = new THREE.Mesh(MTN_CAP, mat('#f7fbff')); c.scale.set(r * 0.42, h * 0.42, r * 0.42); c.position.y = h - h * 0.21 + 0.3; g.add(c);
+      const sh = new THREE.Mesh(MTN, mat('#6e86a3')); sh.scale.set(r * 0.55, h * 0.75, r * 0.55); sh.position.set(r * 0.35, h * 0.375, r * 0.2); g.add(sh);
+      const c2 = new THREE.Mesh(MTN_CAP, mat('#eaf2fa')); c2.scale.set(r * 0.25, h * 0.3, r * 0.25); c2.position.set(r * 0.35, h * 0.6 + 0.3, r * 0.2); g.add(c2);
+    }
+    for (const s of [-1, 1]) for (let z = 150; z > -L - 360; z -= 90 + rnd() * 60) {
+      const r = 80 + rnd() * 60, h = 120 + rnd() * 110, x = s * (270 + rnd() * 60), y = D(z) - 40;
+      const g = new THREE.Group(); g.position.set(x + cx(z), y, z); parent.add(g);
+      const b = new THREE.Mesh(MTN, mat('#b7c9db')); b.scale.set(r, h, r); b.position.y = h / 2; g.add(b);
+      const c = new THREE.Mesh(MTN_CAP, mat('#f4f8fc')); c.scale.set(r * 0.45, h * 0.45, r * 0.45); c.position.y = h - h * 0.225 + 0.3; g.add(c);
     }
     // 결승선 아래 마을
     buildCity(parent, -L + 30, -L - 200);
@@ -1338,10 +1365,11 @@ function startHost(V) {
         p.speed += (vmax - p.speed) * Math.min(1, (p.speed < vmax ? 0.45 : 0.6) * dt);
         if (!p.air && p.speed > 1) p.speed = Math.max(0, p.speed - 12 * ((p.vy + slopeAt(p.z) * p.speed * 0.6) / p.speed) * dt);
         p.z -= p.speed * dt;
+        if (!p.air && !p.fin && p.speed > 14 && Math.random() < 0.18 + Math.min(0.5, Math.abs(curv(p.z)) * 14)) puff(p.x + (Math.random() - 0.5) * 1.6, p.y, p.z + 1.4, '#ffffff', 1, 1.2, 0.55);
         // 커브에서는 바깥쪽으로 밀려요 (폰을 기울여 버텨야 해요)
         // 커브에서는 바깥 벽으로 밀려 올라가고, 비탈이 다시 가운데로 끌어내려요 (그네처럼 왔다 갔다)
         const drift = p.air || p.fin ? 0 : 0.3 * curv(p.z) * p.speed * p.speed;
-        if (!p.air && !p.fin) p.sx = (p.sx || 0) + (-(pipe(p.x + 0.5) - pipe(p.x - 0.5)) * 26 - drift * 2.4) * dt;
+        if (!p.air && !p.fin) p.sx = (p.sx || 0) + (-(pipe(p.x + 0.5) - pipe(p.x - 0.5)) * 26 - drift * 1.5) * dt;
         p.sx = (p.sx || 0) * (1 - Math.min(1, (p.air ? 0.3 : 0.9) * dt));
         const nx = p.x + (steer * (p.air ? 7 : 15) + p.sx) * dt;
         if (Math.abs(nx) > HW - 1.2) p.sx *= -0.3;
@@ -1490,7 +1518,7 @@ function startHost(V) {
     if (pos) { camPos.lerp(pos, Math.min(1, dt * (VIEW ? 9 : phase === 'count' ? 1.6 : 5))); camLook.lerp(look, Math.min(1, dt * (VIEW ? 9 : 5))); }
     shakeA = Math.max(0, shakeA - dt * 1.2);
     const sh = VIEW ? shakeA + clamp(speedK - 1, 0, 0.5) * 0.12 : 0, rj = () => (Math.random() - 0.5) * sh;
-    camera.position.copy(loc(camPos.x + rj(), camPos.y + rj(), camPos.z)); camera.lookAt(loc(camLook.x, camLook.y, camLook.z));
+    camera.position.copy(loc(camPos.x + rj(), camPos.y + rj(), camPos.z)); camera.lookAt(loc(camLook.x, camLook.y, camLook.z)); skyDome.position.copy(camera.position);
     camera.rotateZ(camRoll);
     const fov = (VIEW ? 60 : 50) + clamp(speedK - 0.6, 0, 0.8) * 14; if (Math.abs(fov - camFov) > 0.05) { camFov = fov; camera.fov = fov; camera.updateProjectionMatrix(); }
     drawSpeed();
