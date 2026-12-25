@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>터치 게임</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<script src="../src/sled/lib/peerjs.min.js"></script>
+<script src="net.js"></script>
+<script src="cards.js"></script>
+<script src="../src/sled/lib/qrcode.min.js"></script>
+<style>
+:root{--ink:#24324a;--sun:#ffd23f;--blue:#3d8bff;--red:#ff5a6e;--paper:#fffdf6;--muted:#7a8399;--leaf:#33b46b}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;font-family:Jua,'Malgun Gothic',sans-serif;color:var(--ink);background:linear-gradient(#bfe6ff 0 30%,transparent 30%),repeating-linear-gradient(176deg,#d9a56c 0 5vh,#c98a55 5vh 9vh,#e6c28c 9vh 15vh,#b57548 15vh 18vh,#dfb47c 18vh 25vh)}
+button{font-family:inherit;cursor:pointer}
+header{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;gap:1vw;padding:1vh 1.4vw;z-index:3}
+.logo{font-size:2.4vw;color:#fff;text-shadow:.15vw .15vw 0 #7a4a22,0 0 .6vw rgba(0,0,0,.2)}
+.pill{font-size:1.5vw;background:rgba(255,255,255,.9);border-radius:99px;padding:.25vw 1.1vw;box-shadow:0 .25vw 0 rgba(0,0,0,.12)}
+#conn{font-size:1.1vw;color:#fff;text-shadow:0 0 .3vw rgba(0,0,0,.5)}
+.ctrls{margin-left:auto;display:flex;gap:.6vw}
+.ctrls button{font-size:1.3vw;background:rgba(255,255,255,.9);color:var(--ink);border:0;border-radius:.7vw;padding:.45vw 1.1vw;box-shadow:0 .25vw 0 rgba(0,0,0,.12)}
+section[hidden],aside[hidden],#after[hidden],#round[hidden]{display:none!important}
+/* 대기실 */
+#lobby{position:fixed;left:1.4vw;top:8.5vh;bottom:2vh;width:30vw;background:var(--paper);border-radius:1.6vw;padding:1.2vw 1.4vw;display:flex;flex-direction:column;gap:1.2vh;box-shadow:0 .7vw 0 rgba(0,0,0,.15)}
+.qrrow{display:flex;gap:1.2vw;align-items:center}
+.qr{flex:none;width:min(12vw,22vh);height:min(12vw,22vh);background:#fff;border-radius:.8vw;padding:.4vw;border:.25vw solid #e4ecf7}
+.qr img{width:100%;height:100%;display:block}
+.qrrow h2{margin:0;font-weight:400;font-size:1.9vw;line-height:1.25}
+.qrrow p{margin:.4vw 0 0;font-size:1.25vw;color:var(--muted)}
+.vs{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:.6vw;background:#f1f6ff;border-radius:1vw;padding:1vh .8vw}
+.slot{font-size:1.9vw;text-align:center;border-radius:.8vw;padding:1vh .4vw;background:#fff;border:.25vw dashed #c9d6ea;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slot.a{border:.25vw solid var(--blue);color:var(--blue)}
+.slot.b{border:.25vw solid var(--red);color:var(--red)}
+.vs b{font-weight:400;font-size:2vw}
+.btn{font-size:1.7vw;border:0;border-radius:1vw;padding:.7vw;background:var(--leaf);color:#fff;box-shadow:0 .4vw 0 #217a47}
+.btn.y{background:var(--sun);color:var(--ink);box-shadow:0 .4vw 0 #c9961a}
+.btn[hidden]{display:none}
+.btn.w{background:#fff;color:var(--ink);box-shadow:0 .4vw 0 #c9d6ea}
+.btn:disabled{opacity:.45;cursor:default}
+.tip{font-size:min(1.1vw,2vh);color:var(--muted);margin:0;line-height:1.45;word-break:keep-all}
+#right{position:fixed;left:33.5vw;right:1.4vw;top:8.5vh;bottom:2vh;display:flex;flex-direction:column;gap:1.4vh}
+.guide{display:grid;grid-template-columns:repeat(3,1fr);gap:1vw}
+.card{background:var(--paper);border-radius:1.4vw;padding:1vh 1vw 1.4vh;text-align:center;box-shadow:0 .5vw 0 rgba(0,0,0,.12)}
+.card .em{font-size:min(4.6vw,9vh);line-height:1.2}
+.card p{margin:.4vh 0 0;font-size:min(1.7vw,3.1vh);line-height:1.3;word-break:keep-all}
+.card p b{font-weight:400;color:#e2602a}
+.kids{flex:1;background:rgba(255,253,246,.93);border-radius:1.4vw;padding:1.2vh 1.2vw;overflow:auto;box-shadow:0 .5vw 0 rgba(0,0,0,.12)}
+.kids h3{margin:0 0 1vh;font-weight:400;font-size:1.7vw}
+.kids h3 small{font-size:1.15vw;color:var(--muted)}
+.chiplist{display:flex;flex-wrap:wrap;gap:.7vw}
+.kid{font-size:1.8vw;border:.25vw solid #dfe6f2;background:#fff;border-radius:99px;padding:.3vw 1.1vw;color:var(--ink)}
+.kid small{font-size:1.2vw;color:#e2a400;margin-left:.3vw}
+.kid.a{background:var(--blue);border-color:var(--blue);color:#fff}
+.kid.b{background:var(--red);border-color:var(--red);color:#fff}
+.kid.a small,.kid.b small{color:#fff}
+/* 결투 */
+#duel{position:fixed;inset:7.5vh 1vw 1.5vh;display:grid;grid-template-columns:16vw 1fr 16vw;gap:1vw;align-items:center}
+.side{background:var(--paper);border-radius:1.6vw;padding:2vh 1vw;text-align:center;box-shadow:0 .7vw 0 rgba(0,0,0,.15);border:.5vw solid transparent;transition:transform .3s}
+.side.A{border-color:var(--blue)}.side.B{border-color:var(--red)}
+.side .nm{font-size:2.4vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side .sc{font-size:8vw;line-height:1.1}
+.side.A .sc{color:var(--blue)}.side.B .sc{color:var(--red)}
+.side .st{font-size:1.6vw;min-height:2.4vw;color:var(--muted)}
+.side.win{transform:scale(1.08);background:#fff6cc}
+.side.bad{animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-1vw)}40%,80%{transform:translateX(1vw)}}
+#boardWrap{position:relative;height:100%}
+#board{height:100%;display:grid;grid-template-columns:repeat(6,1fr);grid-template-rows:repeat(4,1fr);gap:1vh;padding:1.2vh;background:var(--paper);border-radius:2vw;box-shadow:0 .8vw 0 rgba(0,0,0,.18)}
+.cell{border-radius:1vw;background:#fff;border:.3vh solid #eadfcb;display:flex;flex-direction:column;align-items:center;min-height:0;min-width:0;padding:.6vh .2vw .8vh;transition:opacity .3s}
+.cell i{flex:1;min-height:0;aspect-ratio:1;background-repeat:no-repeat}
+.cell span{font-size:min(1.45vw,2.9vh);line-height:1.1;white-space:nowrap}
+.cell.hit{background:#fff3b0;border-color:#ffc400;animation:pop .6s cubic-bezier(.3,1.6,.5,1) infinite alternate}
+.cell.dim{opacity:.3}
+.cell.hint{animation:glow 1s ease-in-out infinite alternate}
+@keyframes glow{to{background:#fff3b0;border-color:#ffc400;box-shadow:0 0 2vh #ffd23f}}
+@keyframes pop{to{transform:scale(1.07)}}
+/* 한가운데 단서 */
+#clue{grid-column:2/6;grid-row:2/4;border-radius:1.6vw;background:#3b2a1d;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.4vh;padding:1.5vh 1.6vw;text-align:center;position:relative;overflow:hidden}
+#clue .pt{font-size:min(2.4vw,4.4vh);background:var(--sun);color:var(--ink);border-radius:99px;padding:.3vh 1.8vw}
+#clue p{margin:0;font-size:min(3.3vw,6.2vh);line-height:1.25;word-break:keep-all}
+#clue .bar{position:absolute;left:0;bottom:0;height:1.4vh;width:100%;background:var(--sun);transform-origin:left;animation:shrink linear forwards}
+@keyframes shrink{to{transform:scaleX(0)}}
+#clue.new p,#clue.new .pt{animation:drop .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes drop{from{transform:scale(.4);opacity:0}}
+#clue .ans{display:flex;align-items:center;gap:1.2vw;font-size:min(3.6vw,6.6vh);color:var(--sun)}
+#clue .ans i{width:15vh;height:15vh;border-radius:1vw;background-color:#fff;background-repeat:no-repeat;flex:none}
+#clue.end p{font-size:min(2.5vw,4.6vh)}
+.stars{font-size:min(2vw,3.6vh)}
+#big{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font-size:22vh;color:#fff;text-shadow:0 .6vh 0 rgba(0,0,0,.25),0 0 3vh rgba(0,0,0,.25);text-align:center;line-height:1.1}
+#big small{display:block;font-size:6vh}
+#round{position:fixed;top:10vh;left:1vw;width:16vw;text-align:center;font-size:1.6vw;white-space:nowrap;background:#fff;border-radius:1.2vw;padding:.5vw .4vw;box-shadow:0 .35vw 0 rgba(0,0,0,.15);z-index:4}
+#after{position:fixed;left:1vw;bottom:2vh;width:16vw;display:flex;flex-direction:column;gap:1.4vh;z-index:4}
+#after .btn{font-size:1.7vw;padding:.8vw .6vw}
+.lv{display:flex;gap:.4vw;align-items:center;background:rgba(255,255,255,.9);border-radius:99px;padding:.25vw .5vw;box-shadow:0 .25vw 0 rgba(0,0,0,.12)}
+.lv span{font-size:1.2vw;padding:0 .4vw}
+.lv button{font-size:1.3vw;border:0;border-radius:99px;padding:.2vw .8vw;background:transparent;color:var(--ink)}
+.lv button.on{background:var(--sun)}
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">👆 터치 게임</span>
+  <span class="pill" id="kidsPill">🙋 0명</span>
+  <span id="conn"></span>
+  <div class="ctrls">
+    <div class="lv" id="lvChips" title="다음 판부터 바뀌어요"></div>
+    <button id="bBot" title="폰 없이 연습할 도우미를 넣어요">🤖 도우미 +2</button>
+    <button id="bBack" hidden>⏹ 결투 그만</button>
+  </div>
+</header>
+<aside id="lobby">
+  <div class="qrrow"><a class="qr" id="qr" target="_blank"></a>
+    <div><h2>📱 폰 카메라로<br>QR을 찍어요</h2><p>방 번호 <b id="roomNo"></b></p></div></div>
+  <div class="vs"><div class="slot" id="slotA">파랑 선수</div><b>VS</b><div class="slot" id="slotB">빨강 선수</div></div>
+  <button class="btn w" id="bStar">⭐ 도전자 뽑기</button>
+  <button class="btn y" id="bRand">🎲 랜덤 매칭</button>
+  <button class="btn" id="bStart" disabled>두 명을 골라 주세요</button>
+  <p class="tip">이름을 눌러 직접 골라도 돼요. ⭐는 구경하며 많이 맞힌 친구부터, 🎲는 결투를 덜 한 친구부터 뽑아요</p>
+</aside>
+<section id="right">
+  <div class="guide">
+    <div class="card"><div class="em">🔍</div><p>한가운데 단서를 읽고<br><b>정답 카드를 콕!</b></p></div>
+    <div class="card"><div class="em">⚡</div><p>빨리 맞히면 <b>3점</b><br>단서를 더 보면 2점, 1점</p></div>
+    <div class="card"><div class="em">🏆</div><p><b>먼저 5점이면 승리!</b><br>틀리면 1.5초 쉬어요</p></div>
+  </div>
+  <div class="kids"><h3>들어온 친구 <span id="kidsN"></span> <small>⭐ = 구경하며 맞힌 문제 · 🏆 = 이긴 결투</small></h3><div class="chiplist" id="kidList"></div></div>
+</section>
+<section id="duel" hidden>
+  <div class="side A" id="sideA"><div class="nm" id="nmA"></div><div class="sc" id="scA">0</div><div class="st" id="stA"></div></div>
+  <div id="boardWrap"><div id="board"></div><div id="big"></div></div>
+  <div class="side B" id="sideB"><div class="nm" id="nmB"></div><div class="sc" id="scB">0</div><div class="st" id="stB"></div></div>
+</section>
+<div id="round" hidden></div>
+<div id="after" hidden>
+  <button class="btn" id="bNext">다음 문제 ▶</button>
+  <button class="btn w" id="bNew">🔄 다른 친구 결투</button>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const LOCK_MS = 1500;
+const WIN = 5, CLUE_MS = 7000;   // 먼저 5점이면 승리, 단서는 7초마다
+let LV = +(localStorage.getItem('touch-lv') || 0);
+if (!(LV >= 0 && LV < SAME.length)) LV = 0;
+function drawLv() { $('#lvChips').innerHTML = '<span>시작 단계</span>' + SAME.map((l, i) => `<button data-i="${i}" class="${i === LV ? 'on' : ''}">${i + 1}</button>`).join(''); }
+
+
+// ---------- 상태 ----------
+// ph: lobby → count → play → done → (count …)
+const G = { ph: 'lobby', a: null, b: null, sa: 0, sb: 0, round: 0, cd: 0, B: null, win: null, prev: null, lock: {} };
+const kids = {};          // 폰 소식: sid → { name, pick, seen }
+const W = {}, S = {}, NEW = {}, PLAYED = {};   // 이긴 결투 수, 구경하며 맞힌 ⭐, 아직 안 쓴 ⭐(도전자 뽑기용), 결투 횟수
+const seenK = {};         // 폰마다 마지막으로 처리한 고르기 번호
+let sel = [];             // 대기실에서 고른 두 명
+const alive = s => kids[s] && (s.startsWith('bot-') || Date.now() - kids[s].seen < 9000);
+const name = s => (kids[s] && kids[s].name) || '?';
+
+// ---------- 연결 ----------
+let room = localStorage.getItem('touch-room');
+if (!room || room.length < 6) { room = String(100000 + Math.floor(Math.random() * 900000)); localStorage.setItem('touch-room', room); }
+const ROOM = 'rooms/' + room;
+NET.on(ROOM + '/k', all => {
+  for (const [s, v] of Object.entries(all)) {
+    if (!v || !v.name) continue;
+    kids[s] = Object.assign(kids[s] || {}, v, { seen: Date.now() });
+    guess(s); checkPick(s);
+  }
+  render();
+});
+NET.onError = msg => { $('#conn').textContent = '⚠️ ' + msg; };
+NET.join(room, true);
+const phoneUrl = () => new URL('phone.html', location.href).href.split('?')[0] + `?room=${room}${NET.mode === 'local' ? '&local' : ''}`;
+$('#qr').href = phoneUrl();
+if (typeof QRCode === 'undefined') $('#qr').textContent = 'QR을 만들 수 없어요';
+else new QRCode($('#qr'), { text: phoneUrl(), width: 400, height: 400, correctLevel: QRCode.CorrectLevel.M });
+$('#roomNo').textContent = room;
+
+function publish() {
+  const p = {};
+  for (const s in kids) if (alive(s)) p[s] = { name: kids[s].name, w: W[s] || 0, s: S[s] || 0 };
+  const show = G.ph === 'play' || G.ph === 'done';
+  NET.set(ROOM + '/s', {
+    ph: G.ph, p, a: G.a, b: G.b, sa: G.sa, sb: G.sb, id: G.id, cd: G.cd, win: G.win, champ: G.champ, clue: G.clue,
+    board: show ? G.B.board : null, at: G.ph === 'done' || G.hint ? G.B.at : null,   // 정답은 끝났을 때(또는 힌트 때)만 보내요
+    text: G.ph === 'play' ? CARDS[G.ans].c[G.clue] : '', right: G.ph === 'done' ? G.right : [],
+    lock: Object.keys(G.lock), t: Date.now(),
+  });
+}
+setInterval(() => { publish(); render(); }, 2000);
+
+// ---------- 소리 ----------
+let ac = null;
+function beep(f, d = .15, type = 'sine', v = .2, when = 0) {
+  try {
+    ac = ac || new AudioContext();
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + when;
+    o.type = type; o.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d);
+  } catch (_) {}
+}
+const sWin = () => [523, 659, 784, 1047].forEach((f, i) => beep(f, .25, 'triangle', .25, i * .09));
+const sBad = () => beep(150, .3, 'sawtooth', .12);
+const sClue = () => { beep(700, .12, 'triangle', .2); beep(1050, .2, 'triangle', .2, .1); };
+const sChamp = () => [523, 523, 523, 698, 880, 784, 880, 1047].forEach((f, i) => beep(f, i > 6 ? .7 : .18, 'triangle', .25, i * .14));
+const sTick = n => beep(n ? 660 : 990, n ? .12 : .3, 'square', .1);
+
+// ---------- 대기실: 두 명 고르기 ----------
+function pickKid(s) {
+  if (sel.includes(s)) sel = sel.filter(x => x !== s);
+  else if (sel.length < 2) sel.push(s);
+  else sel = [sel[0], s];
+  render();
+}
+$('#kidList').onclick = e => { const b = e.target.closest('.kid'); if (b) pickKid(b.dataset.s); };
+$('#bRand').onclick = () => {
+  const list = shuffle(Object.keys(kids).filter(alive)).sort((x, y) => (PLAYED[x] || 0) - (PLAYED[y] || 0));
+  sel = list.slice(0, 2); render();
+};
+$('#bStar').onclick = () => {
+  const list = shuffle(Object.keys(kids).filter(alive)).sort((x, y) => (NEW[y] || 0) - (NEW[x] || 0) || (PLAYED[x] || 0) - (PLAYED[y] || 0));
+  sel = list.slice(0, 2); render();
+};
+$('#bStart').onclick = () => startDuel();
+$('#bNext').onclick = () => nextRound();
+$('#bNew').onclick = $('#bBack').onclick = () => { stopTimers(); G.ph = 'lobby'; G.lock = {}; sel = []; publish(); render(); };
+
+function startDuel() {
+  sel = sel.filter(alive);
+  if (sel.length < 2) return render();
+  [G.a, G.b] = sel; G.sa = G.sb = 0; G.round = 0; G.lv = LV; G.champ = null;
+  NEW[G.a] = NEW[G.b] = 0;
+  PLAYED[G.a] = (PLAYED[G.a] || 0) + 1; PLAYED[G.b] = (PLAYED[G.b] || 0) + 1;
+  nextRound();
+}
+let timer = null, clueT = null, deck = [];
+const stopTimers = () => { clearTimeout(timer); clearTimeout(clueT); };
+function nextRound() {
+  stopTimers();
+  G.round++; G.id = Date.now(); G.win = null; G.lock = {}; G.hint = false; G.clue = 0; G.right = [];
+  if (G.round > 1) G.lv = Math.min(G.lv + 1, SAME.length - 1);   // 문제마다 한 단계씩 어려워져요 (5단계면 그대로)
+  if (!deck.length) { deck = shuffle(CARDS.map((_, i) => i)); if (deck[0] === G.ans) deck.push(deck.shift()); }   // 32장을 다 낼 때까지 같은 정답은 안 나와요
+  G.ans = deck.shift(); G.B = makeBoard(G.ans, G.lv);
+  G.ph = 'count'; G.cd = 3; sTick(1);
+  drawBoard(); publish(); render();
+  const tick = () => {
+    G.cd--;
+    if (G.cd > 0) { sTick(1); publish(); render(); timer = setTimeout(tick, 800); }
+    else { G.ph = 'play'; botsPlay(); showClue(); }
+  };
+  timer = setTimeout(tick, 800);
+}
+// 단서를 하나씩: 7초마다 더 쉬운 단서로 바뀌고, 마지막 단서도 지나면 정답이 반짝여요
+function showClue() {
+  sClue(); drawBoard(); publish(); render();
+  clueT = setTimeout(() => {
+    if (G.clue < 2) { G.clue++; showClue(); }
+    else { G.hint = true; beep(880, .2, 'triangle', .15); drawBoard(); publish(); }
+  }, G.clue < 2 ? CLUE_MS : CLUE_MS + 3000);
+}
+
+// ---------- 폰에서 고른 카드 확인 (먼저 도착한 사람이 이겨요) ----------
+const fresh = s => { const k = kids[s] && kids[s].pick; if (!k || !k.k || k.id !== G.id || G.ph !== 'play') return null; if (seenK[s] === k.id + '/' + k.k) return null; seenK[s] = k.id + '/' + k.k; return k; };
+// 구경하는 친구: 한 문제에 한 번만. 정답이 반짝이기 전에 맞힌 것만 ⭐
+function guess(s) {
+  if (s === G.a || s === G.b || G.hint) return;
+  const k = fresh(s);
+  if (k && k.k === 1 && k.i === G.B.at) G.right.push(s);
+}
+function checkPick(s) {
+  if (s !== G.a && s !== G.b) return;
+  const k = fresh(s);
+  if (!k || G.lock[s]) return;
+  if (k.i === G.B.at) {
+    clearTimeout(clueT);
+    G.ph = 'done'; G.win = s;
+    const sc = s === G.a ? (G.sa += POINT[G.clue]) : (G.sb += POINT[G.clue]);
+    for (const x of G.right) { S[x] = (S[x] || 0) + 1; NEW[x] = (NEW[x] || 0) + 1; }
+    if (sc >= WIN) { G.champ = s; W[s] = (W[s] || 0) + 1; sChamp(); } else sWin();
+    drawBoard(); publish(); render();
+  } else {
+    G.lock[s] = 1; sBad(); publish(); render();
+    const side = s === G.a ? $('#sideA') : $('#sideB'), id = G.id;
+    side.classList.remove('bad'); void side.offsetWidth; side.classList.add('bad');
+    setTimeout(() => { if (G.id === id) { delete G.lock[s]; publish(); render(); } }, LOCK_MS);
+  }
+}
+
+// ---------- 🤖 도우미 (폰 없이 연습) ----------
+const BOT_NAMES = ['봇돌이', '봇순이', '삐삐', '뚝딱', '콩콩', '반짝', '뿅뿅', '또롱'];
+let botNo = 0;
+$('#bBot').onclick = () => {
+  for (let i = 0; i < 2; i++) { const s = 'bot-' + (++botNo); kids[s] = { name: BOT_NAMES[(botNo - 1) % BOT_NAMES.length], pick: { k: 0 }, seen: Date.now() }; }
+  publish(); render();
+};
+function botsPlay() {
+  const id = G.id;
+  for (const s in kids) {
+    if (!s.startsWith('bot-')) continue;
+    const duel = s === G.a || s === G.b;
+    let k = 0;
+    setTimeout(function go() {
+      if (G.ph !== 'play' || G.id !== id) return;
+      kids[s].pick = { id, k: ++k, i: Math.random() < .3 + G.clue * .25 ? G.B.at : Math.floor(Math.random() * 16) };
+      guess(s); checkPick(s);
+      if (duel) setTimeout(go, LOCK_MS + 2000 + Math.random() * 4000);
+    }, duel ? 5000 + Math.random() * 7000 : 2000 + Math.random() * 5000);
+  }
+}
+
+// ---------- 화면 ----------
+function drawBoard() {
+  const B = G.B, done = G.ph === 'done', c = CARDS[G.ans];
+  let mid = '';
+  if (G.ph === 'play') mid = `<div class="pt">${POINT[G.clue]}점</div><p>${esc(c.c[G.clue])}</p>${G.hint ? '' : `<div class="bar" style="animation-duration:${G.clue < 2 ? CLUE_MS : CLUE_MS + 3000}ms"></div>`}`;
+  if (done) mid = `<div class="ans"><i style="${cardStyle(G.ans)}"></i>${esc(c.n)}</div><p>${esc(c.c[c.e || 0])}</p>${G.right.length ? `<div class="stars">⭐ 구경하며 맞힌 친구 ${G.right.length}명</div>` : ''}`;
+  $('#board').innerHTML = `<div id="clue" class="${done ? 'end' : 'new'}">${mid}</div>` + B.board.map((id, i) =>
+    `<div class="cell ${done ? (i === B.at ? 'hit' : 'dim') : G.hint && i === B.at ? 'hint' : ''}"><i style="${cardStyle(id)}"></i><span>${esc(CARDS[id].n)}</span></div>`).join('');
+}
+$('#lvChips').onclick = e => { const b = e.target.closest('button'); if (b) { LV = +b.dataset.i; localStorage.setItem('touch-lv', LV); drawLv(); } };
+drawLv();
+function render() {
+  const on = Object.keys(kids).filter(alive);
+  $('#kidsPill').textContent = `🙋 ${on.length}명`;
+  $('#conn').textContent = NET.error ? '⚠️ ' + NET.error : NET.connected ? '' : '연결하는 중…';
+  const lob = G.ph === 'lobby';
+  $('#lobby').hidden = $('#right').hidden = !lob;
+  $('#duel').hidden = $('#round').hidden = lob;
+  $('#bBack').hidden = lob;
+  $('#after').hidden = G.ph !== 'done';
+  if (lob) {
+    sel = sel.filter(alive);
+    $('#kidsN').textContent = `${on.length}명`;
+    $('#kidList').innerHTML = on.map(s => `<button class="kid ${sel[0] === s ? 'a' : sel[1] === s ? 'b' : ''}" data-s="${s}">${esc(name(s))}${S[s] ? `<small>⭐${S[s]}</small>` : ''}${W[s] ? `<small>🏆${W[s]}</small>` : ''}</button>`).join('')
+      || '<p class="tip" style="font-size:1.5vw">폰으로 QR을 찍으면 여기에 이름이 나와요 · 폰이 없으면 오른쪽 위 🤖 도우미 +2</p>';
+    $('#slotA').textContent = sel[0] ? name(sel[0]) : '파랑 선수'; $('#slotA').className = 'slot' + (sel[0] ? ' a' : '');
+    $('#slotB').textContent = sel[1] ? name(sel[1]) : '빨강 선수'; $('#slotB').className = 'slot' + (sel[1] ? ' b' : '');
+    $('#bStart').disabled = sel.length < 2;
+    $('#bStart').textContent = sel.length < 2 ? '두 명을 골라 주세요' : '⚔️ 결투 시작!';
+    $('#bRand').disabled = $('#bStar').disabled = on.length < 2;
+    return;
+  }
+  $('#round').textContent = `${G.round}번 문제 · ${G.lv + 1}단계`;
+  $('#nmA').textContent = '🔵 ' + name(G.a); $('#nmB').textContent = '🔴 ' + name(G.b);
+  $('#scA').textContent = G.sa; $('#scB').textContent = G.sb;
+  const st = s => G.lock[s] ? '❌ 땡! 잠깐 쉬어요' : G.champ === s ? '🏆 승리!' : G.win === s ? `🎉 +${POINT[G.clue]}점!` : alive(s) ? '' : '📵 연결 끊김';
+  $('#stA').textContent = st(G.a); $('#stB').textContent = st(G.b);
+  $('#sideA').classList.toggle('win', G.win === G.a); $('#sideB').classList.toggle('win', G.win === G.b);
+  $('#board').style.visibility = G.ph === 'count' ? 'hidden' : '';
+  $('#bNext').hidden = !!G.champ;
+  $('#big').textContent = G.ph === 'count' ? G.cd : '';
+}
+render();
+</script>
+</body>
+</html>

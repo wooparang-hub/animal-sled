@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>터치 게임 - 내 폰</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<script src="../src/sled/lib/peerjs.min.js"></script>
+<script src="net.js"></script>
+<script src="cards.js"></script>
+<style>
+:root{--ink:#24324a;--sun:#ffd23f;--blue:#3d8bff;--red:#ff5a6e;--paper:#fffdf6;--muted:#7a8399;--leaf:#33b46b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;color:var(--ink);font-family:Jua,'Malgun Gothic',sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+body{background:linear-gradient(#f3d9ad,#c98a55);display:flex;flex-direction:column;padding:3vmin;gap:2vmin}
+body.me-a{background:linear-gradient(#a9cbff,#3d8bff)}
+body.me-b{background:linear-gradient(#ffc0c8,#ff5a6e)}
+body.bad{background:linear-gradient(#c3c3cc,#83838f)}
+body.win{background:linear-gradient(#ffe066,#ff9f1a)}
+button{font-family:inherit}
+#top{display:flex;align-items:center;gap:2vmin;color:#fff;text-shadow:0 0 1vmin rgba(0,0,0,.3)}
+#me{font-size:6vmin;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#conn{margin-left:auto;flex:none;font-size:3.6vmin;background:rgba(255,255,255,.9);color:var(--ink);text-shadow:none;border-radius:99px;padding:.6vmin 2.4vmin}
+main{flex:1;min-height:0;display:flex;flex-direction:column}
+main[hidden],#game[hidden]{display:none}
+.panel{background:var(--paper);border-radius:4vmin;padding:3.5vmin 4vmin;box-shadow:0 1.2vmin 0 rgba(0,0,0,.15)}
+.wait{flex:1;display:grid;place-content:center;text-align:center;gap:2vmin}
+.wait .em{font-size:20vmin;line-height:1}
+.wait h1{font-weight:400;font-size:8.5vmin;margin:0;word-break:keep-all;line-height:1.2}
+.wait p{font-size:5vmin;color:var(--muted);margin:0;word-break:keep-all;line-height:1.4}
+.join{flex:1;display:flex;flex-direction:column;gap:3vmin;justify-content:center}
+.join h2{margin:0;font-weight:400;font-size:6vmin}
+.join input{font:inherit;font-size:8vmin;padding:2vmin 3vmin;border-radius:2.5vmin;border:.6vmin solid #dfe6f2;width:100%;color:var(--ink);background:#fff}
+.join input:focus{outline:none;border-color:var(--blue)}
+.go{font-size:7vmin;border:0;border-radius:3vmin;padding:2.4vmin;background:var(--leaf);color:#fff;box-shadow:0 1vmin 0 #217a47}
+.go:disabled{opacity:.45}
+.change{font-size:4vmin;color:var(--muted);background:none;border:0;text-decoration:underline;padding:1vmin;font-family:inherit}
+#game{flex:1;min-height:0;display:flex;flex-direction:column;gap:2.5vmin}
+#info{display:flex;flex-direction:column;gap:2.5vmin}
+.score{display:flex;justify-content:center;align-items:center;gap:3vmin;font-size:6vmin;background:var(--paper);border-radius:99px;padding:1vmin 3vmin;box-shadow:0 .8vmin 0 rgba(0,0,0,.15)}
+.score .n{font-size:8vmin}
+.score .A{color:var(--blue)}.score .B{color:var(--red)}
+.score span.nm{max-width:26vmin;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.msg{text-align:center;font-size:5.6vmin;color:#fff;text-shadow:0 .4vmin 0 rgba(0,0,0,.25),0 0 1.4vmin rgba(0,0,0,.3);word-break:keep-all;line-height:1.15}
+#grid{flex:1;min-height:0;display:grid;gap:1.4vmin;padding:1.6vmin;background:var(--paper);border-radius:3.5vmin;box-shadow:0 1vmin 0 rgba(0,0,0,.15);grid-template-columns:repeat(4,1fr);grid-template-rows:1fr 1fr 1.05fr 1fr 1fr}
+#grid button{border:.5vmin solid #eadfcb;border-radius:2.2vmin;background:#fff;color:var(--ink);padding:.6vmin 0 1vmin;display:flex;flex-direction:column;align-items:center;min-width:0;min-height:0;touch-action:none}
+#grid button i{flex:1;min-height:0;max-width:100%;aspect-ratio:1;background-repeat:no-repeat;pointer-events:none}
+#grid button span{font-size:3.5vmin;line-height:1.05;pointer-events:none;word-break:keep-all}
+#clue{grid-column:1/-1;grid-row:3;border-radius:2.6vmin;background:#3b2a1d;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1vmin;text-align:center;padding:1vmin 3vmin;word-break:keep-all;font-size:6vmin;line-height:1.2;min-height:0}
+#clue b{font-weight:400;font-size:4.2vmin;background:var(--sun);color:var(--ink);border-radius:99px;padding:.2vmin 3vmin}
+#clue.big{font-size:18vmin}
+/* 가로로 들면(태블릿): TV처럼 단서를 카드가 빙 둘러싸요 */
+@media (orientation:landscape){body{padding:1.5vmin 2vmin;gap:1.2vmin}#top{display:none}#game{gap:1.2vmin}#info{flex-direction:row;justify-content:center;align-items:center}.score,.score .n{font-size:5vmin}.msg{font-size:5vmin}
+#grid{grid-template-columns:repeat(6,1fr);grid-template-rows:repeat(4,1fr)}#clue{grid-column:2/6;grid-row:2/4;font-size:7vmin}#clue b{font-size:5vmin}#grid button span{font-size:min(3.6vmin,1.9vw);white-space:nowrap}}
+#grid button.on{border-color:#e2602a;background:#ffe9c9}
+#grid button.hit{border-color:#ffc400;background:#fff3b0;animation:pop .5s infinite alternate}
+#grid button.dim{opacity:.3}
+#grid button.hint{animation:glow 1s ease-in-out infinite alternate}
+@keyframes glow{to{background:#fff3b0;border-color:#ffc400;box-shadow:0 0 3vmin #ffd23f}}
+#grid.off{filter:grayscale(.7);opacity:.6}
+#grid.shake{animation:shake .4s}
+@keyframes pop{to{transform:scale(1.06)}}
+@keyframes shake{20%,60%{transform:translateX(-3vmin)}40%,80%{transform:translateX(3vmin)}}
+</style>
+</head>
+<body>
+<div id="top"><span id="me">👆 터치 게임</span><span id="conn">연결하는 중…</span></div>
+<main id="main"></main>
+<div id="game" hidden>
+  <div id="info"><div class="score"><span class="nm A" id="nA"></span><span class="n A" id="sA">0</span>:<span class="n B" id="sB">0</span><span class="nm B" id="nB"></span></div>
+  <div class="msg" id="msg"></div></div>
+  <div id="grid"></div>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const room = new URLSearchParams(location.search).get('room');
+const store = NET.mode === 'local' ? sessionStorage : localStorage;   // 한 컴퓨터 탭끼리 시험할 때는 탭마다 다른 아이
+const saved = JSON.parse(store.getItem('touch-me') || '{}');
+const my = { sid: saved.sid || Math.random().toString(36).slice(2), name: saved.name || '', pick: { k: 0 }, at: 0 };
+let st = null, screenKey = '', joining = false, chosen = null, boardKey = '';
+const save = () => store.setItem('touch-me', JSON.stringify({ sid: my.sid, name: my.name }));
+const send = () => { if (my.name && !joining) { my.at = Date.now(); NET.set(`rooms/${room}/k/${my.sid}`, Object.assign({}, my)); } };
+const wait = (em, h, p, extra) => `<div class="panel wait"><div class="em">${em}</div><h1>${h}</h1><p>${p}</p>${extra || ''}</div>`;
+const changeBtn = `<button class="change" onclick="joinScreen()">이름 바꾸기</button>`;
+function show(key, html, tone) {
+  $('#main').hidden = false; $('#game').hidden = true; document.body.className = tone || '';
+  if (key === screenKey) return; screenKey = key; $('#main').innerHTML = html;
+}
+
+// ---------- 이름 ----------
+function joinScreen() {
+  joining = true; screenKey = 'join'; $('#main').hidden = false; $('#game').hidden = true;
+  $('#main').innerHTML = `<div class="panel join"><div class="wait" style="flex:none"><div class="em">👆</div></div>
+    <h2>✏️ 내 이름</h2><input id="nm" maxlength="6" placeholder="이름 (6글자까지)" value="${esc(my.name)}" autocomplete="off">
+    <button class="go" id="enter">들어가기 ▶</button></div>`;
+  const nm = $('#nm'), btn = $('#enter');
+  const upd = () => { btn.disabled = !nm.value.trim(); };
+  nm.oninput = upd; upd();
+  btn.onclick = () => {
+    if (!nm.value.trim()) return;
+    my.name = nm.value.trim().slice(0, 6); joining = false; save(); send(); screenKey = ''; render();
+  };
+}
+
+// ---------- 문제판 ----------
+const grid = $('#grid');
+grid.innerHTML = '<div id="clue"></div>' + Array.from({ length: 16 }, (_, i) => `<button data-i="${i}"><i></i><span></span></button>`).join('');
+const cells = [...grid.querySelectorAll('button')], clue = $('#clue');
+function render() {
+  if (joining) return;
+  if (!my.name) return joinScreen();
+  $('#me').textContent = '👆 ' + my.name;
+  if (!st) return show('conn', wait('📡', 'TV와 연결하는 중…', 'TV 화면이 켜져 있는지 확인해요'));
+  $('#conn').textContent = `🙋 ${Object.keys(st.p).length}명`;
+  const meP = st.p[my.sid];
+  const side = st.a === my.sid ? 'a' : st.b === my.sid ? 'b' : null;
+  if (!meP) return show('enter', wait('👆', '들어가는 중…', '잠깐만 기다려요'));
+  if (st.ph === 'lobby') return show('lobby' + meP.w + '/' + meP.s, wait('🙌', '들어왔어요!', `선생님이 결투할 친구를 골라요${meP.w || meP.s ? `<br>⭐ ${meP.s} · 🏆 ${meP.w}` : ''}`, changeBtn));
+  // 결투하는 두 친구는 먼저 누르기, 구경하는 친구는 한 번만 몰래 고르기
+  screenKey = 'game'; $('#main').hidden = true; $('#game').hidden = false;
+  const nm = s => s === my.sid ? '나' : st.p[s] ? st.p[s].name : '?';
+  $('#nA').textContent = nm(st.a); $('#nB').textContent = nm(st.b);
+  $('#sA').textContent = st.sa; $('#sB').textContent = st.sb;
+  const locked = st.lock.includes(my.sid), play = st.ph === 'play', done = st.ph === 'done';
+  if (my.pick.id !== st.id) { my.pick = { id: st.id, k: 0 }; chosen = null; }
+  let msg = '', tone = side ? 'me-' + side : '';
+  if (play) msg = locked ? '❌ 땡! 잠깐 쉬어요' : side ? '정답 카드를 먼저 콕!' : chosen === null ? '👀 몰래 한 장만 골라요' : '골랐어요! 두근두근…';
+  if (done && side) { const w = st.win === my.sid; msg = st.champ ? (w ? '🏆 내가 이겼다!' : '멋진 결투였어요 👏') : w ? '🎉 내가 먼저 맞혔다!' : '아깝다! 다음 문제는 내가!'; if (w) tone = 'win'; }
+  if (done && !side) { const ok = st.right.includes(my.sid); msg = ok ? '⭐ 정답! 별 하나 얻었어요' : '정답은 반짝이는 카드예요'; if (ok) tone = 'win'; }
+  if (locked) tone = 'bad';
+  document.body.className = tone;
+  $('#msg').textContent = msg || '준비!';
+  clue.classList.toggle('big', st.ph === 'count');
+  clue.innerHTML = st.ph === 'count' ? st.cd : play ? `<b>${POINT[st.clue]}점</b>${esc(st.text)}` : esc(CARDS[st.board[st.at]].n);
+  const key = st.board ? st.id : '';   // 새 판이면 카드를 바꿔요
+  if (key !== boardKey) {
+    boardKey = key;
+    cells.forEach((b, i) => { b.firstChild.setAttribute('style', st.board ? cardStyle(st.board[i]) : ''); b.lastChild.textContent = st.board ? CARDS[st.board[i]].n : ''; });
+  }
+  grid.classList.toggle('off', play && locked);
+  cells.forEach((b, i) => {
+    b.classList.toggle('on', chosen === i);
+    b.classList.toggle('hit', done && st.at === i);
+    b.classList.toggle('dim', done && st.at !== i);
+    b.classList.toggle('hint', play && st.at === i);
+  });
+}
+
+// ---------- 누르기 ----------
+let lastLock = false;
+grid.addEventListener('pointerdown', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  e.preventDefault(); wake();
+  if (!st || st.ph !== 'play' || !st.p[my.sid] || st.lock.includes(my.sid)) return;
+  const duel = st.a === my.sid || st.b === my.sid;
+  if (!duel && chosen !== null) return;   // 구경하는 친구는 한 문제에 한 번만
+  chosen = +b.dataset.i;
+  my.pick = { id: st.id, k: my.pick.k + 1, i: chosen }; send();
+  if (navigator.vibrate) navigator.vibrate(20);
+  if (duel) setTimeout(() => { chosen = null; render(); }, 300);
+  render();
+});
+document.addEventListener('contextmenu', e => e.preventDefault());
+let wl = null;
+function wake() { if (!wl && navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { wl = l; l.onrelease = () => wl = null; }).catch(() => {}); }   // 화면 꺼짐 방지
+document.addEventListener('pointerdown', wake);
+
+// ---------- 시작 ----------
+if (!room) {
+  $('#main').innerHTML = wait('🙈', 'QR 코드를 다시 찍어 주세요', 'TV 화면의 QR 코드를 찍으면 들어올 수 있어요');
+} else {
+  render();
+  NET.onError = () => { $('#conn').textContent = '⚠️ 연결이 안 돼요'; };
+  NET.on(`rooms/${room}/s`, v => {
+    const nowLock = v.lock.includes(my.sid);
+    if (nowLock && !lastLock) { grid.classList.remove('shake'); void grid.offsetWidth; grid.classList.add('shake'); if (navigator.vibrate) navigator.vibrate([60, 40, 60]); }
+    lastLock = nowLock; st = v; render();
+  });
+  NET.join(room, false);
+  setInterval(send, 2000);   // "저 여기 있어요"
+}
+</script>
+</body>
+</html>
