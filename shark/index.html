@@ -338,7 +338,7 @@ function poseShark(S, f, speed, a, ph, dt) {
 }
 
 /* ---------- TV와 폰이 같이 쓰는 그리기 ----------
-   한 마리 상태 e: {x, z, y, a, st, f, size} · st 0 사람, 3 먹히는 중, 4 상어, 5 구조됨 · f 1 웅크림, 2 앙!, 4 헥헥, 8 섬·뗏목 위, 32 냠냠, 64 쫓기, 128 코앞이라 입 쩍, 512 깊은 물속 */
+   한 마리 상태 e: {x, z, y, a, st, f, size} · st 0 사람, 3 먹히는 중, 4 상어, 5 구조됨 · f 1 웅크림, 2 앙!, 4 헥헥, 8 섬·뗏목 위, 32 냠냠, 1024 찌릿, 2048 빙글, 64 쫓기, 128 코앞이라 입 쩍, 512 깊은 물속 */
 const wave = (x, z, t) => Math.sin(x * .32 + t * 1.3) * .16 + Math.sin(z * .4 - x * .13 + t * 1.7) * .13;
 function drawEnt(E, e, dt, ks) {
   const isl = e.st === 0 || e.st === 5, sp = E.sp = (E.sp || 0) + ((e.sp || 0) - (E.sp || 0)) * Math.min(1, dt * 10); E.ph = (E.ph || Math.random() * 9) + dt;
@@ -355,10 +355,10 @@ function drawEnt(E, e, dt, ks) {
   } else {
     if (E.was === 0 && e.st === 3) splash(e.x, e.z, 22, 6); if ((e.f & 8) !== (E.f & 8)) splash(e.x, e.z, 12, 3.5);
     if (isl && !(e.f & 8) && sp > 2 && Math.random() < dt * (e.scared ? 26 : 9)) splash(e.x + Math.sin(e.a) * .6, e.z + Math.cos(e.a) * .6, 1, e.scared ? 3 : 1.8);
-    poseKid(E.K, e.st === 3 ? 'eaten' : e.st === 5 ? 'up' : e.f & 8 ? 'land' : 'swim', sp, E.ph, e.scared, dt); E.K.obj.scale.setScalar(ks * (e.st === 3 ? clamp(e.size, .01, 1) : 1));
+    poseKid(E.K, e.st === 3 ? 'eaten' : e.st === 5 ? 'up' : e.f & 3072 ? 'up' : e.f & 8 ? 'land' : 'swim', sp, E.ph, e.scared, dt); E.K.obj.scale.setScalar(ks * (e.st === 3 ? clamp(e.size, .01, 1) : 1));
     E.g.position.set(e.x, e.y + (e.st === 3 || e.st === 5 || e.f & 8 ? 0 : -.62 * ks + wv), e.z);
   }
-  if (E.K) E.K.obj.visible = e.st !== 4; if (E.S) E.S.obj.visible = e.st === 4; E.g.rotation.y = e.a; E.was = e.st; E.f = e.f;
+  if (E.K) E.K.obj.visible = e.st !== 4; if (E.S) E.S.obj.visible = e.st === 4; E.g.rotation.y = e.st === 0 && e.f & 2048 ? E.ph * 15 : e.a; if (e.st === 0 && e.f & 1024) { E.g.position.x += Math.sin(E.ph * 90) * .07; if (E.K.obj.scale.y) E.K.obj.scale.y *= 1 + Math.sin(E.ph * 70) * .09; if (Math.random() < dt * 22) splash(e.x + rnd(-.7, .7), e.z + rnd(-.7, .7), 1, 3); } E.was = e.st; E.f = e.f;
   if (E.tag) { E.tag.visible = e.st !== 3; E.tag.position.y = e.st === 4 ? 1.9 * e.size * ks : 2.3 * ks; }
 }
 function newEnt(col, sty, name, tw, fixed) { const E = {g:new THREE.Group(), col, f:0}; E.K = makeKid(col, sty); E.g.add(E.K.obj); E.tag = nameTag(name, tw, 2.3); if (fixed) E.tag.material.sizeAttenuation = false; E.g.add(E.tag); H.S.add(E.g); return E; }
@@ -373,8 +373,11 @@ const ENV = [
   {name:'햇살 바다', zen:'#1f78d0', sky:'#bfe4f4', water:'#18a8bc', deep:'#0a7896', shal:'#4fd8cc', sun:'#fff0d0', si:1.2, hemi:.3, cl:.48, sd:[.42, .42, -.8]},
   {name:'노을 바다', zen:'#4a5fa8', sky:'#ffb878', water:'#2f8ca0', deep:'#1b5f7c', shal:'#6cc4b8', sun:'#ffbe80', si:1.2, hemi:.34, cl:.55, sd:[.3, .13, -.95]},
   {name:'상어 두 마리', zen:'#5a7f9c', sky:'#cfdde4', water:'#26879a', deep:'#125c74', shal:'#58b4ac', sun:'#f4f4f0', si:1.05, hemi:.38, cl:.72, sd:[-.4, .5, -.76]},
-  {name:'달빛 바다', zen:'#0a1640', sky:'#3c5a9c', water:'#1f5c9c', deep:'#103a70', shal:'#3a88a8', sun:'#c4d8ff', si:.95, hemi:.5, cl:.45, sd:[.3, .36, -.88], night:1},
-  {name:'대왕 상어', zen:'#4a3050', sky:'#f08c60', water:'#2f7488', deep:'#17485f', shal:'#5a9c98', sun:'#ffac78', si:1.15, hemi:.38, cl:.68, sd:[-.22, .11, -.97]}
+  {name:'번개 치는 밤', zen:'#0a1640', sky:'#3c5a9c', water:'#1f5c9c', deep:'#103a70', shal:'#3a88a8', sun:'#c4d8ff', si:.95, hemi:.5, cl:.45, sd:[.3, .36, -.88], night:1, rain:1},
+  {name:'대왕 상어', zen:'#4a3050', sky:'#f08c60', water:'#2f7488', deep:'#17485f', shal:'#5a9c98', sun:'#ffac78', si:1.15, hemi:.38, cl:.68, sd:[-.22, .11, -.97]},
+  {name:'큰 파도', zen:'#0e6ab8', sky:'#a8e0e8', water:'#12a090', deep:'#06607c', shal:'#5ae0c0', sun:'#fff6dc', si:1.2, hemi:.32, cl:.6, sd:[.5, .5, -.7]},
+  {name:'문어 바다', zen:'#2c2a5c', sky:'#c49ac0', water:'#3a5c94', deep:'#1c2f60', shal:'#6a90b8', sun:'#ffd0e0', si:1.05, hemi:.42, cl:.6, sd:[-.35, .2, -.9]},
+  {name:'폭풍 바다', zen:'#2a3440', sky:'#8496a0', water:'#2c5a66', deep:'#12323e', shal:'#5a8a8c', sun:'#d4e4ee', si:.85, hemi:.5, cl:.95, sd:[.2, .5, -.85], rain:1}
 ];
 const NOISE = `float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);} float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);} float fb(vec2 p){float s=0.,a=.5;for(int i=0;i<6;i++){s+=a*ns(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}`;
 const EQ = 'vec2 eq(vec3 d){return vec2(atan(d.z,d.x)*.15915494+.5,asin(clamp(d.y,-1.,1.))*.31830989+.5);}';
@@ -415,9 +418,9 @@ function buildWorld(cv, phone) {
   // 물: 가까이는 촘촘, 멀리는 성글게. 넘실거림은 wave()와 똑같은 식
   const wg = new THREE.PlaneGeometry(2, 2, phone ? 50 : 80, phone ? 90 : 150).rotateX(-Math.PI / 2), wp = wg.attributes.position; for (let i = 0; i < wp.count; i++) { const x = wp.getX(i), z = wp.getZ(i); wp.setX(i, Math.sign(x) * (Math.abs(x) * 45 + Math.pow(Math.abs(x), 6) * 700)); wp.setZ(i, z > 0 ? z * 60 + Math.pow(z, 6) * 500 : z * 90 - Math.pow(-z, 6) * 700); }
   H.sky = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 20), new THREE.ShaderMaterial({side:THREE.BackSide, depthWrite:false, uniforms:{sky:{value:null}, dim:{value:0}}, vertexShader:'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}', fragmentShader:'varying vec3 d;uniform sampler2D sky;uniform float dim;' + EQ + 'void main(){vec3 n=normalize(d);n.y=max(n.y,.004);gl_FragColor=vec4(texture2D(sky,eq(normalize(n))).rgb*(1.-dim*.3),1.);}'})); H.sky.frustumCulled = false; H.sky.renderOrder = -5; S.add(H.sky);
-  H.wu = {nt:{value:nt}, fm:{value:T.foam}, sky:{value:null}, t:{value:0}, dim:{value:0}, water:{value:null}, deep:{value:null}, shal:{value:null}, fogc:{value:null}, sunC:{value:null}, sd:{value:null}, isl:{value:Array.from({length:4}, () => new THREE.Vector2())}, IS:{value:new THREE.Vector2()}};
+  H.wu = {nt:{value:nt}, fm:{value:T.foam}, sky:{value:null}, t:{value:0}, dim:{value:0}, water:{value:null}, deep:{value:null}, shal:{value:null}, fogc:{value:null}, sunC:{value:null}, sd:{value:null}, isl:{value:Array.from({length:4}, () => new THREE.Vector2())}, IS:{value:new THREE.Vector2()}, wh:{value:Array.from({length:3}, () => new THREE.Vector3(0, 999, 0))}};
   H.water = new THREE.Mesh(wg, new THREE.ShaderMaterial({transparent:true, depthWrite:false, uniforms:H.wu, vertexShader:`uniform float t;varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);float k=1.-smoothstep(40.,80.,abs(p.x));p.y+=(sin(p.x*.32+t*1.3)*.16+sin(p.z*.4-p.x*.13+t*1.7)*.13)*k;w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
-    fragmentShader:'varying vec3 w;uniform sampler2D nt,fm,sky;uniform float t,dim;uniform vec3 water,deep,shal,fogc,sunC,sd;uniform vec2 isl[4],IS;' + EQ + `
+    fragmentShader:'varying vec3 w;uniform sampler2D nt,fm,sky;uniform float t,dim;uniform vec3 water,deep,shal,fogc,sunC,sd;uniform vec2 isl[4],IS;uniform vec3 wh[3];' + EQ + `
 vec2 N(vec2 p){return texture2D(nt,p).xy-.502;}
 void main(){vec2 p=w.xz;float D=length(cameraPosition-w),at=1./(1.+D*.014);
 float a=cos(p.x*.32+t*1.3),b=cos(p.y*.4-p.x*.13+t*1.7);vec2 n1=N(p*.028+t*vec2(.010,.008)),n2=N(p*.075+t*vec2(-.016,.012)),n3=N(p*.21+t*vec2(.03,-.024));
@@ -430,12 +433,13 @@ float hl=pow(max(dot(r,sd),0.),260.)*5.+pow(max(dot(r,sd),0.),28.)*.16;vec3 o=mi
 float net=texture2D(fm,p*.16+n2*.25-t*.012).r,net2=texture2D(fm,p*.41+n3*.2+t*.02).r,fo=0.;float ed=s-1.1-sin(t*.9+p.x*.22)*.035;
 fo=smoothstep(.1,.0,abs(ed))*(.35+net2)+smoothstep(.42,.0,ed)*step(0.,ed+.05)*net*.75;fo+=smoothstep(.17,.29,w.y+n2.x*.35)*net*net2*1.1*at;fo=clamp(fo,0.,1.);
 o=mix(o,vec3(.93,.97,1.)*(.55+.45*sunC),fo*.9);o*=1.-dim*.42;float al=mix(.62,.95,clamp(f*1.6+fo,0.,1.));al=mix(al,.5+fo*.5,smoothstep(1.5,1.02,s));
-float fg=smoothstep(110.,620.,D);gl_FragColor=vec4(mix(o,fogc*(1.-dim*.3),fg),max(al,fg));
+for(int i=0;i<3;i++)al*=smoothstep(.9,1.02,length(p-wh[i].xy)/max(wh[i].z,.01));float fg=smoothstep(110.,620.,D);gl_FragColor=vec4(mix(o,fogc*(1.-dim*.3),fg),mix(al,1.,fg));
 #include <tonemapping_fragment>
 #include <encodings_fragment>
 }`})); H.water.renderOrder = 1; H.water.frustumCulled = false; S.add(H.water);
   // 부표 줄: 여기까지만 갈 수 있어요
   H.buoy = new THREE.InstancedMesh(new THREE.SphereGeometry(.42, 18, 12), new THREE.MeshStandardMaterial({roughness:.28}), 120); H.buoy.frustumCulled = false; for (let i = 0; i < 120; i++) H.buoy.setColorAt(i, lin((i >> 1) % 2 ? '#ffffff' : '#e8301e')); S.add(H.buoy);
+  H.rain = new THREE.InstancedMesh(new THREE.BoxGeometry(.018, .85, .018), new THREE.MeshBasicMaterial({color:0xcfe4f0, transparent:true, opacity:.4, depthWrite:false}), phone ? 170 : 420); H.rain.frustumCulled = false; H.rain.renderOrder = 5; S.add(H.rain);
   // 물방울과 물안개, 물 위에 남는 거품 자국
   H.dr = {i:0, l:Array.from({length:phone ? 200 : 460}, () => ({y:-9, s:0, vx:0, vy:0, vz:0, x:0, z:0}))}; H.drM = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 7, 5), new THREE.MeshStandardMaterial({color:0xe8f6ff, roughness:.05, transparent:true, opacity:.85}), H.dr.l.length); H.drM.frustumCulled = false; H.drM.renderOrder = 3; S.add(H.drM);
   const sheet = (N, max, mist) => { const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); const A = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4), B = new THREE.InstancedBufferAttribute(new Float32Array(N * 2), 2); g.setAttribute('a', A); g.setAttribute('b', B); const m = new THREE.Mesh(g, new THREE.ShaderMaterial({transparent:true, depthWrite:false, uniforms:{fm:{value:T.foam}, lit:H.wu.dim}, vertexShader:'attribute vec4 a;attribute vec2 b;varying vec2 u;varying float k;varying vec2 o;void main(){u=uv-.5;k=b.x;o=a.xz*.13+b.y;' + (mist ? 'vec4 p=viewMatrix*vec4(a.xyz,1.);p.xy+=position.xy*a.w;gl_Position=projectionMatrix*p;}' : 'float s=sin(b.y),c=cos(b.y);vec2 q=mat2(c,s,-s,c)*position.xy*a.w;gl_Position=projectionMatrix*viewMatrix*vec4(a.x+q.x,a.y,a.z+q.y,1.);}'),
@@ -481,10 +485,10 @@ function buildSea(r, seed, n) {
   for (const i of H.isl) H.S.remove(i.v.g, i.v.foam); for (const f of H.rafts) H.S.remove(f.v.g);
   H.isl = Array.from({length:LEGS + 1}, (_, k) => ({z:-k * GAP, h:1, v:makeIsland(W, seed + k * 7 + 1, k === LEGS)})); H.rafts = [];
   for (let c = 0; c < LEGS; c++) { // 자리 수는 사람 수보다 늘 모자라요. 갈수록 더 모자라요
-    const all = Math.max(3, Math.round(n * [.36, .28, .21][c] * (1 - r * .04) * 5 / SEAT)), rows = Math.min(5, all); for (let j = 0, k = 0; j < rows; j++) { const m = Math.floor(all * (j + 1) / rows) - k; k += m;
-      for (let i = 0; i < m; i++) H.rafts.push({c, z:-c * GAP - ID - 50 / rows * (j + .65) + rn(-1, 1), x0:((i + .5) / m * 2 - 1) * (W - 1) + (m === 1 ? rn(-W * .6, W * .6) : rn(-.7, .7)), sw:(r - 1) * .45 * (j % 2 ? 1 : -1), ph:rn(0, 6), h:1, occ:0, use:0, v:makeRaft()}); }
+    const all = Math.max(3, Math.round(n * [.36, .28, .21][c] * (1 - Math.min(r, 5) * .035) * 5 / SEAT)), rows = Math.min(5, all); for (let j = 0, k = 0; j < rows; j++) { const m = Math.floor(all * (j + 1) / rows) - k; k += m;
+      for (let i = 0; i < m; i++) H.rafts.push({c, z:-c * GAP - ID - 50 / rows * (j + .65) + rn(-1, 1), x0:((i + .5) / m * 2 - 1) * (W - 1) + (m === 1 ? rn(-W * .6, W * .6) : rn(-.7, .7)), sw:Math.min(r - 1, 4) * .45 * (j % 2 ? 1 : -1), ph:rn(0, 6), h:1, occ:0, use:0, v:makeRaft()}); }
   }
-  H.buoyP = Array.from({length:120}, (_, i) => [(i % 2 ? 1 : -1) * (W + 1.6), 12 - (i >> 1) * 3.6]); for (const E of H.cpuE) if (E) E.g.visible = false;
+  H.buoyP = Array.from({length:120}, (_, i) => [(i % 2 ? 1 : -1) * (W + 1.6), 12 - (i >> 1) * 3.6]); for (const E of H.cpuE) if (E) E.g.visible = false; buildHaz(r, rn);
 }
 const raftX = f => f.x0 + Math.sin(H.t * .6 + f.ph) * f.sw, raftY = f => wave(raftX(f), f.z, H.t) * .7 - (1 - f.h) * 3.4;
 const DO = typeof THREE === 'undefined' ? null : new THREE.Object3D();
@@ -495,6 +499,83 @@ function animSea(t, dt, cz) {
   H.dr.l.forEach((d, i) => { if (d.y > -.5) { d.vy -= 13 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; } const sp = d.y > -.3 ? d.s * .42 : 0; DO.position.set(d.x, d.y, d.z); DO.rotation.set(0, 0, 0); DO.scale.set(sp, sp * (1 + Math.min(2, Math.abs(d.vy) * .3)), sp); DO.updateMatrix(); H.drM.setMatrixAt(i, DO.matrix); }); H.drM.instanceMatrix.needsUpdate = true; animSheet(H.wk, t, dt); animSheet(H.ms, t, dt);
   for (const i of H.isl) { const sh = i.h < .95 && i.h > .1 ? Math.sin(t * 34) * .06 : 0; i.v.g.position.set(sh, -(1 - i.h) * 3, i.z); i.v.foam.visible = i.h > .75 && i.v.g.visible; i.v.foam.position.set(0, .17 + wave(0, i.z, t) * .4, i.z); }
   H.wkT = (H.wkT || 0) + dt; const lap = H.wkT > .5; if (lap) H.wkT = 0; for (const f of H.rafts) { const o = f.v; o.g.visible = f.h > .02 && Math.abs(f.z - cz) < 90 && !H.biteCam; if (!o.g.visible) continue; if (lap && f.h > .7 && Math.abs(f.z - cz) < 34) { const a = rnd(0, 6.3); wake(raftX(f) + Math.cos(a) * 2, f.z + Math.sin(a) * 2, rnd(1.3, 2.1), 2.4); } o.g.position.set(raftX(f), raftY(f), f.z); const sh = f.h < 1 || f.use ? Math.sin(t * 30) * .06 : 0; o.g.rotation.set(Math.sin(t * 1.4 + f.ph) * .05, f.ph * .15, Math.sin(t * 1.1 + f.ph) * .06 + sh); o.f.rotation.y = Math.sin(t * 5 + f.ph) * .3; o.f.material.color.copy(lin(f.occ >= SEAT ? '#ff2418' : '#18c83c')); o.f.scale.setScalar(1.15); }
+  drawHaz(t, dt, cz);
+}
+/* ---------- 장애물: 판마다 하나씩 새로 나와요 ----------
+   늘 있는 것: 해파리 H.jel, 소용돌이 H.whl (씨앗과 시간으로 정해져 TV와 폰이 똑같아요)
+   갑자기 오는 것: H.ev = [{k, x, z, t}] k 1 번개, 2 문어 다리, 3 큰 파도. t 예고 시작 시각 */
+const HIT = [0, 1.6, 1.4, 1.3], END = [0, 2.2, 4.6, 6.5], WR = 5, WV = 13; // 예고 시간, 사라지는 시간, 소용돌이 크기, 파도 빠르기
+const jelX = j => j.x + Math.sin(H.t * .55 + j.ph) * 2.4, waveZ = e => e.z + (H.t - e.t - HIT[3]) * WV, funnel = d => d >= WR ? 0 : 2.6 * Math.pow(1 - d / WR, 1.8);
+let JG = null, TG = null;
+function jelly() {
+  if (!JG) { const m = new THREE.MeshStandardMaterial({color:lin('#ff7ad0'), emissive:lin('#c02a90'), emissiveIntensity:.55, roughness:.12, transparent:true, opacity:.72, side:THREE.DoubleSide, depthWrite:false}), m2 = MAT('#ffd0f0', {emissive:lin('#ff60c0'), emissiveIntensity:.5, transparent:true, opacity:.8}); JG = new THREE.Group();
+    const g = new THREE.LatheGeometry([[.02, .62], [.3, .58], [.58, .4], [.76, .12], [.8, -.1], [.68, -.04], [.4, .12], [.02, .2]].map(p => new THREE.Vector2(...p)), 28), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) < .1) { const a = Math.atan2(p.getZ(i), p.getX(i)); p.setY(i, p.getY(i) + Math.sin(a * 9) * .05); } g.computeVertexNormals(); JG.add(mesh(g, m));
+    const legs = new THREE.Group(); for (let i = 0; i < 9; i++) { const a = i * .7, r = i % 3 ? .55 : .2; legs.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([0, 1, 2, 3, 4].map(k => new THREE.Vector3(Math.cos(a) * r + Math.sin(k * 1.9 + i) * .12, -k * .42, Math.sin(a) * r + Math.cos(k * 1.6 + i) * .12))), 12, .035, 5), m2)); } bake(legs); JG.add(legs); for (let i = 0; i < 4; i++) JG.add(mesh(new THREE.TorusGeometry(.16, .04, 6, 14), m2, Math.cos(i * 1.57) * .24, .42, Math.sin(i * 1.57) * .24)); JG.children.slice(2).forEach(o => o.rotation.x = Math.PI / 2); JG.traverse(o => { if (o.isMesh) o.renderOrder = 3; }); }
+  const g = JG.clone(); H.S.add(g); return g;
+}
+function whirl() { // 깔때기: 물에 구멍을 내고(H.wu.wh) 그 아래에 그려요
+  const g = new THREE.RingGeometry(.02, 1, 56, 16).rotateX(-Math.PI / 2), m = new THREE.Mesh(g, new THREE.ShaderMaterial({side:THREE.DoubleSide, uniforms:{fm:H.wu.fm, t:H.wu.t, water:H.wu.water, deep:H.wu.deep, sunC:H.wu.sunC, dim:H.wu.dim}, vertexShader:`uniform float t;varying vec2 q;void main(){q=position.xz;float r=length(q);vec4 p=modelMatrix*vec4(position,1.);p.y+=(sin(p.x*.32+t*1.3)*.16+sin(p.z*.4-p.x*.13+t*1.7)*.13)*smoothstep(.3,1.,r)-2.6*pow(1.-r,1.8);gl_Position=projectionMatrix*viewMatrix*p;}`,
+    fragmentShader:`uniform sampler2D fm;uniform float t,dim;uniform vec3 water,deep,sunC;varying vec2 q;void main(){float r=length(q),a=atan(q.y,q.x),s=a-log(r+.05)*1.15+t*2.4;vec2 k=vec2(cos(s),sin(s))*r;float n=texture2D(fm,k*1.3).r,m=texture2D(fm,k*.55+.3).r;float b=pow(.5+.5*sin(s*2.+m*3.),2.)*.75+pow(.5+.5*sin(s*5.+n*4.),4.)*.35;vec3 c=mix(deep*.12,water*1.1,smoothstep(.04,.95,r));float f=b*(.12+.8*n+.25*m)*smoothstep(.08,.4,r)+smoothstep(.86,1.,r)*n*.6;c=mix(c,vec3(.93,.97,1.)*(.5+.5*sunC),clamp(f,0.,.95));gl_FragColor=vec4(c*(1.-dim*.42),1.);
+#include <tonemapping_fragment>
+#include <encodings_fragment>
+}`})); m.scale.set(WR, 1, WR); H.S.add(m); return m;
+}
+function tentacle() {
+  if (!TG) { TG = new THREE.Group(); const cv = new THREE.CatmullRomCurve3([[0, -3, 0], [0, 0, 0], [.3, 2.2, -.5], [-.2, 4.2, -.5], [-.5, 5.6, .5], [0, 6.1, 1.7], [.5, 5.4, 2.4], [.5, 4.7, 2]].map(p => new THREE.Vector3(...p))), N = 60, g = new THREE.TubeGeometry(cv, N, 1, 16), p = g.attributes.position, sk = MAT('#a8323c', {roughness:.3, map:T.rock, bumpMap:T.rock, bumpScale:.05}), cup = MAT('#f2c8b8', {roughness:.35}); for (let i = 0; i <= N; i++) { const c = cv.getPointAt(i / N), k = .85 * Math.pow(1 - i / N, .8) + .09; for (let j = 0; j <= 16; j++) { const q = i * 17 + j; p.setXYZ(q, c.x + (p.getX(q) - c.x) * k, c.y + (p.getY(q) - c.y) * k, c.z + (p.getZ(q) - c.z) * k); } } g.computeVertexNormals(); const m = new THREE.Mesh(g, sk); m.castShadow = true; TG.add(m);
+    for (let i = 14; i < 58; i++) { const u = i / N, c = cv.getPointAt(u), T3 = cv.getTangentAt(u), k = .85 * Math.pow(1 - u, .8) + .09, inn = new THREE.Vector3(0, -T3.z, T3.y).normalize(); for (const s of [-1, 1]) { const d = inn.clone().multiplyScalar(k * .86).add(new THREE.Vector3(s * k * .42, 0, 0)), o = mesh(new THREE.TorusGeometry(k * .22, k * .09, 6, 12), cup, c.x + d.x, c.y + d.y, c.z + d.z); o.lookAt(c.x + d.x * 3, c.y + d.y * 3, c.z + d.z * 3); TG.add(o); } } bake(TG); }
+  const g = TG.clone(); H.S.add(g); return g;
+}
+function bigWave() {
+  const w = H.W + 14, g = new THREE.PlaneGeometry(w * 2, 1, 60, 22), p = g.attributes.position, uv = g.attributes.uv, cs = []; for (let i = 0; i < p.count; i++) { const v = p.getY(i) + .5, x = p.getX(i), hh = 3 * (.86 + Math.sin(x * .5) * .1 + Math.sin(x * 1.3) * .05), y = Math.pow(Math.sin(v * Math.PI), 1.5) * hh, z = (v - .5) * 9 + Math.pow(Math.sin(v * Math.PI), 4) * 2.4; p.setXYZ(i, x, y - .25, z); uv.setXY(i, x * .1, v * 1.5); const f = clamp((v - .4) * 5, 0, 1) * clamp((.8 - v) * 5, 0, 1); cs.push(f, f, f); } g.computeVertexNormals(); g.setAttribute('foam', new THREE.Float32BufferAttribute(cs, 3));
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({side:THREE.DoubleSide, transparent:true, uniforms:{fm:H.wu.fm, sky:H.wu.sky, t:H.wu.t, water:H.wu.water, deep:H.wu.deep, shal:H.wu.shal, sunC:H.wu.sunC, dim:H.wu.dim}, vertexShader:'attribute vec3 foam;varying vec3 n,w;varying vec2 u;varying float f;void main(){u=uv;f=foam.x;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;n=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*p;}',
+    fragmentShader:'varying vec3 n,w;varying vec2 u;varying float f;uniform sampler2D fm,sky;uniform float t,dim;uniform vec3 water,deep,shal,sunC;' + EQ + `void main(){vec3 V=normalize(cameraPosition-w),N=normalize(n);if(dot(N,V)<0.)N=-N;float fr=.03+.6*pow(1.-max(dot(N,V),0.),4.);vec3 r=reflect(-V,N);r.y=abs(r.y)+.02;vec3 rc=texture2D(sky,eq(normalize(r))).rgb;vec3 c=mix(deep,water,clamp(w.y*.4+.2,0.,1.));c=mix(c,shal,clamp(w.y*.32-.25,0.,.75));c=mix(c,rc*rc*.8,fr);float a=texture2D(fm,u+vec2(0.,t*.35)).r,b=texture2D(fm,u*2.3-vec2(0.,t*.6)).r;float k=clamp(f*(.25+a+b*.8)+smoothstep(.75,.95,a*b*1.6)*.3,0.,1.);c=mix(c,vec3(.94,.98,1.)*(.5+.5*sunC),k);gl_FragColor=vec4(c*(1.-dim*.42),.95*smoothstep(-.2,.35,w.y));
+#include <tonemapping_fragment>
+#include <encodings_fragment>
+}`})); m.renderOrder = 2; H.S.add(m); return m;
+}
+function boltMesh() { const pts = [], g = new THREE.Group(); let x = 0, z = 0; for (let i = 0; i <= 34; i++) { pts.push(new THREE.Vector3(x, i * 1.15, z)); x += rnd(-.85, .85) + (i % 7 === 0 ? rnd(-1.2, 1.2) : 0); z += rnd(-.4, .4); } const line = (l, r, c, o) => { for (let i = 1; i < l.length; i++) { const a = l[i - 1], b = l[i], m = mesh(CYL, new THREE.MeshBasicMaterial({color:c, transparent:true, opacity:o, fog:false, toneMapped:false, blending:THREE.AdditiveBlending, depthWrite:false}), (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2, r, a.distanceTo(b) * 1.02, r); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); m.renderOrder = 6; g.add(m); } }; line(pts, .085, 0xffffff, 1); line(pts, .2, 0x8ab4ff, .4); line(pts, .5, 0x5a8aff, .13); for (const k of [9, 16, 23, 28]) { const q = [pts[k].clone()]; for (let i = 0; i < 7; i++) q.push(q[i].clone().add(new THREE.Vector3(rnd(-.5, .5) + (k % 2 ? .7 : -.7), -.8, rnd(-.4, .4)))); line(q, .04, 0xdde8ff, .9); } return g; }
+function clearEv() { for (const e of H.ev || []) if (e.g) H.S.remove(e.g); H.ev = []; }
+function buildHaz(r, rn) {
+  for (const o of [...(H.jel || []), ...(H.whl || [])]) H.S.remove(o.g); clearEv(); H.jel = []; H.whl = []; const L = LVS[r - 1], W = H.W, far = (x, z) => H.rafts.reduce((m, f) => Math.min(m, Math.hypot(f.x0 - x, f.z - z)), 99);
+  for (let c = 0; c < LEGS; c++) { const z0 = -c * GAP - ID; for (let i = 0; i < (L.wh || 0); i++) { let b = null, bd = -1; for (let k = 0; k < 14; k++) { const x = rn(-W + 2, W - 2), z = z0 - 12 - (i + rn(.3, .7)) * 34 / L.wh, d = far(x, z); if (d > bd) { bd = d; b = {x, z}; } } H.whl.push(Object.assign(b, {g:whirl()})); }
+    for (let i = 0; i < (L.je || 0); i++) H.jel.push({x:rn(-W + 2, W - 2), z:z0 - 8 - (i + rn(0, .8)) * 40 / L.je, ph:rn(0, 6), g:jelly()}); }
+}
+// 그리기 (TV와 폰 공통)
+function drawHaz(t, dt, cz) {
+  for (const j of H.jel) { const v = j.g.visible = Math.abs(j.z - cz) < 60 && !H.biteCam; if (!v) continue; const x = jelX(j), b = Math.sin(t * 2.6 + j.ph); j.g.position.set(x, wave(x, j.z, t) + .02 + b * .08, j.z); j.g.scale.set(1 + b * .07, 1 - b * .1, 1 + b * .07); j.g.rotation.set(b * .08, t * .3 + j.ph, Math.sin(t + j.ph) * .12); }
+  const n = [...H.whl].sort((a, b) => Math.abs(a.z - cz) - Math.abs(b.z - cz)); H.wu.wh.value.forEach((v, i) => { const w = n[i]; w && !H.biteCam ? v.set(w.x, w.z, WR) : v.set(0, 999, 0); }); n.forEach((w, i) => { w.g.visible = i < 3 && !H.biteCam; w.g.position.set(w.x, .02, w.z); if (w.g.visible && Math.random() < dt * 3) wake(w.x + rnd(-4, 4), w.z + rnd(-4, 4), 1.5, 1); });
+  H.flash = Math.max(0, (H.flash || 0) - dt * 3.2); if (H.flash > 0) { H.sun.intensity += H.flash * 2.5; H.hemi.intensity += H.flash * 1.2; H.sky.material.uniforms.dim.value -= H.flash * 2; H.wu.dim.value -= H.flash * .8; }
+  for (const e of H.ev) { const u = t - e.t, h = u - HIT[e.k]; if (u < 0) continue;
+    if (e.k === 1) { if (!e.g) { e.g = new THREE.Group(); e.r = [mesh(new THREE.RingGeometry(.86, 1, 44).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color:0xffe030, transparent:true, opacity:.95, depthWrite:false, toneMapped:false, side:THREE.DoubleSide})), mesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color:0xffe860, transparent:true, opacity:.25, depthWrite:false, toneMapped:false}))]; for (const m of e.r) { m.renderOrder = 4; e.g.add(m); } H.S.add(e.g); }
+      e.g.position.set(e.x, .42, e.z); const q = clamp(u / HIT[1], 0, 1); e.r[0].scale.setScalar(2.6 * (2 - q)); e.r[1].scale.setScalar(2.6); e.r[1].material.opacity = .15 + .3 * q * (.5 + .5 * Math.sin(u * 22)); e.r[0].visible = e.r[1].visible = h < 0;
+      if (h >= 0 && !e.boom) { e.boom = true; e.b = boltMesh(); e.g.add(e.b); H.flash = 1; sfx.thunder(); H.shake = Math.max(H.shake || 0, .8); splash(e.x, e.z, 26, 7); } if (e.b) { e.b.visible = h < .32 && Math.sin(h * 70) > -.5; } }
+    if (e.k === 2) { if (!e.g) { e.g = tentacle(); e.g.rotation.y = e.x * 3; e.g.visible = false; } const up = clamp(h * 5, 0, 1) * clamp((END[2] - u) * 1.6, 0, 1); if (h < 0 && Math.random() < dt * 34) { const a = rnd(0, 6.3), r = rnd(0, 2.2); wake(e.x + Math.cos(a) * r, e.z + Math.sin(a) * r, rnd(.8, 1.8), .8); splash(e.x + Math.cos(a) * r, e.z + Math.sin(a) * r, 1, 2); }
+      e.g.visible = up > 0 && !H.biteCam; e.g.position.set(e.x, -7.5 * (1 - up * (2 - up)), e.z); e.g.rotation.x = Math.sin(t * 2.2 + e.x) * .2; e.g.rotation.z = Math.sin(t * 1.7 + e.z) * .24; if (h >= 0 && !e.boom) { e.boom = true; splash(e.x, e.z, 40, 8); sfx.splat(); H.shake = Math.max(H.shake || 0, .5); } }
+    if (e.k === 3) { if (!e.g) { e.g = bigWave(); sfx.roar(); } const z = waveZ(e); e.g.position.set(0, 0, z); e.g.scale.y = clamp(u / HIT[3], .01, 1) * clamp((END[3] - u) * 1.2, .01, 1); e.g.visible = !H.biteCam; if (Math.random() < dt * 40) { const x = rnd(-H.W - 5, H.W + 5), q = H.ms.l[H.ms.i = (H.ms.i + 1) % H.ms.l.length]; Object.assign(q, {x, y:2.6 * e.g.scale.y, z:z + 1.6, vy:1.4, s:rnd(1, 2), life:.7, u:0, r:rnd(0, 6)}); wake(x, z - 4, rnd(2, 3.5), 1.6); } }
+  }
+  H.rain.visible = !!H.env.rain && !H.biteCam; if (H.rain.visible) { for (let i = 0; i < H.rain.count; i++) { const a = i * 7.31, s = 17 + i % 7; DO.position.set((a * 3.7 % 44) - 22, 15 - (t * s + a) % 16, cz + 14 - (a * 5.3 % 46)); DO.rotation.set(0, 0, -.1); DO.scale.set(1, 1, 1); DO.updateMatrix(); H.rain.setMatrixAt(i, DO.matrix); } H.rain.instanceMatrix.needsUpdate = true; }
+}
+// 규칙 (TV만): 찌릿 p.zap 동안 못 움직이고, p.px·pz 만큼 떠밀려요. p.im 동안은 다시 안 걸려요
+function shock(p, s, k) { p.zap = s; p.im = s + 1.6; p.zk = k; if (k === 1024) sfx.zap(); if (p.conn) H.net.send(p.conn, {t:'zap'}); }
+const fling = (p, v) => { const a = rnd(-1, 1); p.px = Math.sin(a) * v; p.pz = Math.cos(a) * v; };
+function hazHuman(p, dt) {
+  p.zap = Math.max(0, (p.zap || 0) - dt); p.im = Math.max(0, (p.im || 0) - dt); const k = Math.exp(-dt * 2.2); p.px = (p.px || 0) * k; p.pz = (p.pz || 0) * k; if (H.phase !== 'run' || safe(p)) { p.px = p.pz = 0; return 0; } p.x += p.px * dt; p.z += p.pz * dt; let dip = 0;
+  for (const w of H.whl) { const dx = p.x - w.x, dz = p.z - w.z, d = Math.hypot(dx, dz) || .01; if (d > WR) continue; dip = funnel(d); if (p.im > 0) continue; const s = 1 - d / WR, a = .8 + s * 3.4, b = s * 3.6; p.x += (-dx / d * a - dz / d * b) * dt; p.z += (-dz / d * a + dx / d * b) * dt; if (d < 1.1) { shock(p, 1, 2048); fling(p, 13); sfx.leap(); splash(p.x, p.z, 16, 5); } }
+  if (p.im <= 0) for (const j of H.jel) if (Math.hypot(p.x - jelX(j), p.z - j.z) < 1.25) { shock(p, .9, 1024); fling(p, 3); break; }
+  for (const e of H.ev) { const h = H.t - e.t - HIT[e.k]; if (h < 0) continue; const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz) || .01;
+    if (e.k === 1 && h < .15 && d < 2.6 && p.im <= 0) shock(p, 1.4, 1024);
+    if (e.k === 2 && H.t - e.t < END[2] - .5) { if (h < .2 && d < 2.4 && p.im <= 0) { shock(p, .8, 2048); fling(p, 14); } else if (d < 1.5) { p.x = e.x + dx / d * 1.5; p.z = e.z + dz / d * 1.5; } }
+    if (e.k === 3 && Math.abs(p.z - waveZ(e)) < 2.6) { p.pz = Math.max(p.pz, 8.5); if (!(p.wt > H.t)) { p.wt = H.t + 2; if (p.conn) H.net.send(p.conn, {t:'zap'}); } } }
+  return dip;
+}
+// 잔잔할 때만 와요. 번개는 빈 뗏목도 부숴요
+function stepHaz(away) {
+  const L = LVS[H.round - 1]; for (const e of H.ev) if (e.f && H.t > e.t + HIT[1]) { e.f.use = .01; e.f = null; } for (const e of H.ev.filter(e => H.t > e.t + END[e.k])) { if (e.g) H.S.remove(e.g); } H.ev = H.ev.filter(e => H.t <= e.t + END[e.k]);
+  if (!L.ev || H.al || !away.length || H.rest || H.at < .5 || H.calm - H.at < 1.3 || H.t < (H.evT || 0)) return; const k = L.ev[H.evN = ((H.evN || 0) + 1) % L.ev.length], end = H.isl[H.open + 1].z + ID + 2, add = (x, z, f) => H.ev.push({k, x:clamp(x, -H.W, H.W), z:Math.max(z, end), t:H.t, f}), any = () => away[Math.random() * away.length | 0], mid = away.reduce((a, p) => a + p.z, 0) / away.length;
+  if (k === 3) { if (H.ev.some(e => e.k === 3)) return; H.ev.push({k, x:0, z:Math.max(Math.min(...away.map(p => p.z)) - 24, end - 6), t:H.t}); big('파도다!'); }
+  else for (let i = 0, n = (k === 1 ? 2 : 1) + Math.floor(away.length / (k === 1 ? 7 : 10)); i < n; i++) { const p = any(); add(p.x + rnd(-2.5, 2.5), p.z + (k === 1 ? -p.iy * 5 : -5) + rnd(-2.5, 1.5)); }
+  if (k === 1) { const f = H.rafts.filter(f => f.h > .95 && !f.use && !f.occ && f.z < mid && f.z > mid - 22); if (f.length > 2) { const q = f[Math.random() * f.length | 0]; add(raftX(q), q.z, q); } }
+  H.evT = H.t + (k === 3 ? 5 : L.gap || 2.4);
 }
 // 느린 기계면 저절로 그림을 가볍게 (0 그대로 → 1 → 2)
 function tune() { const t = now(), d = t - (H.tn || t); H.tn = t; if (d <= 0 || d > 400) return; H.fa = (H.fa || 20) * .97 + d * .03; if ((H.fn = (H.fn || 0) + 1) < 90 || H.fa < 34 || (H.lv || 0) > 1) return; H.lv = (H.lv || 0) + 1; H.fn = 0; H.fa = 20; H.R.setPixelRatio(H.lv === 1 ? 1 : .75); if (H.lv > 1) { H.sun.castShadow = false; } resize(); }
@@ -576,7 +657,9 @@ const sfx = {
   coin:T0(t => { osc('square', 988, t, .08, .06); osc('square', 1319, t + .07, .22, .06); }), gold:T0(t => [784, 988, 1175, 1568].forEach((f, i) => osc('triangle', f, t + i * .06, .25, .16))),
   heart:T0(t => { osc('triangle', 105, t, .13, .9, 60); osc('triangle', 92, t + .2, .16, .7, 52); }),
   sink:T0(t => { for (let i = 0; i < 7; i++) osc('sine', 260 - i * 24, t + i * .1, .12, .3, 130 - i * 9); }),
-  win:T0(t => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => osc('triangle', f, t + i * .13, .4, .2)))
+  thunder:T0(t => { osc('sawtooth', 900, t, .09, .22, 90); osc('square', 70, t + .03, .5, .4, 30); osc('triangle', 55, t + .1, 1, .8, 28); }),
+  zap:T0(t => { for (let i = 0; i < 5; i++) osc('sawtooth', 1300 - i * 130, t + i * .06, .05, .1, 300); }), splat:T0(t => { osc('sine', 200, t, .3, .7, 45); osc('triangle', 420, t, .16, .3, 90); }),
+  roar:T0(t => { osc('triangle', 48, t, 1.6, .7, 96); osc('sine', 70, t + .3, 1.8, .6, 40); }), win:T0(t => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => osc('triangle', f, t + i * .13, .4, .2)))
 };
 // 음악: 평소엔 살랑살랑, 상어가 다가오면 빠밤… 빠밤… 가까울수록 빨라져요. H.dg = 0(멀다)~1(코앞)
 let bgm = 0;
@@ -606,9 +689,19 @@ $('#codeBox').addEventListener('keydown', e => { if (e.key === 'Enter') $('#code
 
 /* =================== 선생님 화면 =================== */
 let H = null, V = null;
-const ROUNDS = 5, SWIM = 4.6, RUN = 5.6, LUNGE = 11, LT = .46, TVK = 1.4;
+const ROUNDS = 8, SWIM = 4.6, RUN = 5.6, LUNGE = 11, LT = .46, TVK = 1.4;
 // n 컴퓨터 상어 수, v 빠르기, len 덮치는 시간, calm 잔잔한 시간, size 크기, max 한 번에 먹는 수
-const LVS = [{n:1, v:8.8, len:5, calm:[3.6, 6], size:1.8, max:3}, {n:1, v:9.2, len:5.3, calm:[3.3, 5.6], size:1.9, max:3}, {n:2, v:8.4, len:5.3, calm:[3, 5.2], size:1.8, max:2}, {n:2, v:8.8, len:5.6, calm:[2.8, 5], size:1.9, max:2}, {n:1, v:9.4, len:6, calm:[2.6, 4.8], size:3, max:5}];
+// je 해파리·wh 소용돌이 (섬 사이마다 몇 개), ev 갑자기 오는 것 (1 번개, 2 문어 다리, 3 큰 파도), gap 그 사이 시간
+const LVS = [
+  {tip:'🏊 앞으로!', n:1, v:8.8, len:5, calm:[3.6, 6], size:1.8, max:3},
+  {tip:'🪼 해파리 조심!', n:1, v:9, len:5.2, calm:[3.8, 6], size:1.9, max:3, je:7},
+  {tip:'🌀 소용돌이다!', n:2, v:8.4, len:5.2, calm:[3.6, 5.6], size:1.8, max:2, wh:2},
+  {tip:'⚡ 번개다!', n:2, v:8.6, len:5.4, calm:[4, 6], size:1.9, max:2, ev:[1], gap:2.2},
+  {tip:'🦈 대왕 상어!', n:1, v:9.4, len:6, calm:[3.4, 5.2], size:3, max:5, je:6},
+  {tip:'🌊 큰 파도다!', n:2, v:8.8, len:5.4, calm:[4.4, 6.4], size:1.9, max:3, ev:[3], je:4},
+  {tip:'🐙 대왕 문어!', n:2, v:9, len:5.6, calm:[4, 5.8], size:2, max:3, ev:[2], gap:1.4, wh:1, je:4},
+  {tip:'⛈️ 폭풍이다!', n:2, v:9.2, len:6, calm:[4.2, 6], size:2.6, max:4, ev:[1, 2, 3], gap:1.7, wh:1, je:4}
+];
 function startHost() {
   show('host'); initAudio();
   const code = String(Math.floor(1000 + Math.random() * 9000));
@@ -634,7 +727,7 @@ function startHost() {
     requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
 }
-function newSea() { H.seed = 1 + Math.floor(Math.random() * 1e6); H.n = H.players.size; Object.assign(H, {cs:[], dg:0, al:0, at:0, open:0, ot:0, rest:0, line:10}); buildSea(H.round, H.seed, H.n); $('#roundTag').textContent = H.round + '판 · ' + ENV[H.round - 1].name; for (const p of H.players.values()) sendSea(p); }
+function newSea() { H.seed = 1 + Math.floor(Math.random() * 1e6); H.n = H.players.size; Object.assign(H, {cs:[], dg:0, al:0, at:0, open:0, ot:0, rest:0, line:10, evT:0}); buildSea(H.round, H.seed, H.n); $('#roundTag').textContent = H.round + '판 · ' + ENV[H.round - 1].name; for (const p of H.players.values()) sendSea(p); }
 function sendSea(p) { if (p.conn) H.net.send(p.conn, {t:'sea', r:H.round, s:H.seed, n:H.n}); }
 
 /* ---------- 친구 들어오고 나가기 ---------- */
@@ -650,7 +743,7 @@ function addPlayer(o) {
 // 첫 섬 모래밭에 줄 서서 시작
 function spawn(p) {
   const i = Math.max(0, [...H.players.values()].sort((a, b) => a.order - b.order).indexOf(p)), m = Math.max(6, Math.floor((H.W || 9) * 2 / 1.7)), row = Math.floor(i / m), n = Math.min(m, H.players.size - row * m);
-  Object.assign(p, {x:(i % m - (n - 1) / 2) * 1.6, z:row * 1.5 - 1, y:.45, vx:0, vz:0, ang:0, st:0, f:8, size:1, n:0, k:0, w:0, lu:0, tired:0, bcd:0, mun:0, ate:0, max:1, et:0, by:null, land:null, raft:null, think:0, tg:null, won:false, full:0});
+  Object.assign(p, {x:(i % m - (n - 1) / 2) * 1.6, z:row * 1.5 - 1, y:.45, vx:0, vz:0, ang:0, st:0, f:8, size:1, n:0, k:0, w:0, lu:0, tired:0, bcd:0, mun:0, ate:0, max:1, et:0, by:null, land:null, raft:null, think:0, tg:null, won:false, full:0, zap:0, im:0, px:0, pz:0});
 }
 function onMsg(cid, m) {
   if (!m || typeof m !== 'object') return;
@@ -674,7 +767,7 @@ const r100 = v => Math.round(v * 100), pack = p => [r100(p.x), r100(p.y), r100(p
 function sendSnaps() {
   const all = [...H.players.values()], c = H.cs.map(pack), i = H.isl.map(o => r100(o.h)), r = H.rafts.map(f => r100(f.h) * 8 + (f.use ? 4 : 0) + Math.min(3, f.occ)), ent = new Map(all.map(p => [p, [p.order, ...pack(p)]])), hum = all.filter(p => p.st === 0).length;
   for (const me of all) { if (!me.conn) continue; const d = q => (q.x - me.x) ** 2 + (q.z - me.z) ** 2, near = all.length <= 25 ? all : [me, ...all.filter(q => q !== me).sort((a, b) => d(a) - d(b)).slice(0, 24)], cd = H.al < 2 || me.ate ? 0 : 1 - clamp(me.bcd / 1.4, 0, 1);
-    H.net.send(me.conn, {t:'s', T:r100(H.t) / 100, c, i, r, h:[H.al, H.open, hum], me:[r100(cd), me.n, me.full > 0 ? 1 : 0], p:near.map(q => ent.get(q))}); }
+    H.net.send(me.conn, {t:'s', T:r100(H.t) / 100, c, i, r, h:[H.al, H.open, hum], e:H.ev.map(e => [e.k, r100(e.x), r100(e.z), r100(e.t)]), me:[r100(cd), me.n, me.full > 0 ? 1 : 0], p:near.map(q => ent.get(q))}); }
 }
 function addBots(k) { const names = ['콩이', '별이', '달이', '보리', '초코', '두부', '감자', '하늘', '모찌', '까미']; for (let i = 0; i < k && H.players.size < MAXP; i++) { const n = H.botN++; addPlayer({pid:'bot' + n, bot:true, name:names[n % names.length], col:COLS[(n * 5 + 1) % COLS.length], sty:n % 4}); } }
 function renderLobby() {
@@ -689,7 +782,7 @@ function renderLobby() {
 function renderCtrl() {
   const box = $('#ctrl'); box.textContent = '';
   const b = (t, f, hot) => { const e = document.createElement('button'); e.className = 'btn' + (hot ? ' hot' : ''); e.textContent = t; e.onclick = f; box.append(e); return e; };
-  if (H.phase === 'lobby') { b('🤖 연습 친구 5명', () => addBots(5)); b('🏊 바다로 풍덩!', startRace, true).disabled = !H.players.size; }
+  if (H.phase === 'lobby') { b('◀', () => toLobby(H.round - 1)).disabled = H.round < 2; b('▶', () => toLobby(H.round + 1)).disabled = H.round >= ROUNDS; b('🤖 연습 친구 5명', () => addBots(5)); b('🏊 바다로 풍덩!', startRace, true).disabled = !H.players.size; }
   else if (H.phase !== 'result') b('그만! 결과 보기', endRace);
   else { b('🔁 이 바다 다시', () => toLobby(H.round)); H.round < ROUNDS ? b('▶ 다음 바다', () => toLobby(H.round + 1), true) : b('🏠 처음부터', () => { for (const p of H.players.values()) p.star = 0; toLobby(1); }, true); }
 }
@@ -700,7 +793,7 @@ function startRace() {
   if (H.phase !== 'lobby') return; initAudio(); for (const p of [...H.players.values()]) if (!p.online) removePlayer(p.pid); if (!H.players.size) return;
   H.W = 0; newSea(); for (const p of H.players.values()) spawn(p); const L = LVS[H.round - 1], nc = L.n + (H.n >= 22 ? 1 : 0); // 사람이 많으면 상어 한 마리 더
   H.cs = Array.from({length:nc}, (_, i) => ({cpu:true, i, x:(i - (nc - 1) / 2) * 6, z:16, y:0, vx:0, vz:0, ang:0, ix:0, iy:0, size:L.size, max:L.max, ate:0, w:0, lu:0, tired:0, bcd:0, mun:0, f:0, n:0, tg:null}));
-  $('#lobby').hidden = $('#music').hidden = true; SONG.forEach(g => g.stop()); H.phase = 'count'; H.count = 4; renderCtrl(); syncAll();
+  $('#lobby').hidden = $('#music').hidden = true; SONG.forEach(g => g.stop()); H.phase = 'count'; H.count = 5.2; big(L.tip); renderCtrl(); syncAll();
 }
 const humans = () => [...H.players.values()].filter(p => p.st === 0);
 function endRace() {
@@ -724,9 +817,9 @@ function bite(s, w) { if (s.w > 0 || s.lu > 0 || s.bcd > 0 || s.ate >= s.max) re
 function eat(p, s) { Object.assign(p, {st:3, et:0, by:s, w:0, lu:0, vx:0, vz:0, land:null, raft:null, f:0}); s.n++; s.ate++; s.bit = 1; s.mun = 1.5; if (s.size < 2.5) s.lu = Math.min(s.lu, .03); if (!s.cpu) s.size = Math.min(1.7, 1 + s.n * .15); sfx.chomp(); H.shake = Math.min(1, (H.shake || 0) + .5); if (p.conn) H.net.send(p.conn, {t:'hit'}); if (s.conn) H.net.send(s.conn, {t:'yum'}); }
 const turn = (p, a, k) => { let d = a - p.ang; d = Math.atan2(Math.sin(d), Math.cos(d)); p.ang += d * Math.min(1, k); };
 function moveHuman(p, dt) {
-  const hold = p.raft && H.al > 0, v = p.land ? RUN : SWIM, k = Math.min(1, dt * 9), run = H.phase === 'run'; p.vx += ((hold ? 0 : p.ix * v) - p.vx) * k; p.vz += ((hold ? 0 : -p.iy * v) - p.vz) * k; p.x += p.vx * dt; p.z += p.vz * dt; p.full = Math.max(0, (p.full || 0) - dt);
-  if (Math.hypot(p.vx, p.vz) > .5) turn(p, Math.atan2(-p.vx, -p.vz), dt * 12);
-  p.x = clamp(p.x, -H.W, H.W); const nx = H.isl[H.open + 1]; p.z = clamp(p.z, run ? nx.z - ID + 1.3 : -ID + 1, 60);
+  const dip = hazHuman(p, dt), hold = p.raft && H.al > 0, v = p.zap > 0 ? 0 : p.land ? RUN : SWIM, k = Math.min(1, dt * 9), run = H.phase === 'run'; p.vx += ((hold ? 0 : p.ix * v) - p.vx) * k; p.vz += ((hold ? 0 : -p.iy * v) - p.vz) * k; p.x += p.vx * dt; p.z += p.vz * dt; p.full = Math.max(0, (p.full || 0) - dt);
+  if (!(p.zap > 0) && Math.hypot(p.vx, p.vz) > .5) turn(p, Math.atan2(-p.vx, -p.vz), dt * 12);
+  p.x = clamp(p.x, -H.W, H.W); const nx = H.isl[H.open + 1]; p.z = clamp(p.z, run ? nx.z - ID + 1.3 : -ID + 1, run ? H.isl[H.open].z + 3 : 60);
   if (run && p.k <= H.open && Math.abs(p.z - nx.z) < ID - .2) { p.k = H.open + 1; p.raft = null; sfx.coin(); if (p.conn) H.net.send(p.conn, {t:'isl'}); }
   if (p.k > H.open || !run) p.z = Math.min(p.z, H.isl[run ? p.k : 0].z + ID - .8); // 도착한 섬에서는 안 떨어져요
   p.land = H.isl.find(i => i.h > .75 && Math.abs(p.z - i.z) < ID) || null;
@@ -734,7 +827,7 @@ function moveHuman(p, dt) {
   if (p.raft && (p.raft.h < .8 || Math.hypot(raftX(p.raft) - p.x, p.raft.z - p.z) > RR + .3)) { p.raft = null; splash(p.x, p.z, 8, 3); }
   if (!p.raft && !p.land) for (const f of H.rafts) { if (f.h < .95 || f.use) continue; const dx = p.x - raftX(f), dz = p.z - f.z, d = Math.hypot(dx, dz) || .01; if (d > RR + .2) continue; if (f.occ < SEAT) { p.raft = f; p.seat = [0, 1, 2].find(s => !H.list.some(q => q.raft === f && q !== p && q.seat === s)) || 0; f.occ++; sfx.born(); if (p.conn) H.net.send(p.conn, {t:'raft'}); break; } if (H.al > 0) { p.x = raftX(f) + dx / d * (RR + .3); p.z = f.z + dz / d * (RR + .3); p.full = 1; } }
   if (hold && p.raft) { const f = p.raft, a = p.seat * 2.094 + .5, q = Math.min(1, dt * 10); p.x += (raftX(f) + Math.cos(a) * 1.15 - p.x) * q; p.z += (f.z + Math.sin(a) * 1.15 - p.z) * q; turn(p, Math.PI, dt * 6); }
-  const y = p.land ? .45 - (1 - p.land.h) * 3 : p.raft ? raftY(p.raft) + .42 : 0; p.y += (y - p.y) * Math.min(1, dt * 14); p.f = safe(p) ? 8 : 0;
+  const y = p.land ? .45 - (1 - p.land.h) * 3 : p.raft ? raftY(p.raft) + .42 : -dip; p.y += (y - p.y) * Math.min(1, dt * 14); p.f = (safe(p) ? 8 : 0) | (p.zap > 0 ? p.zk : 0);
 }
 function moveShark(s, dt, v) {
   s.bcd = Math.max(0, s.bcd - dt); s.tired = Math.max(0, s.tired - dt); s.mun = Math.max(0, (s.mun || 0) - dt); const back = H.al < 2 && s.lu <= 0 && s.mun <= 0, line = H.line, a0 = s.ang, soft = Math.min(1, dt * 7); let sp = v * (s.mun > 0 ? .08 : s.tired > 0 ? .45 : 1), deep = 0;
@@ -764,7 +857,9 @@ function botThink(p, dt) {
   if (p.st !== 0) return; const free = f => f.h > .95 && !f.use && (f.occ < SEAT || f === p.raft), fr = H.rafts.filter(f => free(f) && f.z < p.z + 3 && f.z > p.z - 16).sort((a, b) => Math.hypot(raftX(a) - p.x, a.z - p.z) - Math.hypot(raftX(b) - p.x, b.z - p.z))[0];
   if (H.al > 0 && H.at > .2 + (1 - p.sk) * 1.3) { if (safe(p)) p.ix = p.iy = 0; else fr ? go(raftX(fr), fr.z) : go(p.x, p.z - 9); return; }
   if (p.k > H.open) { p.ix = p.iy = 0; return; } if (p.raft && H.at > 1.5 && Math.random() < .55 * p.sk) { p.ix = p.iy = 0; return; }
-  go(p.x + rnd(-3, 3), p.z - 9, rnd(.75, 1));
+  if (H.ev.some(e => e.k === 3 && waveZ(e) < p.z) && Math.random() < p.sk) { if (p.raft) { p.ix = p.iy = 0; return; } if (fr) { go(raftX(fr), fr.z); return; } }
+  let dx = rnd(-3, 3); if (Math.random() < .35 + p.sk * .6) { for (const [x, z, R] of [...H.jel.map(j => [jelX(j), j.z, 2]), ...H.whl.map(w => [w.x, w.z, WR + .6]), ...H.ev.filter(e => e.k < 3).map(e => [e.x, e.z, 3.2])]) if (z < p.z + R * .7 && z > p.z - R - 3 && Math.abs(x - p.x) < R) { dx = (p.x > x && x + R < H.W || x - R < -H.W ? 1 : -1) * 9; break; } }
+  go(p.x + dx, p.z - 9, rnd(.75, 1));
 }
 const setAl = a => { H.al = a; H.at = 0; };
 function update(dt) {
@@ -778,7 +873,7 @@ function update(dt) {
   }
   if (H.phase !== 'lobby') for (const s of H.cs) { cpuThink(s, dt); moveShark(s, dt, LVS[H.round - 1].v); }
   for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { const a = list[i], b = list[j]; if (a.st !== b.st || a.st === 3 || a.raft || b.raft) continue; const m = a.st === 4 ? (a.size + b.size) * .85 : 1.4, dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d >= m || d === 0) continue; const q = Math.min(.5, dt * 7) * (m - d) / d; a.x -= dx * q; a.z -= dz * q; b.x += dx * q; b.z += dz * q; }
-  if (run) stepRun(dt, hs, away); if (H.phase === 'finale' && (H.ft -= dt) <= 0) endRace();
+  if (run) { stepHaz(away); stepRun(dt, hs, away); } if (H.phase === 'finale' && (H.ft -= dt) <= 0) endRace();
 }
 function stepRun(dt, hs, away) {
   // 떠난 섬은 꼬르륵, 쓴 뗏목도 꼬르륵
@@ -825,7 +920,7 @@ function startPad() {
 // 폰 화면: 내 꼬마 뒤에서 앞을 봐요. 상어가 오면 뒷거울이 나와요
 function padSea(m) {
   if (!H) { H = {players:new Map(), t:0}; buildWorld($('#view'), true); H.rcam = new THREE.PerspectiveCamera(62, 2, .1, 120); if (LOCAL) window.__V = {V, H, P}; resize(); requestAnimationFrame(padLoop); }
-  buildSea(m.r, m.s, m.n); V.cam = null;
+  V.r = m.r; buildSea(m.r, m.s, m.n); V.cam = null;
 }
 function padRos(l) {
   if (!H) { V.rosL = l; return; } const ids = new Set(); for (const [id, name, col, sty] of l) { ids.add(id); let k = V.kids.get(id); if (k && k.name === name && k.col === col && k.sty === sty) continue; if (k) H.S.remove(k.E.g); const E = newEnt(col, sty, name, 1.7); E.g.visible = false; if (id === V.me) { E.tag.material.map = labelTex(name, '#ffd34a', '#14284a'); } V.kids.set(id, Object.assign(k || {}, {E, name, col, sty})); }
@@ -838,15 +933,15 @@ function glide(k, t) {
   for (const c of ['x', 'y', 'z', 'a']) { const ma = (b[c] - A[c]) / (b.T - A.T) * h, mb = (B[c] - a[c]) / (B.T - a.T) * h; if (u > 1) k[c] = b[c] + mb * (u - 1); else { const v = u * u, w = v * u; k[c] = a[c] * (2 * w - 3 * v + 1) + ma * (w - 2 * v + u) + b[c] * (3 * v - 2 * w) + mb * (w - v); } }
 }
 function padSnap(m) {
-  if (!H) return; if (V.rosL) { padRos(V.rosL); V.rosL = null; } V.T = m.T; { const o = now() / 1000 - m.T; V.off = V.off === undefined || Math.abs(o - V.off) > .6 ? o : V.off + (o - V.off) * .06; } [V.al, V.open, V.left] = m.h; V.my = m.me; m.i.forEach((h, i) => { if (H.isl[i]) H.isl[i].th = h / 100; }); m.r.forEach((v, i) => { const f = H.rafts[i]; if (f) { f.th = (v >> 3) / 100; f.occ = v & 3; f.use = v & 4 ? 1 : 0; } });
+  if (!H) return; if (V.rosL) { padRos(V.rosL); V.rosL = null; } V.T = m.T; { const o = now() / 1000 - m.T; V.off = V.off === undefined || Math.abs(o - V.off) > .6 ? o : V.off + (o - V.off) * .06; } [V.al, V.open, V.left] = m.h; V.my = m.me; { const l = (m.e || []).map(([k, x, z, t]) => H.ev.find(e => e.k === k && e.id === t + ',' + x) || {k, x:x / 100, z:z / 100, t:t / 100, id:t + ',' + x}); for (const e of H.ev) if (!l.includes(e) && e.g) H.S.remove(e.g); H.ev = l; } m.i.forEach((h, i) => { if (H.isl[i]) H.isl[i].th = h / 100; }); m.r.forEach((v, i) => { const f = H.rafts[i]; if (f) { f.th = (v >> 3) / 100; f.occ = v & 3; f.use = v & 4 ? 1 : 0; } });
   V.cs.length = m.c.length; m.c.forEach((c, i) => unpack(V.cs[i] || (V.cs[i] = {}), c)); H.cpuE.forEach((E, i) => { if (E && i >= m.c.length) E.g.visible = false; });
   const seen = new Set(); for (const [id, ...r] of m.p) { const k = V.kids.get(id); if (!k) continue; seen.add(id); if (!k.E.g.visible) k.x = undefined; unpack(k, r); k.E.g.visible = true; } for (const [id, k] of V.kids) if (!seen.has(id)) k.E.g.visible = false;
 }
 // 지금 할 일 한 줄. d = 뒤에 오는 가장 가까운 상어까지
 function padStatus(me, d) {
   const s = V.s, [cd, n, full] = V.my, ok = me.f & 8, sh = me.st === 4 || me.st === 3; let t, c = '';
-  if (s === 'result') t = '이번 판 ⭐ ' + (V.got || 0) + ' · 모두 ⭐ ' + (V.star || 0); else if (s === 'lobby') t = P.name + ' · 곧 출발해요!'; else if (s === 'count') t = '준비…'; else if (me.st === 3) t = '😱 꿀꺽!'; else if (s === 'finale') t = me.st === 4 ? '🦈 냠냠 ' + n : '🎉 살았다!!';
-  else if (me.st === 4) { t = V.al === 2 ? '🦈 가라! 잡아!!' : V.al === 1 ? '🦈 준비…' : '🤫 기다려…'; c = V.al ? 'hot' : ''; } else if (V.al) { t = ok ? '🪵 휴, 살았다!' : full ? '❌ 꽉 찼어! 다른 데로!' : '🦈 상어다! 올라가!'; c = ok ? 'safe' : 'hot'; } else t = V.left === 1 ? '😱 너 혼자 남았어!' : ok && me.tz < -V.open * 62 - 40 ? '🏝️ 도착! 기다려요' : '🌊 앞으로!';
+  if (s === 'result') t = '이번 판 ⭐ ' + (V.got || 0) + ' · 모두 ⭐ ' + (V.star || 0); else if (s === 'lobby') t = P.name + ' · 곧 출발해요!'; else if (s === 'count') t = LVS[V.r - 1].tip; else if (me.st === 3) t = '😱 꿀꺽!'; else if (s === 'finale') t = me.st === 4 ? '🦈 냠냠 ' + n : '🎉 살았다!!';
+  else if (me.st === 4) { t = V.al === 2 ? '🦈 가라! 잡아!!' : V.al === 1 ? '🦈 준비…' : '🤫 기다려…'; c = V.al ? 'hot' : ''; } else if (me.f & 1024) { t = '⚡ 찌릿찌릿!'; c = 'hot'; } else if (me.f & 2048) { t = '🌀 빙글빙글~'; c = 'hot'; } else if (V.al) { t = ok ? '🪵 휴, 살았다!' : full ? '❌ 꽉 찼어! 다른 데로!' : '🦈 상어다! 올라가!'; c = ok ? 'safe' : 'hot'; } else { const nr = o => Math.hypot(o.x - me.x, o.z - me.z), wv = H.ev.find(e => e.k === 3 && waveZ(e) < me.z + 2); if (wv) { t = ok ? '🪵 꽉 잡아!' : '🌊 파도다! 뗏목으로!'; c = ok ? 'safe' : 'hot'; } else if (!ok && H.ev.some(e => e.k === 1 && H.t < e.t + HIT[1] && nr(e) < 4)) { t = '⚡ 피해!'; c = 'hot'; } else if (!ok && H.ev.some(e => e.k === 2 && nr(e) < 4)) { t = '🐙 피해!'; c = 'hot'; } else if (!ok && H.whl.some(w => nr(w) < WR + 1)) { t = '🌀 빨려 간다!'; c = 'hot'; } else t = V.left === 1 ? '😱 너 혼자 남았어!' : ok && me.tz < -V.open * 62 - 40 ? '🏝️ 도착! 기다려요' : '🌊 앞으로!'; }
   if (t !== V.stT) setSt(V.stT = t); if (c !== V.cls) { $('#play').classList.remove('hot', 'safe'); if (c) $('#play').classList.add(c); V.cls = c; }
   if (sh !== V.sh) { V.sh = sh; $('#knob').textContent = sh ? '🦈' : '🏊'; } $('#jaw').classList.toggle('on', me.st === 3 && me.eatT > 1); $('#jumpBtn').hidden = me.st !== 4; $('#jumpBtn').style.setProperty('--cd', cd + '%');
   const near = s === 'run' && me.st === 0 && !ok && V.al ? clamp((13 - d) / 10, .15, 1) : 0; $('#danger').style.opacity = near * (.6 + Math.sin(H.t * 10) * .3); if (near && H.t > (V.vb || 0)) { V.vb = H.t + .95 - near * .6; vib([25 + near * 35, 60, 25 + near * 35]); sfx.heart(); }
@@ -871,7 +966,7 @@ function connect() {
     open() { P.net.send({t:'join', pid:P.pid, name:P.name, col:P.col, sty:P.sty}); },
     msg(m) {
       if (m.t === 'sea') { padSea(m); resize(); } if (m.t === 'ros') V.me === null ? V.rosL = m.l : padRos(m.l);
-      if (m.t === 'warn') { vib([90, 60, 90]); sfx.alarm(); } if (m.t === 'raft') vib(40); if (m.t === 'isl') { vib([30, 30, 60]); sfx.coin(); } if (m.t === 'yum') vib([50, 30, 90]); if (m.t === 's') padSnap(m);
+      if (m.t === 'warn') { vib([90, 60, 90]); sfx.alarm(); } if (m.t === 'raft') vib(40); if (m.t === 'zap') { vib([40, 30, 40, 30, 90]); sfx.zap(); } if (m.t === 'isl') { vib([30, 30, 60]); sfx.coin(); } if (m.t === 'yum') vib([50, 30, 90]); if (m.t === 's') padSnap(m);
       if (m.t === 'st') { V.me = m.id; V.s = m.s; V.star = m.star; V.got = m.got; }
       if (m.t === 'hit') { vib([60, 40, 60]); const pl = $('#play'); pl.classList.add('hit'); setTimeout(() => pl.classList.remove('hit'), 500); }
       if (m.t === 'full') setSt('방이 꽉 찼어요'); if (m.t === 'kick') { setSt('선생님이 내보냈어요'); P.net.close(); }
