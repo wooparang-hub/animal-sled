@@ -8,7 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
 <script src="../src/sled/lib/peerjs.min.js"></script>
 <script src="net.js"></script>
-<script src="cards.js?v=2"></script>
+<script src="cards.js?v=3"></script>
 <script src="../src/sled/lib/qrcode.min.js"></script>
 <style>
 :root{--ink:#24324a;--sun:#ffd23f;--blue:#3d8bff;--red:#ff5a6e;--paper:#fffdf6;--muted:#7a8399;--leaf:#33b46b}
@@ -97,10 +97,6 @@ section[hidden],aside[hidden],#after[hidden],#round[hidden]{display:none!importa
 #round{position:fixed;top:10vh;left:1vw;width:16vw;text-align:center;font-size:1.6vw;white-space:nowrap;background:#fff;border-radius:1.2vw;padding:.5vw .4vw;box-shadow:0 .35vw 0 rgba(0,0,0,.15);z-index:4}
 #after{position:fixed;left:1vw;bottom:2vh;width:16vw;display:flex;flex-direction:column;gap:1.4vh;z-index:4}
 #after .btn{font-size:1.7vw;padding:.8vw .6vw}
-.lv{display:flex;gap:.4vw;align-items:center;background:rgba(255,255,255,.9);border-radius:99px;padding:.25vw .5vw;box-shadow:0 .25vw 0 rgba(0,0,0,.12)}
-.lv span{font-size:1.2vw;padding:0 .4vw}
-.lv button{font-size:1.3vw;border:0;border-radius:99px;padding:.2vw .8vw;background:transparent;color:var(--ink)}
-.lv button.on{background:var(--sun)}
 </style>
 </head>
 <body>
@@ -109,7 +105,6 @@ section[hidden],aside[hidden],#after[hidden],#round[hidden]{display:none!importa
   <span class="pill" id="kidsPill">🙋 0명</span>
   <span id="conn"></span>
   <div class="ctrls">
-    <div class="lv" id="lvChips" title="다음 판부터 바뀌어요"></div>
     <button id="bTry" title="폰 없이 선생님 혼자 도우미와 해 봐요">🧑‍🏫 혼자 해 보기</button>
     <button id="bBot" title="폰 없이 연습할 도우미를 넣어요">🤖 도우미 +2</button>
     <button id="bBack" hidden>⏹ 결투 그만</button>
@@ -147,10 +142,6 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const LOCK_MS = 1500;
 const WIN = 10, CLUE_MS = 7000;   // 먼저 10점이면 승리, 단서는 7초마다
-let LV = +(localStorage.getItem('touch-lv') || 0);
-if (!(LV >= 0 && LV < COUNT.length)) LV = 0;
-function drawLv() { $('#lvChips').innerHTML = '<span>시작 카드 수</span>' + COUNT.map((l, i) => `<button data-i="${i}" class="${i === LV ? 'on' : ''}">${l}</button>`).join(''); }
-
 
 // ---------- 상태 ----------
 // ph: lobby → count → play → done → (count …)
@@ -235,7 +226,7 @@ $('#bNew').onclick = $('#bBack').onclick = () => { stopTimers(); G.ph = 'lobby';
 function startDuel() {
   sel = sel.filter(alive);
   if (sel.length < 2) return render();
-  [G.a, G.b] = sel; G.sa = G.sb = 0; G.round = 0; G.lv = LV; G.champ = null;
+  [G.a, G.b] = sel; G.sa = G.sb = 0; G.round = 0; G.champ = null;
   NEW[G.a] = NEW[G.b] = 0;
   PLAYED[G.a] = (PLAYED[G.a] || 0) + 1; PLAYED[G.b] = (PLAYED[G.b] || 0) + 1;
   nextRound();
@@ -245,9 +236,8 @@ const stopTimers = () => { clearTimeout(timer); clearTimeout(clueT); };
 function nextRound() {
   stopTimers();
   G.round++; G.id = Date.now(); G.win = null; G.lock = {}; G.hint = false; G.clue = 0; G.right = [];
-  if (G.round > 1) G.lv = Math.min(G.lv + 1, COUNT.length - 1);   // 문제마다 카드가 늘어나요 (16장이면 그대로)
   if (!deck.length) { deck = shuffle(CARDS.map((_, i) => i)); if (deck[0] === G.ans) deck.push(deck.shift()); }   // 32장을 다 낼 때까지 같은 정답은 안 나와요
-  G.ans = deck.shift(); G.B = makeBoard(G.ans, G.lv);
+  G.ans = deck.shift(); G.B = makeBoard(G.ans);
   G.ph = 'count'; G.cd = 3; sTick(1);
   drawBoard(); publish(); render();
   const tick = () => {
@@ -341,8 +331,6 @@ function drawBoard() {
   $('#board').innerHTML = `<div id="clue" style="grid-area:${P.clue}" class="${done ? 'end' : 'new'}">${mid}</div>` + B.board.map((id, i) =>
     `<div class="cell ${done ? (i === B.at ? 'hit' : 'dim') : G.hint && i === B.at ? 'hint' : ''}" style="grid-area:${P.at[i]}"><i><b style="${cardStyle(id)}"></b></i><span>${esc(CARDS[id].n)}</span></div>`).join('');
 }
-$('#lvChips').onclick = e => { const b = e.target.closest('button'); if (b) { LV = +b.dataset.i; localStorage.setItem('touch-lv', LV); drawLv(); } };
-drawLv();
 function render() {
   const on = Object.keys(kids).filter(alive);
   $('#kidsPill').textContent = `🙋 ${on.length}명`;
@@ -364,7 +352,7 @@ function render() {
     $('#bRand').disabled = $('#bStar').disabled = on.length < 2;
     return;
   }
-  $('#round').textContent = `${G.round}번 문제 · 카드 ${COUNT[G.lv]}장`;
+  $('#round').textContent = `${G.round}번 문제`;
   $('#nmA').textContent = '🔵 ' + name(G.a); $('#nmB').textContent = '🔴 ' + name(G.b);
   $('#scA').textContent = G.sa; $('#scB').textContent = G.sb;
   const st = s => G.lock[s] ? '❌ 땡! 잠깐 쉬어요' : G.champ === s ? '🏆 승리!' : G.win === s ? `🎉 +${POINT[G.clue]}점!` : alive(s) ? '' : '📵 연결 끊김';
