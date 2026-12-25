@@ -361,11 +361,15 @@ $('#codeBox').addEventListener('keydown', e => { if (e.key === 'Enter') $('#code
 
 /* =================== 선생님 화면 =================== */
 let H = null;
-const W = 6, PR = .45, SPEED = 5.5, JUMP = 7, GRAV = 21, LEN = 130; // 길 반폭, 꼬마 반지름, 달리기 빠르기, 길이
+const W = 6, PR = .45, SPEED = 5.5, JUMP = 7, GRAV = 21; // 길 반폭, 꼬마 반지름, 달리기 빠르기
+let LEN = 130; // 길이 (어려운 판은 장애물이 많아서 길어져요)
 const LOW_Y = .45, HIGH_Y = 1.3, ARM = W - .05; // 낮은·높은 빙글 통나무 높이, 통나무 반 길이
 // 꾸불꾸불 길: 놀이 계산은 곧은 길(x = 옆, z = 앞뒤)로 하고, 그릴 때만 가운데 줄을 좌우로 휘게 해요
-const CX = s => 13 * Math.sin(s / 19) + 3.5 * Math.sin(s / 9.5 + 1);
-const CXd = s => 13 / 19 * Math.cos(s / 19) + 3.5 / 9.5 * Math.cos(s / 9.5 + 1);
+// 어려운 판일수록 더 크게, 더 자주 꺾여요 (가장 급한 굽이도 길 폭보다 넓게)
+const CURVES = [[13, 19, 3.5, 9.5], [15, 17, 4, 8.5], [16, 16.5, 4, 8.3], [17, 16, 4, 8]], curveLv = r => r <= 4 ? 0 : r <= 6 ? 1 : r <= 8 ? 2 : 3;
+let CV = CURVES[0];
+const CX = s => CV[0] * Math.sin(s / CV[1]) + CV[2] * Math.sin(s / CV[3] + 1);
+const CXd = s => CV[0] / CV[1] * Math.cos(s / CV[1]) + CV[2] / CV[3] * Math.cos(s / CV[3] + 1);
 const HEAD = z => -Math.atan(CXd(-z)); // 그 자리 길 방향 (rotation.y)
 const toW = (x, z) => { const s = -z, d = CXd(s), l = Math.hypot(1, d); return [CX(s) + x / l, z + x * d / l]; };
 // 물건을 길 위 (옆 x, 높이 y, 앞뒤 z) 자리에 길 방향으로 놓아요
@@ -374,7 +378,7 @@ function put(m, x, y, z, ry = 0) { const [wx, wz] = toW(x, z); m.position.set(wx
 // low 빙글 통나무(점프) · croc 악어 강 · log 굴러오는 통나무 · high 높은 빙글 통나무(숙이기) · mud 진흙탕 · vine 덩굴 타기 · banana 원숭이 바나나 · bridge 흔들 다리
 const KINDS = ['low', 'croc', 'banana', 'log', 'high', 'mud', 'vine', 'bridge', 'snake', 'boulder', 'sink'];
 function roundPlan(r) {
-  return {kinds:KINDS.slice(0, Math.min(r + 1, KINDS.length)), n:Math.min(4 + r, 12), w:Math.min(.75 + r * .12, 1.5)};
+  return {kinds:KINDS.slice(0, Math.min(r + 1, KINDS.length)), n:Math.min(4 + r, 16), w:Math.min(.75 + r * .12, 1.5)};
 }
 const TIPS = {low:'🦘 빙글 통나무는 점프!', croc:'🐊 악어 등을 밟고 건너요! 입 벌리면 퐁당!', log:'🪵 굴러오는 통나무는 점프!', high:'🙇 높은 통나무는 숙이기!',
   mud:'🟫 진흙탕은 느릿느릿! 옆으로 돌아가요', vine:'🌿 낭떠러지 앞에서 점프! 덩굴 타고 휘~', snake:'🐍 뱀이 내려오면 점프, 올라가면 숙이기!', boulder:'🪨 굴러오는 바위는 옆으로 피해요!', sink:'🪵 가라앉는 돌! 흔들리면 얼른 옆 돌로!', banana:'🐒🍌 바나나 껍질 밟으면 미끄덩!', bridge:'🌉 흔들 다리에서 떨어지지 마요!'};
@@ -462,6 +466,31 @@ function buildWorld(cv, phone) {
   S.add(new THREE.HemisphereLight(0xe8ffd0, 0x2a4a1a, .8));
   const sun = new THREE.DirectionalLight(0xfff0c0, .85); sun.position.set(-8, 20, 10); sun.castShadow = !phone; sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, {left:-20, right:20, top:22, bottom:-22, near:1, far:70}); S.add(sun, sun.target); H.sun = sun;
+  // 물 무늬 (흘러가게 움직여요)
+  H.waterTex = cvTex(256, 256, (x, w, h) => { const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, '#1d6a72'); g.addColorStop(.5, '#2a8e9a'); g.addColorStop(1, '#1d6a72'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 60; i++) { x.fillStyle = i % 2 ? 'rgba(10,50,60,.25)' : 'rgba(90,190,190,.18)'; x.beginPath(); x.ellipse(Math.random() * w, Math.random() * h, rnd(10, 30), rnd(4, 10), 0, 0, 7); x.fill(); }
+    x.strokeStyle = 'rgba(200,250,255,.35)'; x.lineWidth = 2;
+    for (let i = 0; i < 8; i++) { x.beginPath(); for (let k = 0; k <= 256; k += 8) x.lineTo(k, 16 + i * 32 + Math.sin(k / 14 + i * 2) * 6); x.stroke(); } }, [3, 1]);
+  H.waterM = new THREE.MeshStandardMaterial({map:H.waterTex, roughness:.08, metalness:.25, emissive:0x06303a, emissiveIntensity:.5});
+  // 물결 반짝임 층 (아래 물과 다른 쪽으로 흘러서 깊어 보여요)
+  H.waterTop = cvTex(256, 256, (x, w, h) => { x.clearRect(0, 0, w, h);
+    for (let i = 0; i < 46; i++) { const cx = Math.random() * w, cy = Math.random() * h, r = rnd(10, 26); x.strokeStyle = `rgba(220,255,255,${rnd(.25, .55)})`; x.lineWidth = rnd(1.5, 3);
+      x.beginPath(); for (let a = 0; a <= 6.4; a += .4) { const rr2 = r * (1 + Math.sin(a * 3 + i) * .18); x.lineTo(cx + Math.cos(a) * rr2, cy + Math.sin(a) * rr2 * .6); } x.stroke(); }
+    for (let i = 0; i < 70; i++) { x.fillStyle = 'rgba(255,255,255,.8)'; x.fillRect(Math.random() * w, Math.random() * h, rnd(2, 6), 1.5); } }, [2, 1]);
+  H.waterTopM = new THREE.MeshBasicMaterial({map:H.waterTop, transparent:true, opacity:.55, depthWrite:false, blending:THREE.AdditiveBlending});
+  H.foamTex = cvTex(256, 32, (x, w, h) => { x.clearRect(0, 0, w, h); for (let i = 0; i < 90; i++) { x.fillStyle = `rgba(255,255,255,${rnd(.4, .9)})`; x.beginPath(); x.arc(Math.random() * w, rnd(4, h - 4), rnd(2, 6), 0, 7); x.fill(); } }, [6, 1]);
+  H.foamM = new THREE.MeshBasicMaterial({map:H.foamTex, transparent:true, depthWrite:false});
+  H.bankM = MAT('#4a3420', {roughness:.6, metalness:.05});
+
+  H.barkTex = barkTex(); H.fx = [];
+  H.phoneMode = phone; H.scenKey = '0:130'; buildScenery();
+  addEventListener('resize', resize); resize();
+}
+// 길을 따라 놓는 정글 풍경 (판마다 길 모양이 바뀌면 새로 지어요)
+function buildScenery() {
+  const phone = H.phoneMode;
+  if (H.scen) { H.S.remove(H.scen); H.scen.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+  const S = H.scen = new THREE.Group(); H.S.add(S);
   const z0 = 14, z1 = -LEN - 14, d = new THREE.Object3D();
   // 축축한 정글 바닥과 흙길
   const grass = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), MAT('#ffffff', {map:groundTex(), roughness:1})); grass.rotation.x = -Math.PI / 2; grass.position.set(0, -.02, -LEN / 2); grass.receiveShadow = true; S.add(grass);
@@ -578,30 +607,29 @@ function buildWorld(cv, phone) {
     for (let k = 0; k < 9; k++) { const l = new THREE.Mesh(new THREE.SphereGeometry(.5, 8, 6), MAT(k % 2 ? '#3aaa3a' : '#5ac83a')); l.scale.set(1.3, .5, .8); l.position.set(-W - .4 + k * (W * 2 + .8) / 8, 4.45, .1); g.add(l); }
     S.add(g);
   }
-  // 물 무늬 (흘러가게 움직여요)
-  H.waterTex = cvTex(256, 256, (x, w, h) => { const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, '#1d6a72'); g.addColorStop(.5, '#2a8e9a'); g.addColorStop(1, '#1d6a72'); x.fillStyle = g; x.fillRect(0, 0, w, h);
-    for (let i = 0; i < 60; i++) { x.fillStyle = i % 2 ? 'rgba(10,50,60,.25)' : 'rgba(90,190,190,.18)'; x.beginPath(); x.ellipse(Math.random() * w, Math.random() * h, rnd(10, 30), rnd(4, 10), 0, 0, 7); x.fill(); }
-    x.strokeStyle = 'rgba(200,250,255,.35)'; x.lineWidth = 2;
-    for (let i = 0; i < 8; i++) { x.beginPath(); for (let k = 0; k <= 256; k += 8) x.lineTo(k, 16 + i * 32 + Math.sin(k / 14 + i * 2) * 6); x.stroke(); } }, [3, 1]);
-  H.waterM = new THREE.MeshStandardMaterial({map:H.waterTex, roughness:.08, metalness:.25, emissive:0x06303a, emissiveIntensity:.5});
-  // 물결 반짝임 층 (아래 물과 다른 쪽으로 흘러서 깊어 보여요)
-  H.waterTop = cvTex(256, 256, (x, w, h) => { x.clearRect(0, 0, w, h);
-    for (let i = 0; i < 46; i++) { const cx = Math.random() * w, cy = Math.random() * h, r = rnd(10, 26); x.strokeStyle = `rgba(220,255,255,${rnd(.25, .55)})`; x.lineWidth = rnd(1.5, 3);
-      x.beginPath(); for (let a = 0; a <= 6.4; a += .4) { const rr2 = r * (1 + Math.sin(a * 3 + i) * .18); x.lineTo(cx + Math.cos(a) * rr2, cy + Math.sin(a) * rr2 * .6); } x.stroke(); }
-    for (let i = 0; i < 70; i++) { x.fillStyle = 'rgba(255,255,255,.8)'; x.fillRect(Math.random() * w, Math.random() * h, rnd(2, 6), 1.5); } }, [2, 1]);
-  H.waterTopM = new THREE.MeshBasicMaterial({map:H.waterTop, transparent:true, opacity:.55, depthWrite:false, blending:THREE.AdditiveBlending});
-  H.foamTex = cvTex(256, 32, (x, w, h) => { x.clearRect(0, 0, w, h); for (let i = 0; i < 90; i++) { x.fillStyle = `rgba(255,255,255,${rnd(.4, .9)})`; x.beginPath(); x.arc(Math.random() * w, rnd(4, h - 4), rnd(2, 6), 0, 7); x.fill(); } }, [6, 1]);
-  H.foamM = new THREE.MeshBasicMaterial({map:H.foamTex, transparent:true, depthWrite:false});
-  H.bankM = MAT('#4a3420', {roughness:.6, metalness:.05});
-
-  H.barkTex = barkTex(); H.fx = [];
+  // 이끼 낀 고대 유적: 부서진 기둥, 돌 얼굴 석상, 무너진 돌문 (어려운 판일수록 많이)
+  { const stone = MAT('#8a8a78', {roughness:.95, flatShading:true}), dark = MAT('#4a4a40', {roughness:1}), moss = MAT('#4a7a2a', {roughness:1}), lv = curveLv(H.round || 1), n = 6 + lv * 5;
+    for (let k = 0; k < n; k++) { const z = rnd(z1 + 6, z0 - 8), sd = Math.random() < .5 ? -1 : 1, off = sd * rnd(W + 3, W + 8), [x, wz] = toW(off, z); if (!clear(x, wz, 1.6)) continue;
+      const g = new THREE.Group(); g.position.set(x, 0, wz); g.rotation.y = HEAD(z) + rnd(-.4, .4); const kind = k % 3;
+      if (kind === 0) { const h = rnd(1.5, 4); for (let y = 0; y < h; y += .9) { const c = new THREE.Mesh(new THREE.CylinderGeometry(.55, .6, .85, 10), stone); c.position.y = y + .42; c.rotation.y = rnd(0, 1); c.rotation.z = rnd(-.05, .05); c.castShadow = !phone; g.add(c); }
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(.62, 10, 6, 0, 6.29, 0, 1.3), moss); cap.position.y = Math.ceil(h / .9) * .9 - .05; cap.scale.y = .4; g.add(cap);
+        if (Math.random() < .6) { const f = new THREE.Mesh(new THREE.CylinderGeometry(.55, .6, .85, 10), stone); f.position.set(1.1, .3, .4); f.rotation.z = Math.PI / 2; g.add(f); } }
+      else if (kind === 1) { const hd = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.2, 1.6), stone); hd.position.y = 1.1; hd.castShadow = !phone; g.add(hd); // 돌 얼굴 석상
+        for (const ex of [-.4, .4]) { const e = new THREE.Mesh(new THREE.BoxGeometry(.4, .22, .1), dark); e.position.set(ex, 1.45, -.81); g.add(e); }
+        const no = new THREE.Mesh(new THREE.BoxGeometry(.3, .55, .25), stone); no.position.set(0, 1.05, -.88); g.add(no);
+        const mo = new THREE.Mesh(new THREE.BoxGeometry(.9, .18, .1), dark); mo.position.set(0, .6, -.81); g.add(mo);
+        const mt = new THREE.Mesh(new THREE.BoxGeometry(1.9, .25, 1.7), moss); mt.position.y = 2.3; g.add(mt); g.rotation.y += Math.PI * (sd > 0 ? .5 : -.5); }
+      else { for (const px of [-1.3, 1.3]) { const p = new THREE.Mesh(new THREE.BoxGeometry(.7, 3, .7), stone); p.position.set(px, 1.5, 0); p.castShadow = !phone; g.add(p); } // 무너진 돌문
+        const top = new THREE.Mesh(new THREE.BoxGeometry(3.6, .6, .8), stone); top.position.set(.3, 3.2, 0); top.rotation.z = -.12; g.add(top);
+        const vn = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, 2.4, 4), moss); vn.position.set(-1, 2, -.42); g.add(vn);
+        for (let q = 0; q < 3; q++) { const r = new THREE.Mesh(new THREE.DodecahedronGeometry(rnd(.25, .45)), stone); r.position.set(rnd(-1.5, 1.8), .2, rnd(-.8, .8)); g.add(r); } }
+      S.add(g); } }
   // 팔랑팔랑 나비 (길가 꽃 위를 날아다녀요)
   H.bfly = []; const wingG = new THREE.CircleGeometry(.22, 8);
   for (let z = z0 - 4; z > z1; z -= rnd(5, 9)) { const b = new THREE.Group(), wm = new THREE.MeshBasicMaterial({color:new THREE.Color(['#ff6ad0', '#4ac8ff', '#ffd34a', '#ff8a2a', '#b06aff'][H.bfly.length % 5]).convertSRGBToLinear(), side:THREE.DoubleSide});
     const ws = [-1, 1].map(s => { const w = new THREE.Mesh(wingG, wm); w.geometry = wingG; w.position.x = s * .2; w.rotation.x = -Math.PI / 2; w.scale.set(1, 1.3, 1); const p = new THREE.Group(); p.add(w); b.add(p); return p; });
     const body = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .3, 5), new THREE.MeshBasicMaterial({color:0x222222})); body.rotation.x = Math.PI / 2; b.add(body);
     S.add(b); H.bfly.push({b, ws, x:(Math.random() < .5 ? -1 : 1) * rnd(W - 1, W + 2), z, ph:rnd(0, 9)}); }
-  addEventListener('resize', resize); resize();
 }
 function resize() { if (!H || !H.R) return; const c = H.R.domElement, w = c.clientWidth, h = c.clientHeight; H.R.setSize(w, h, false); H.cam.aspect = w / h; H.cam.updateProjectionMatrix(); }
 
@@ -696,7 +724,11 @@ function buildCourse() {
   const plan = roundPlan(H.round);
   // 장애물마다 길이가 달라서, 길이만큼 자리를 나눠 줘요
   const types = [...Array(plan.n)].map((_, i) => plan.kinds[plan.kinds.length - 1 - i % plan.kinds.length]);
-  const SIZE = {low:ARM, high:ARM, log:4, croc:2.6, mud:3, vine:2.8, banana:4.2, bridge:5, snake:1.5, boulder:4.5, sink:3.6}, need = types.reduce((a, t) => a + SIZE[t] * 2, 0), free = Math.max(1.5, (LEN - 26 - need) / plan.n);
+  const SIZE = {low:ARM, high:ARM, log:4, croc:2.6, mud:3, vine:2.8, banana:4.2, bridge:5, snake:1.5, boulder:4.5, sink:3.6}, need = types.reduce((a, t) => a + SIZE[t] * 2, 0);
+  // 어려운 판: 길이 더 꼬불꼬불, 장애물이 많으면 길도 길어져요
+  LEN = Math.max(130, Math.ceil((need + 26 + plan.n * 2.2) / 10) * 10); CV = CURVES[curveLv(H.round)];
+  const key = curveLv(H.round) + ':' + LEN; if (H.scenKey !== key) { H.scenKey = key; buildScenery(); }
+  const free = Math.max(1.5, (LEN - 26 - need) / plan.n);
   let zc = -14;
   const stump = MAT('#7a4a26', {roughness:.8}), leafM = MAT('#3aaa3a'), logM = new THREE.MeshStandardMaterial({map:H.barkTex, roughness:.8});
   for (let i = 0; i < plan.n; i++) {
