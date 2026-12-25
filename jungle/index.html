@@ -235,7 +235,10 @@ function makeKid(col, sty = 0) {
   for (const s of [-1, 1]) { add(GEO.eye, white, s * .15, 1.0, -.36); add(GEO.pupil, black, s * .15, 1.0, -.45); }
   const arms = [-1, 1].map(s => add(GEO.arm, skin, s * .47, .78, 0));
   const legs = [-1, 1].map(s => add(GEO.leg, skinD, s * .17, .17, 0, 1, 1, 1, true));
-  return {obj, inner, arms, legs};
+  if (!GEO.star) GEO.star = new THREE.OctahedronGeometry(.11, 0), GEO.starM = new THREE.MeshBasicMaterial({color:0xffe14a});
+  const stars = new THREE.Group(); stars.visible = false; obj.add(stars);
+  for (let k = 0; k < 3; k++) { const st = new THREE.Mesh(GEO.star, GEO.starM); st.position.set(Math.cos(k * 2.09) * .38, 0, Math.sin(k * 2.09) * .38); st.scale.y = 1.6; stars.add(st); }
+  return {obj, inner, arms, legs, stars};
 }
 // 걷기·숙이기·넘어지기·덩굴 타기 움직임
 function poseKid(K, st, ph, dt) {
@@ -250,6 +253,7 @@ function poseKid(K, st, ph, dt) {
   K.lie = (K.lie || 0) + ((st.stun ? 1 : 0) - (K.lie || 0)) * Math.min(1, dt * (st.stun ? 7 : 4.5));
   K.inner.position.y += K.lie * .42; K.inner.rotation.z = 0;
   K.inner.rotation.x = (st.cheer || st.swing ? 0 : run ? -.15 : 0) * (1 - K.lie) + K.lie * 1.45;
+  if (K.stars) { K.stars.visible = K.lie > .5; if (K.stars.visible) { K.stars.position.set(0, .95 + K.inner.position.y * .3, .45); K.stars.rotation.y = ph * 6; } }
   if (st.stun) { K.legs[0].rotation.x = -.9 + Math.sin(ph * 18) * .4; K.legs[1].rotation.x = -.9 - Math.sin(ph * 18) * .4; }
   if (st.cheer || st.swing) { K.arms[0].position.y = K.arms[1].position.y = 1.35 + (st.cheer ? Math.sin(ph * 10) * .1 : 0); if (st.cheer) K.inner.position.y = Math.abs(Math.sin(ph * 6)) * .35; }
   else K.arms[0].position.y = K.arms[1].position.y = .78;
@@ -776,7 +780,7 @@ function sendSnaps() {
     if (!me.conn) continue;
     const near = all.filter(q => Math.abs(q.z - me.z) < 30).sort((a, b) => Math.abs(a.z - me.z) - Math.abs(b.z - me.z)).slice(0, 20);
     if (!near.includes(me)) near.push(me);
-    H.net.send(me.conn, {t:'s', T, p:near.map(q => ent.get(q)), m:H.mon.obj.visible ? [Math.round(H.mon.x * 100), Math.round(H.mon.z * 100), MON_ST.indexOf(H.phase === 'run' ? H.mon.st : 'roar')] : null});
+    H.net.send(me.conn, {t:'s', T, p:near.map(q => ent.get(q)), m:H.mon.obj.visible ? [Math.round(H.mon.x * 100), Math.round(H.mon.z * 100), MON_ST.indexOf(H.phase === 'run' ? H.mon.st : 'roar'), Math.round((H.mon.y || 0) * 100)] : null});
   }
 }
 function syncAll() { for (const p of H.players.values()) sync(p); }
@@ -817,7 +821,7 @@ function startRace() {
   H.phase = 'count'; renderCtrl(); syncAll();
   const plan = roundPlan(H.round), prev = H.round > 1 ? roundPlan(H.round - 1).kinds : [], fresh = plan.kinds.find(k => !prev.includes(k));
   let tip = fresh ? plan.kinds.filter(k => !prev.includes(k)).map(k => TIPS[k]).join('  ') : '더 빨라졌어요!';
-  if (H.round >= MON_ROUND) { Object.assign(H.mon, {st:'off', t:0, x:0, z:10, held:null}); H.mon.obj.visible = true; if (H.round === MON_ROUND) tip = '🦍 고릴라가 뒤에서 쫓아와요! 잡히면 뒤로 휙!'; }
+  if (H.round >= MON_ROUND) { Object.assign(H.mon, {st:'off', t:0, x:0, z:10, y:0, chase:0, held:null}); H.mon.obj.visible = true; if (H.round === MON_ROUND) tip = '🦍 고릴라가 뒤에서 쫓아오다가, 앞에서도 쿵쾅 달려와요! 옆으로 피해요!'; }
   [3, 2, 1].forEach((n, i) => setTimeout(() => { if (H.phase !== 'count') return; big(String(n), tip); sfx.beep(); }, i * 1000));
   setTimeout(() => { if (H.phase !== 'count') return; H.phase = 'run'; H.t0 = now(); big('출발!'); sfx.go(); bgmOn(); syncAll(); renderCtrl(); setTimeout(() => { if (H.phase === 'run') big(''); }, 900); }, 3000);
 }
@@ -878,6 +882,7 @@ function botThink(p, dt) {
     if (o.type === 'sink') { const nx = o.stones.filter(q => q.z < p.z - .4 && q.z > p.z - 3.2 && !q.sunk && !q.warn); if (nx.length) { const q = nx.reduce((a, b) => Math.abs(b.x - p.x) < Math.abs(a.x - p.x) ? b : a); tx = q.x; if (Math.abs(q.x - p.x) > .8) p.iy = .15; } else if (d < o.half + .6) p.iy = 0; }
     if (o.type === 'banana') for (const b of o.peels) if (b.z < p.z && p.z - b.z < 2 && Math.abs(b.x - p.x) < 1) tx = b.x + (p.x > b.x ? 1.6 : -1.6);
   }
+  const M = H.mon; if (M && M.st === 'charge' && (p.order % 3) && M.z < p.z && p.z - M.z < 9 && Math.abs(M.x - p.x) < 2.6) tx = M.x + (p.x > M.x ? 3.5 : -3.5); // 고릴라다! 옆으로
   p.ix = clamp((tx - p.x) * .6, -1, 1);
 }
 // 장애물 움직임 (시간만 알면 TV와 폰이 똑같이 움직여요)
@@ -944,6 +949,9 @@ function makeMonster() {
 }
 // 걷기 / 잡기(두 팔 번쩍) / 가슴 두드리기
 function poseMon(M, st, t) {
+  if (st === 'charge') { const w = Math.sin(t * 11); M.legs[0].rotation.x = w * .9; M.legs[1].rotation.x = -w * .9; M.inner.position.y = Math.abs(w) * .3; M.inner.rotation.x = -.35; M.head.rotation.x = .2;
+    M.arms.forEach((a, i) => a.rotation.set(-1.1 + (i ? w : -w) * .8, 0, (i ? -1 : 1) * 1.1)); return; } // 팔 쫙 벌리고 쿵쾅쿵쾅
+  if (st === 'leap') { M.legs.forEach(l => l.rotation.x = .8); M.inner.position.y = 0; M.inner.rotation.x = .3; M.head.rotation.x = -.3; M.arms.forEach((a, i) => a.rotation.set(-2.8, 0, (i ? -1 : 1) * .4)); return; }
   const w = st === 'walk' ? Math.sin(t * 7) : 0;
   M.legs[0].rotation.x = w * .6; M.legs[1].rotation.x = -w * .6;
   M.inner.position.y = st === 'walk' ? Math.abs(w) * .15 : 0; M.inner.rotation.x = st === 'walk' ? -.12 : 0; M.head.rotation.x = 0;
@@ -953,7 +961,9 @@ function poseMon(M, st, t) {
     else if (st === 'roar') { a.rotation.x = -1.3; a.rotation.z = (i ? 1 : -1) * (.7 + .35 * Math.sin(t * 22 + i * 3)); M.head.rotation.x = -.35; }
   });
 }
-const MON_ST = ['off', 'walk', 'grab', 'roar'], MON_ROUND = 3;
+const MON_FACE = st => st === 'charge' ? Math.PI : 0;
+const MON_ST = ['off', 'walk', 'grab', 'roar', 'leap', 'charge'], MON_ROUND = 3;
+function dustAt(x, z, big) { for (let k = 0; k < (big ? 8 : 2); k++) { const m = new THREE.Mesh(new THREE.SphereGeometry(big ? .5 : .3, 8, 6), new THREE.MeshBasicMaterial({color:0xc8a070, transparent:true, opacity:.7, depthWrite:false})); const a = k / (big ? 8 : 2) * 6.28 + Math.random(); const [wx, wz] = toW(x + Math.cos(a) * (big ? 1.3 : .5), z + Math.sin(a) * (big ? 1.3 : .5)); m.position.set(wx, .3, wz); H.S.add(m); H.fx.push({m, t:0}); } }
 function monUpdate(dt) {
   const M = H.mon; if (!M || H.phase !== 'run') return;
   M.t += dt;
@@ -964,7 +974,30 @@ function monUpdate(dt) {
       if (p) { p.held = false; p.vx = rnd(-3, 3); p.vz = 12; p.vy = 7; p.stun = 1.8; p.imm = 2.5; p.monImm = 4; p.wantJump = 0; } M.held = null; }
     return;
   }
-  if (M.st === 'roar') { if (M.t > 1.5) { M.st = 'walk'; M.t = 0; } return; }
+  if (M.st === 'roar') { if (M.t > 1.5) { M.st = 'walk'; M.t = 0; M.chase = 0; } return; }
+  const alive = [...H.players.values()].filter(p => !p.fin && !(p.fall > 0) && !p.held);
+  if (M.st === 'leap') { // 친구들 머리 위로 휘~익 날아서 맨 앞 친구 앞에 쿵!
+    const u = Math.min(1, M.t / 1.3); M.x = M.lx0 + (M.lx1 - M.lx0) * u; M.z = M.lz0 + (M.lz1 - M.lz0) * u; M.y = Math.sin(u * Math.PI) * 9;
+    if (u >= 1) { M.y = 0; M.st = 'charge'; M.t = 0; sfx.roar(); sfx.bonk(); dustAt(M.x, M.z, 1); }
+    return;
+  }
+  if (M.st === 'charge') { // 앞에서 거꾸로 쿵쾅쿵쾅 달려오며 닥치는 대로 퍽! 공중으로 날려요
+    M.z += 8.5 * dt; const ahead = alive.filter(p => p.z > M.z - 1 && !p.swing);
+    if (ahead.length) { const tg = ahead.reduce((a, b) => Math.abs(b.z - M.z) + Math.abs(b.x - M.x) * .7 < Math.abs(a.z - M.z) + Math.abs(a.x - M.x) * .7 ? b : a); M.x += clamp(tg.x - M.x, -4 * dt, 4 * dt); }
+    M.x = clamp(M.x, -W + 1, W - 1); if (Math.random() < dt * 8) dustAt(M.x, M.z, 0);
+    for (const p of alive) if (!p.swing && !(p.monImm > 0) && Math.hypot(p.x - M.x, p.z - M.z) < 2) { // 팔을 쫙 벌려서 넓게 퍽!
+      const sd = Math.sign(p.x - M.x) || (Math.random() < .5 ? -1 : 1);
+      p.vx = sd * rnd(6, 9); p.vz = rnd(3, 7); p.vy = 13; p.stun = 2.4; p.imm = 2.5; p.monImm = 3; p.wantJump = 0; p.spin = .9; p.wet = 0;
+      sfx.bonk(); if (p.conn) H.net.send(p.conn, {t:'hit'});
+    }
+    if (!ahead.length || M.t > 9) { M.st = 'roar'; M.t = 0; sfx.roar(); }
+    return;
+  }
+  // 한참 쫓아오다가, 맨 앞 친구가 멀리 있으면 휙 날아서 앞으로!
+  M.chase = (M.chase || 0) + dt;
+  const lead = alive.filter(p => !p.swing).reduce((a, b) => !a || b.z < a.z ? b : a, null);
+  if (lead && M.chase > 7 && M.z - lead.z > 10 && -lead.z < LEN - 22) {
+    Object.assign(M, {st:'leap', t:0, lx0:M.x, lz0:M.z, lx1:clamp(lead.x * .5, -W + 1, W - 1), lz1:lead.z - 11}); sfx.roar(); return; }
   // 꼴찌 친구를 쫓아가요. 너무 멀면 쿵쿵 빨리, 가까우면 친구보다 조금 느리게
   const run = [...H.players.values()].filter(p => !p.fin && !(p.fall > 0) && !p.swing && !p.held && p.z < M.z + 1);
   if (!run.length) return;
@@ -1104,7 +1137,7 @@ function render(dt) {
     poseKid(p.K, {speed:sp, duck:p.ducking, air:p.y > 0, stun:p.stun > 0 && !(p.spin > 0), cheer:!!p.fin, swing:!!p.swing}, p.ph, dt);
     rope(p.K, p.x, p.y, p.z, !!p.swing);
   }
-  if (H.mon.obj.visible) { put(H.mon.obj, H.mon.x, 0, H.mon.z); poseMon(H.mon, H.phase === 'run' ? H.mon.st : 'roar', H.t); }
+  if (H.mon.obj.visible) { put(H.mon.obj, H.mon.x, H.mon.y || 0, H.mon.z, MON_FACE(H.phase === 'run' ? H.mon.st : 'roar')); poseMon(H.mon, H.phase === 'run' ? H.mon.st : 'roar', H.t); }
   // 카메라: 뒤처진 친구와 앞선 친구 가운데쯤을 길 따라 따라가요
   let target = 2;
   const run = list.filter(p => !p.fin);
@@ -1187,7 +1220,7 @@ function padSnap(m) {
     k.f = f;
   }
   for (const [id, k] of V.kids) if (!seen.has(id)) k.K.obj.visible = false;
-  H.mon.obj.visible = !!m.m; if (m.m) { V.mon = {x:m.m[0] / 100, z:m.m[1] / 100, st:MON_ST[m.m[2]] || 'walk'}; if (V.monX === undefined) { V.monX = V.mon.x; V.monZ = V.mon.z; } }
+  H.mon.obj.visible = !!m.m; if (m.m) { V.mon = {x:m.m[0] / 100, z:m.m[1] / 100, y:(m.m[3] || 0) / 100, st:MON_ST[m.m[2]] || 'walk'}; if (V.monX === undefined) { V.monX = V.mon.x; V.monZ = V.mon.z; } }
 }
 function padLoop() {
   requestAnimationFrame(padLoop);
@@ -1208,7 +1241,7 @@ function padLoop() {
     if (id === V.me && !k.marked) { k.marked = true; const ar = new THREE.Mesh(new THREE.ConeGeometry(.35, .6, 4), new THREE.MeshBasicMaterial({color:0xffd34a})); ar.rotation.x = Math.PI; ar.position.y = 2.75; k.K.obj.add(ar); k.arrow = ar; }
     if (k.arrow) k.arrow.position.y = 2.75 + Math.sin(tn / 180) * .15;
   }
-  if (V.mon && H.mon.obj.visible) { V.monX += (V.mon.x - V.monX) * q; V.monZ += (V.mon.z - V.monZ) * q; put(H.mon.obj, V.monX, 0, V.monZ); poseMon(H.mon, V.mon.st, tn / 1000); }
+  if (V.mon && H.mon.obj.visible) { V.monX += (V.mon.x - V.monX) * q; V.monZ += (V.mon.z - V.monZ) * q; V.monY = (V.monY || 0) + (V.mon.y - (V.monY || 0)) * q; if (V.mon.st === 'leap' || V.mon.st === 'charge') { V.monX = V.mon.x; V.monZ += (V.mon.z - V.monZ) * Math.min(1, q * 2); } put(H.mon.obj, V.monX, V.monY, V.monZ, MON_FACE(V.mon.st)); poseMon(H.mon, V.mon.st, tn / 1000); }
   // 카메라: 내 꼬마 바로 뒤 위에서 앞을 봐요 (길 방향 그대로라 조이스틱 위 = 앞)
   const me = V.kids.get(V.me), c = H.cam;
   if (me && me.tx !== undefined) {
