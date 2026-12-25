@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>화석 발굴단 · 모둠</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<link rel="stylesheet" href="../fossil/style.css">
+<link rel="stylesheet" href="dig.css">
+<script src="../src/sled/lib/peerjs.min.js"></script>
+<script src="net.js"></script>
+<style>
+body{overscroll-behavior:none}
+main{height:100vh;height:100dvh;padding:10px max(2vw,12px) 16px;display:flex;flex-direction:column;gap:10px;max-width:1300px;margin:0 auto}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.me{font-size:clamp(28px,4.4vw,44px);line-height:1.2}
+.pts{background:#fff;border:4px solid var(--ink);border-radius:14px;padding:2px 16px;font-size:26px}
+.top .small{font-size:22px;padding:4px 14px}
+.conn:empty{display:none}.conn{text-align:center}
+#view{flex:1;overflow:auto;text-align:center}
+.wait{padding-top:8vh}.wait .art{margin:0 auto 14px}
+.pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(40vw,210px),1fr));gap:18px;padding:12px 4px}
+.pick button{border-width:5px;border-radius:30px 24px 34px 22px;min-height:130px;font-size:clamp(36px,6vw,56px);box-shadow:0 7px 0 var(--ink)}
+.pick button:nth-child(4n+1){background:var(--l0)}.pick button:nth-child(4n+2){background:var(--l1)}.pick button:nth-child(4n+3){background:var(--l2)}.pick button:nth-child(4n){background:var(--l3)}
+.pick button:disabled{background:var(--stone);box-shadow:none}.pick small{display:block;font-size:24px}
+#game{flex:1;display:flex;flex-direction:column;gap:10px;min-height:0}
+#pit{flex:1;min-height:0;cursor:grab}
+.tip{text-align:center;font-size:clamp(22px,3vw,32px);line-height:1.2}
+.words{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 10px;padding-bottom:6px}
+.words button{font-size:clamp(22px,3.8vw,38px);line-height:1.1;min-height:clamp(64px,10vh,96px);padding:4px;border-radius:20px;background:var(--l0);box-shadow:0 6px 0 var(--ink)}
+.words button:active{transform:translateY(4px);box-shadow:0 2px 0 var(--ink)}
+.words button:disabled{background:#fff;box-shadow:none;cursor:default}
+.words button.no{background:var(--stone);text-decoration:line-through 4px}
+.cover{z-index:3;display:grid;place-content:center;text-align:center;font-size:min(34vw,220px);line-height:1;color:#fff;-webkit-text-stroke:12px var(--ink);paint-order:stroke fill}
+.mud{background:#b08156}
+.mud::before{content:"";position:absolute;inset:0;background:radial-gradient(circle,#c99d72 0 58%,transparent 60%) 0 0/170px 170px,radial-gradient(circle,#dab488 0 50%,transparent 52%) 85px 85px/170px 170px}
+.mud>*{position:relative}.mud small{display:block;font-size:min(10vw,64px);line-height:1.3}
+.res{text-align:center;background:#fff;border:5px solid var(--ink);border-radius:22px;padding:10px 14px 14px;font-size:clamp(22px,3vw,30px);line-height:1.3}
+.res.first{background:var(--l0)}.res.ok{background:var(--ok)}
+</style>
+</head>
+<body>
+<main>
+ <div class="top"><div class="me" id="me"></div><button class="small" id="swap">모둠 바꾸기</button><div class="pts" id="pts"></div></div>
+ <div class="conn" id="conn"></div>
+ <div id="view"></div>
+ <div id="game" hidden><div class="pit" id="pit"></div><div class="tip" id="tip"></div><div class="words" id="words"></div><div class="res" id="res"></div></div>
+</main>
+<script src="../fossil/art.js"></script>
+<script src="fossils.js"></script>
+<script src="pit.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id),room=new URLSearchParams(location.search).get('room');
+const OPEN=12,MUD=3000;   // 12%는 파야 낱말을 누를 수 있어요 (처음부터 찍기 막기)
+const store=NET.mode==='local'?sessionStorage:localStorage,ID='dig-me-'+room;
+let me={};try{me=JSON.parse(store.getItem(ID))||{}}catch(e){}
+const sid=me.sid||Math.random().toString(36).slice(2);
+let g=Date.now()-me.t<300000?me.g:0,ok=false,off=false,st=null,L=null,shown='';
+const remember=()=>{try{store.setItem(ID,JSON.stringify({sid,g,t:Date.now(),rid:L&&L.ok?L.rid:me.rid}))}catch(e){}};
+try{store.setItem(ID+'-tab',Math.random())}catch(e){}
+addEventListener('storage',e=>{if(e.key===ID+'-tab'){off=true;render()}});
+const pit=new Pit($('pit'));
+const report=()=>{if(!off)NET.set(`rooms/${room}/k/${sid}`,{g,at:Date.now(),rid:L?L.rid:'',pct:L?pit.pct:0,ok:!!(L&&L.ok),mud:!!(L&&L.mud)})};
+function join(n){g=n;ok=false;remember();report();render()}
+const put=h=>{if(shown!==h){shown=h;$('view').innerHTML=h}};
+const wait=(h,p)=>put(`<div class="wait">${art('dino',240)}<div class="big">${h}</div><p>${p}</p></div>`);
+const cover=(c,h)=>{const e=document.createElement('div');e.className='cover '+c;e.innerHTML=h;$('pit').append(e);return e};
+const uncover=()=>document.querySelectorAll('.cover').forEach(e=>e.remove());
+
+function render(){
+ const s=st,run=!off&&s&&g&&ok&&s.rid;
+ $('view').hidden=!!run;$('game').hidden=!run;
+ $('me').textContent=g?g+'모둠':'화석 발굴단';$('pts').hidden=!g||!s;$('pts').textContent=s&&s.scores?(s.scores[g]||0)+'점':'';
+ $('swap').hidden=!g||!ok||off||!!run;
+ if(!run){
+  if(!room)return wait('선생님 화면의 QR을 찍어 주세요','찍고 우리 모둠을 고르면 들어와요');
+  if(off)return wait('새 창에서 열렸어요','이 창은 닫아도 돼요');
+  if(!s)return wait('연결하는 중…','선생님 화면이 켜져 있는지 확인해요');
+  if(!g)return put(`<div class="big">우리는 몇 모둠인가요?</div><div class="pick">${Array.from({length:s.G},(_,k)=>{const u=s.busy.includes(k+1);return `<button data-join="${k+1}"${u?' disabled':''}>${k+1}모둠${u?'<small>사용 중</small>':''}</button>`}).join('')}</div>`);
+  if(!ok)return wait(g+'모둠으로 들어가는 중…','잠깐만 기다려요');
+  return s.phase==='end'?wait('발굴 끝!','선생님 화면에서 우리 반 박물관을 봐요'):wait('들어왔어요!','선생님이 시작하면 흙더미가 나와요');
+ }
+ const show=s.phase==='show',k=s.got.indexOf(g),can=s.phase==='dig'&&!L.ok&&!L.mud&&pit.pct>=OPEN;
+ $('words').hidden=$('tip').hidden=show||L.ok;$('res').hidden=!(show||L.ok);
+ $('tip').textContent=s.phase==='count'?`${s.r+1}번째 화석! 준비…`:pit.pct<OPEN?'다 같이 문질러 흙을 털어요!':'알겠으면 낱말을 먼저 눌러요!';
+ [...$('words').children].forEach(b=>{b.disabled=!can||L.no.includes(b.textContent);b.classList.toggle('no',L.no.includes(b.textContent))});
+ if(show||L.ok){
+  pit.open();$('res').className='res'+(k===0?' first':k>0?' ok':'');
+  $('res').innerHTML=`<div class="big">${F[s.f].n} 화석</div>${k===0?'제일 먼저 찾았어요! 3점':k>0?'찾았어요! 1점':L.ok&&!show?'확인하는 중…':'아깝다! 다음 화석은 먼저 찾아요'}<br>${F[s.f].t}`;
+ }
+}
+function sync(){   // 새 판이면 흙을 새로 덮어요
+ if(!st.rid){L=null;return}
+ if(!L||L.rid!==st.rid){
+  clearInterval(sync.c);clearInterval(sync.m);uncover();L={rid:st.rid,no:[],ok:me.rid===st.rid,mud:false};
+  const w=[...st.words];for(let i=5;i>0;i--){const j=Math.floor(Math.random()*(i+1));[w[i],w[j]]=[w[j],w[i]]}   // 모둠마다 낱말 자리가 달라요
+  $('words').innerHTML=w.map(x=>`<button>${x}</button>`).join('');$('game').hidden=false;pit.set(st);
+  if(st.phase==='count'){let c=3;const e=cover('',c);sync.c=setInterval(()=>{if(--c>0)e.textContent=c;else clearInterval(sync.c)},1000)}
+ }
+ if(st.phase!=='count'&&!L.mud)uncover();
+ if(st.phase==='show'){clearInterval(sync.m);L.mud=false;uncover()}
+}
+// 손가락 여러 개로 같이 문질러요
+const fin={};
+const at=e=>{const r=$('pit').getBoundingClientRect();return [(e.clientX-r.left-6)/pit.w,(e.clientY-r.top-6)/pit.h]};
+const can=()=>L&&st.phase==='dig'&&!L.ok&&!L.mud;
+$('pit').onpointerdown=e=>{e.preventDefault();$('pit').setPointerCapture(e.pointerId);fin[e.pointerId]=at(e);if(can())pit.dig(...at(e))};
+$('pit').onpointermove=e=>{const p=fin[e.pointerId];if(!p)return;const was=pit.pct>=OPEN;for(const v of e.getCoalescedEvents?.().length?e.getCoalescedEvents():[e]){const q=at(v),o=fin[e.pointerId];if(can())pit.stroke(...o,...q);fin[e.pointerId]=q}if(!was&&pit.pct>=OPEN)render()};
+$('pit').onpointerup=$('pit').onpointercancel=e=>{delete fin[e.pointerId]};
+$('words').onclick=e=>{
+ const b=e.target.closest('button');if(!b||b.disabled||!can())return;
+ if(b.textContent===F[st.f].n){L.ok=true;remember();report();navigator.vibrate?.(80);render();return}
+ L.no.push(b.textContent);L.mud=true;report();let c=MUD/1000;const v=cover('mud','');const put=()=>v.innerHTML=`<div><small>에취! 흙먼지</small>${c}</div>`;put();
+ sync.m=setInterval(()=>{if(--c>0)put();else{clearInterval(sync.m);L.mud=false;uncover();report();render()}},1000);render();
+};
+$('swap').onclick=()=>join(0);
+$('view').onclick=e=>{const j=e.target.closest('[data-join]');if(j)join(+j.dataset.join)};
+if(room){
+ NET.onError=m=>{$('conn').textContent=m};
+ NET.on(`rooms/${room}/s`,v=>{st=v;const o=g&&v.own&&v.own[g];
+  if(o===sid)ok=true;else if(g>v.G||(o&&(ok||v.busy.includes(g))))return join(0);
+  sync();render()});
+ NET.join(room,false);report();
+ setInterval(()=>{if(NET.connected&&!NET.error)$('conn').textContent='';if(!off){remember();report()}},1500);
+}
+render();
+}
+</script>
+</body>
+</html>
