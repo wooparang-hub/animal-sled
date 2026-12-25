@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>지층과 화석 라이어 게임 · 선생님 화면</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<link rel="stylesheet" href="style.css">
+<script src="words.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="net.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<style>
+.screen{display:none}
+.screen.on{display:flex;flex-direction:column;min-height:100vh}
+.wrap{width:100%;max-width:1500px;margin:0 auto;padding:0 max(3vw,16px)}
+.wave{position:absolute;left:0;bottom:calc(100% - 3px);width:100%;height:20px;display:block;pointer-events:none}
+.num{width:58px;height:58px;border-radius:20px;font-size:36px;line-height:1;padding:0}
+.num.on{background:var(--l0);box-shadow:0 5px 0 var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.small{border-radius:18px;padding:10px 20px;font-size:24px}
+.conn:not(:empty){background:#fff;border-radius:12px;padding:4px 14px}
+/* 설정: 지층을 눌러서 골라요 */
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;padding-top:10px}
+.top h1{font-size:clamp(44px,6vw,88px);line-height:1.05;padding-bottom:22px}
+.top .art{margin-bottom:6px;width:clamp(100px,11vw,170px);height:auto}
+.ground{position:relative;background:var(--grass);padding:0 0 18px}
+.ground .wrap{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.ground h2,.deep h2{font-size:30px}
+.sem.on{background:var(--l0)}
+#units{display:block}
+.layer{position:relative;display:block;width:100%;border:0;background:var(--c);padding:0 0 14px;text-align:left}
+.layer .wrap{display:flex;align-items:center;gap:18px;height:54px}
+.layer .ck{width:46px;height:46px;border:4px solid var(--ink);border-radius:14px;background:#fff;display:grid;place-items:center;font-size:34px;line-height:1;flex:none}
+.layer .nm{font-size:36px;flex:1}
+.layer .nm~.art{height:46px;width:auto;margin-left:2.5vw}
+.layer:not(.on) .art{opacity:.3}
+.layer:focus-visible{outline-offset:-8px}
+.deep{position:relative;background:var(--deep);flex:1;padding:8px 0 20px}
+.cols{display:grid;grid-template-columns:7fr 4fr;gap:16px}
+.box{background:#fff;border:4px solid var(--ink);border-radius:22px;padding:6px 20px 14px;margin-bottom:12px}
+.box h2{margin-bottom:6px}#toLobby{margin-bottom:22px}
+.each{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 40px}
+.eg{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.eg>b{font-size:26px;white-space:nowrap}
+.eg div{display:flex;align-items:center}
+.eg button{width:46px;height:46px;border-radius:14px;font-size:28px;line-height:1;padding:0}
+.eg span{font-size:28px;min-width:2.3em;text-align:center}
+@media(max-width:900px){.cols{grid-template-columns:1fr}.each{grid-template-columns:repeat(2,1fr)}.layer .art:nth-of-type(n+2){display:none}}
+/* 대기실·점수판·시상식 */
+.sheet{flex:1;padding-top:14px;padding-bottom:6px}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.bar h2{font-size:clamp(30px,3.4vw,46px)}
+.foot{position:relative;background:var(--l1);padding:8px 0 20px;margin-top:22px}
+.join{display:grid;gap:26px;grid-template-columns:minmax(0,min(38vw,54vh)) 1fr;align-items:center}
+@media(max-width:800px){.join{grid-template-columns:1fr}}
+.qr{background:#fff;border:5px solid var(--ink);border-radius:22px;padding:12px}
+.qr svg{width:100%;height:auto;display:block}
+.qgrid{display:grid;gap:12px;grid-template-columns:1fr 1fr}
+.qc{background:var(--stone);border:4px solid var(--ink);border-radius:20px;padding:10px 14px;text-align:center}
+.qc h3{font-size:36px;line-height:1.2}.qc h3 small{font-size:24px}
+.qc .st{font-size:24px}
+.qc.in{background:var(--ok)}
+.tiles{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(270px,1fr))}
+.tile{background:#fff;border:5px solid var(--ink);border-radius:26px;padding:14px 16px;text-align:center;display:flex;flex-direction:column;justify-content:space-between;min-height:186px}
+.tile h3{font-size:40px;line-height:1.2}
+.tile .sc{font-size:72px;line-height:1}.tile .sc small{font-size:34px}
+.tile .st{font-size:27px;line-height:1.25}
+.tile.win{background:var(--ok)}.tile.lose{background:#ffb3c4}.tile.off{background:var(--stone)}
+.alldone{text-align:center;font-size:clamp(26px,2.7vw,36px);line-height:1.2;margin-bottom:8px}
+.btns{display:grid;grid-template-columns:2fr 1fr 1fr;gap:14px}
+@media(max-width:800px){.btns{grid-template-columns:1fr}}
+.endt{display:flex;justify-content:center;align-items:flex-end;gap:24px;margin-bottom:10px}
+.endt h1{font-size:clamp(44px,5.4vw,76px);line-height:1.1}
+.podium{display:flex;flex-direction:column;gap:8px;max-width:900px;margin:0 auto}
+.pr{display:flex;align-items:center;gap:18px;background:#fff;border:4px solid var(--ink);border-radius:20px;padding:0 24px;font-size:36px;line-height:1.35}
+.pr .md{font-size:36px;width:70px;text-align:center}.pr .nm{flex:1}.pr .pt{font-size:40px}
+.pr.first{background:var(--l0);border-width:6px}
+.endbtns{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+</style>
+</head>
+<body>
+<section class="screen on" id="setup">
+ <div class="wrap top"><h1>지층과 화석 라이어 게임</h1><span data-art="dino" data-w="150"></span></div>
+ <div class="ground"><div class="wrap"><h2>어느 층에서 낱말을 파낼까요? 층을 눌러 골라요</h2><button class="small sem">단원 전체 고르기</button></div></div>
+ <div id="units"></div>
+ <div class="deep" id="deep"><div class="wrap">
+  <div class="cols">
+   <div class="box"><h2>모둠은 몇 개?</h2><div class="row" id="groups"></div></div>
+   <div class="box"><h2>한 모둠에 몇 명?</h2><div class="row" id="sizes"></div></div>
+  </div>
+  <button class="go" id="toLobby">모둠 QR 띄우기</button>
+  <div class="box"><h2>인원이 다른 모둠은 여기서 바꿔요</h2><div class="each" id="each"></div></div>
+ </div></div>
+</section>
+<section class="screen" id="lobby">
+ <div class="wrap sheet">
+  <div class="bar"><h2>태블릿으로 QR을 찍고 우리 모둠을 눌러요</h2><div class="row"><span class="conn" id="conn1"></span><button class="small" id="backSetup">설정 바꾸기</button></div></div>
+  <p style="margin-bottom:14px">낱말 범위: <b id="rangeL"></b> (<b id="sizeL"></b>)</p>
+  <div class="join"><div class="qr" id="qr"></div><div class="qgrid" id="qgrid"></div></div>
+ </div>
+ <div class="foot"><div class="wrap"><button class="go" id="startBtn">1판 시작</button></div></div>
+</section>
+<section class="screen" id="board">
+ <div class="wrap sheet">
+  <div class="bar"><h2><span id="roundL">1판</span> <span id="rangeB" style="font-size:.7em"></span></h2><span class="conn" id="conn2"></span></div>
+  <div class="tiles" id="tiles"></div>
+ </div>
+ <div class="foot"><div class="wrap"><div class="alldone" id="alldone"></div>
+  <div class="btns"><button class="go" id="nextBtn">다음 판</button><button class="small" id="qrBtn">QR 다시 보기</button><button class="small" id="endBtn">게임 끝</button></div></div></div>
+</section>
+<section class="screen" id="end">
+ <div class="wrap sheet">
+  <div class="endt"><h1>명탐정 시상식</h1><span data-art="dino" data-w="120"></span></div>
+  <div class="podium" id="podium"></div>
+ </div>
+ <div class="foot"><div class="wrap endbtns"><button class="small" id="backBoard">점수판으로</button><button class="go" id="newGame">새 게임</button></div></div>
+</section>
+<script src="art.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rnd=n=>Math.floor(Math.random()*n);
+let room;try{room=localStorage.getItem('fossil-room')}catch(e){}
+if(!room||room.length<6){room=String(100000+rnd(900000));try{localStorage.setItem('fossil-room',room)}catch(e){}}
+const ROOM='rooms/'+room;
+// 저장되는 것: 설정, 진행 상황, 판별 결과
+let D={sel:U.map((u,i)=>i),G:6,n:4,s:{phase:'lobby',round:0},used:[],res:{}};
+try{const o=JSON.parse(localStorage.getItem('fossil-tv')||'null');if(o&&o.s)D=o}catch(e){}
+const size=g=>(D.sizes&&D.sizes[g])||D.n;
+const save=()=>{try{localStorage.setItem('fossil-tv',JSON.stringify(D))}catch(e){}};
+let K={};
+const ALL='지층과 화석 전체';
+const rangeLabel=()=>{const s=new Set(D.sel);if(s.size===U.length)return ALL;
+ return D.sel.map(i=>U[i].n).join(', ')};
+// 모둠 자리: 태블릿이 모둠을 고르면 TV가 자리를 정해 줘요. 소식이 10초 끊긴 자리는 다른 태블릿이 들어올 수 있어요
+const own={},dev={};   // own[모둠]=태블릿, dev[태블릿]=마지막 소식
+const live=g=>!!own[g]&&performance.now()-dev[own[g]].heard<10000;
+let pubLast='';
+function pub(){D.s.own={...own};D.s.busy=Object.keys(own).map(Number).filter(live);D.s.G=D.G;D.s.n=D.n;D.s.label=rangeLabel();D.s.scores=scores();const j=JSON.stringify(D.s);if(j!==pubLast){pubLast=j;NET.set(ROOM+'/s',JSON.parse(j))}save()}
+function scores(){const sc={};for(let g=1;g<=D.G;g++)sc[g]=0;Object.values(D.res).forEach(r=>Object.entries(r).forEach(([g,v])=>{if(v===1&&sc[g]!==undefined)sc[g]++}));return sc}
+
+// ---------- 설정 ----------
+const PICS=[['foot','ammonite'],['trilobite','leaf'],['bone','ammonite','foot'],['leaf','trilobite']];   // 층마다 박힌 화석
+document.querySelector('.ground').insertAdjacentHTML('afterbegin',wave('var(--grass)',1));
+$('deep').insertAdjacentHTML('afterbegin',wave('var(--deep)'));
+document.querySelectorAll('.foot').forEach(f=>f.insertAdjacentHTML('afterbegin',wave('var(--l1)')));
+function drawSetup(){
+ const s=new Set(D.sel);
+ $('units').innerHTML=U.map((u,i)=>`<button class="layer${s.has(i)?' on':''}" data-u="${i}" aria-pressed="${s.has(i)}" style="--c:var(--l${i%4})">${wave(`var(--l${i%4})`,i)}<span class="wrap"><span class="ck">${s.has(i)?art('check',34):''}</span><span class="nm">${esc(u.n)}</span>${PICS[i%4].map(n=>art(n,60)).join('')}</span></button>`).join('');
+ $('groups').innerHTML=[2,3,4,5,6,7,8].map(n=>`<button class="num${n===D.G?' on':''}" data-g="${n}">${n}</button>`).join('');
+ $('sizes').innerHTML=[3,4,5,6].map(n=>`<button class="num${n===D.n?' on':''}" data-n="${n}">${n}</button>`).join('');
+ const lab=rangeLabel();
+ document.querySelectorAll('.sem').forEach(b=>b.classList.toggle('on',lab===ALL));
+ $('each').innerHTML=Array.from({length:D.G},(_,k)=>`<div class="eg"><b>${k+1}모둠</b><div style="display:flex;align-items:center;gap:6px"><button data-g="${k+1}" data-d="-1" aria-label="${k+1}모둠 한 명 빼기">−</button><span>${size(k+1)}명</span><button data-g="${k+1}" data-d="1" aria-label="${k+1}모둠 한 명 더하기">+</button></div></div>`).join('');
+ $('toLobby').disabled=!D.sel.length;
+}
+document.querySelectorAll('.sem').forEach(b=>b.onclick=()=>{D.sel=U.map((u,i)=>i);drawSetup()});
+$('units').onclick=e=>{const b=e.target.closest('[data-u]');if(!b)return;const i=+b.dataset.u;D.sel=D.sel.includes(i)?D.sel.filter(x=>x!==i):[...D.sel,i].sort((a,b)=>a-b);drawSetup()};
+$('groups').onclick=e=>{const b=e.target.closest('[data-g]');if(b){D.G=+b.dataset.g;drawSetup()}};
+$('sizes').onclick=e=>{const b=e.target.closest('[data-n]');if(b){D.n=+b.dataset.n;D.sizes={};drawSetup()}};
+$('each').onclick=e=>{const b=e.target.closest('[data-g][data-d]');if(!b)return;const g=+b.dataset.g;D.sizes=D.sizes||{};D.sizes[g]=Math.max(3,Math.min(6,size(g)+(+b.dataset.d)));drawSetup()};
+
+// ---------- 화면 바꾸기 ----------
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));window.scrollTo(0,0);render()}
+$('toLobby').onclick=()=>{if(D.s.phase!=='play')D.s.phase='lobby';pub();show('lobby')};
+$('backSetup').onclick=()=>show('setup');
+$('qrBtn').onclick=()=>show('lobby');
+$('startBtn').onclick=()=>{if(D.s.phase==='play'&&D.s.round>0)show('board');else newRound()};
+$('nextBtn').onclick=newRound;
+$('endBtn').onclick=()=>{D.s.phase='end';pub();show('end')};
+$('backBoard').onclick=()=>{D.s.phase='play';pub();show('board')};
+$('newGame').onclick=()=>{D.s={phase:'lobby',round:0};D.res={};D.used=[];pub();show('setup')};
+
+// ---------- 한 판 만들기: 모둠마다 다른 낱말 ----------
+// 라이어 번호는 '번호 주머니'에서 뽑아요: 모둠 인원만큼 번호를 섞어 넣고 하나씩 꺼내서,
+// 모든 번호가 한 번씩 라이어가 된 뒤에 다시 섞어요. 같은 번호가 두 판 연달아 나오지 않아요.
+function pickLiar(g,n){
+ D.bag=D.bag||{};let b=D.bag[g];
+ if(!b||b.n!==n||!b.left.length){
+  const left=[...Array(n).keys()];for(let k=n-1;k>0;k--){const r=rnd(k+1);[left[k],left[r]]=[left[r],left[k]]}
+  if(b&&n>1&&left[0]===b.last)[left[0],left[1]]=[left[1],left[0]];
+  b=D.bag[g]={n,left,last:b?b.last:-1};
+ }
+ const x=b.left.shift();b.last=x;return x;
+}
+function newRound(){
+ let pool=[];D.sel.forEach(i=>U[i].p.forEach((p,j)=>{if(!D.used.includes(i+'-'+j))pool.push([i,j])}));
+ if(pool.length<D.G){D.used=D.used.filter(k=>!D.sel.includes(+k.split('-')[0]));pool=[];D.sel.forEach(i=>U[i].p.forEach((p,j)=>pool.push([i,j])))}
+ const games={};
+ for(let g=1;g<=D.G;g++){
+  const [i,j]=pool.splice(rnd(pool.length),1)[0]||[D.sel[0],rnd(U[D.sel[0]].p.length)];
+  D.used.push(i+'-'+j);const p=U[i].p[j],sw=Math.random()<.5;
+  const n=size(g);games[g]={u:U[i].n,n,a:sw?[p[2],p[3]]:[p[0],p[1]],b:sw?[p[0],p[1]]:[p[2],p[3]],liar:pickLiar(g,n)};
+ }
+ D.s={phase:'play',round:(D.s.round||0)+1,games};pub();show('board');
+}
+
+// ---------- 태블릿 소식 받기 ----------
+NET.on(ROOM+'/k',all=>{const r=D.s.round;
+ for(const [sid,v] of Object.entries(all)){
+  if(dev[sid]&&v.at<=dev[sid].at)continue;   // 이미 본 소식
+  dev[sid]={...v,heard:performance.now()};
+  for(const g in own)if(own[g]===sid&&+g!==v.g)delete own[g];
+  if(v.g>=1&&v.g<=D.G&&(own[v.g]===sid||!live(v.g)))own[v.g]=sid;
+ }
+ K={};for(const g in own)K[g]=dev[own[g]];
+ Object.entries(K).forEach(([g,v])=>{if(v&&v.round===r&&r>0&&v.result){(D.res[r]=D.res[r]||{})[g]=v.result}});
+ pub();render()});
+NET.onError=()=>render();
+NET.join(room,true);
+setInterval(()=>{const t=NET.error?'⚠️ '+NET.error:NET.connected?'':'연결하는 중…';$('conn1').textContent=$('conn2').textContent=t;pub();if($('lobby').classList.contains('on'))render()},1000);
+
+const tabletUrl=()=>new URL('tablet.html',location.href).href.split('?')[0]+`?room=${room}${NET.mode==='local'?'&local':''}`;
+function qrSvg(url){if(typeof qrcode==='undefined')return '<p>QR을 만들 수 없어요 (인터넷 확인)</p>';const q=qrcode(0,'M');q.addData(url);q.make();return q.createSvgTag({cellSize:6,margin:2,scalable:true})}
+let qrKey='';
+function render(){
+ if($('lobby').classList.contains('on')){
+  const key=D.G+'|'+Array.from({length:D.G},(_,k)=>size(k+1)).join(',');
+  if(key!==qrKey){qrKey=key;$('qr').innerHTML=qrSvg(tabletUrl());$('qgrid').innerHTML=Array.from({length:D.G},(_,k)=>`<div class="qc" id="qc${k+1}"><h3>${k+1}모둠 <small>${size(k+1)}명</small></h3><div class="st"></div></div>`).join('')}
+  for(let g=1;g<=D.G;g++){const c=$('qc'+g);if(!c)continue;const ok=live(g);c.classList.toggle('in',ok);c.querySelector('.st').textContent=ok?'들어왔어요!':'기다리는 중…'}
+  $('rangeL').textContent=rangeLabel();$('sizeL').textContent=Array.from({length:D.G},(_,k)=>size(k+1)).every(n=>n===D.n)?`모둠마다 ${D.n}명`:'인원은 모둠마다 달라요';
+  $('startBtn').textContent=D.s.phase==='play'&&D.s.round>0?'점수판으로 돌아가기':'1판 시작';
+ }
+ if($('board').classList.contains('on')){
+  const r=D.s.round,sc=scores(),rr=D.res[r]||{};let done=0;
+  $('roundL').textContent=r+'판';$('rangeB').textContent=rangeLabel();
+  $('tiles').innerHTML=Array.from({length:D.G},(_,k)=>{const g=k+1,v=K[g],res=rr[g];let st='태블릿을 기다려요',cl=' off';
+   if(res===1){st='라이어를 찾았다! +1';cl=' win';done++}
+   else if(res===2){st='라이어가 이겼다!';cl=' lose';done++}
+   else if(v&&v.round===r){cl='';st=v.phase==='peek'?`카드 보는 중 ${v.seen}/${size(g)}`:v.phase==='talk'?'설명하는 중':v.phase==='reveal'?'정답 확인 중':'준비 중'}
+   else if(v){cl='';st='준비 중'}
+   return `<div class="tile${cl}"><h3>${g}모둠</h3><div class="sc">${sc[g]}<small>점</small></div><div class="st">${st}</div></div>`}).join('');
+  $('alldone').textContent=done===D.G?'모든 모둠 끝! "다음 판"을 눌러 주세요':`결과가 나온 모둠 ${done} / ${D.G}`;
+ }
+ if($('end').classList.contains('on')){
+  const sc=scores(),list=Object.entries(sc).sort((a,b)=>b[1]-a[1]);const top=list.length?list[0][1]:0;
+  const md=['🥇','🥈','🥉'];let rank=0,prev=-1;
+  $('podium').innerHTML=list.map(([g,p],k)=>{if(p!==prev){rank=k;prev=p}return `<div class="pr${p===top&&top>0?' first':''}"><span class="md">${md[rank]||'👏'}</span><span class="nm">${g}모둠</span><span class="pt">${p}점</span></div>`}).join('');
+ }
+}
+drawSetup();
+pub();
+if(D.s.phase==='play'&&D.s.round>0)show('board');else if(D.s.phase==='end')show('end');
+}
+</script>
+</body>
+</html>

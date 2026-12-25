@@ -1,0 +1,13 @@
+/* 땅속을 파 보는 화면: 하늘 → 풀밭 → 지층. 굵은 갈색 테두리에 단색 (TV와 태블릿이 같이 써요) */
+:root{color-scheme:light;--ink:#3a2417;--sky:#aee4fb;--grass:#86d154;--l0:#ffd55e;--l1:#ffa861;--l2:#f29179;--l3:#c3a5ec;--deep:#6d4a34;--ok:#7be0a4;--liar:#d42f68;--stone:#d9d3ca}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--sky);color:var(--ink);font:24px/1.4 Jua,"Malgun Gothic",sans-serif;overflow-x:clip;min-height:100vh;word-break:keep-all}
+h1,h2,h3,p{margin:0;font-weight:400}
+b,strong,em,i{font-weight:400;font-style:normal}
+button{font:inherit;color:inherit;cursor:pointer;border:4px solid var(--ink);background:#fff}
+button:focus-visible{outline:5px solid #1565c0;outline-offset:3px}
+svg.art{display:block;overflow:visible}
+.go{display:block;width:100%;background:var(--grass);font-size:clamp(32px,3.6vw,46px);line-height:1.2;padding:14px 20px;border-radius:22px;border-width:5px;box-shadow:0 7px 0 var(--ink)}
+.go:active{transform:translateY(5px);box-shadow:0 2px 0 var(--ink)}
+.go:disabled{background:var(--stone);cursor:default}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
