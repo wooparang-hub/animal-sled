@@ -8,7 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
 <script src="../src/sled/lib/peerjs.min.js"></script>
 <script src="net.js"></script>
-<script src="cards.js"></script>
+<script src="cards.js?v=2"></script>
 <style>
 :root{--ink:#24324a;--sun:#ffd23f;--blue:#3d8bff;--red:#ff5a6e;--paper:#fffdf6;--muted:#7a8399;--leaf:#33b46b}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -43,16 +43,18 @@ main[hidden],#game[hidden]{display:none}
 .score .A{color:var(--blue)}.score .B{color:var(--red)}
 .score span.nm{max-width:26vmin;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .msg{text-align:center;font-size:5.6vmin;color:#fff;text-shadow:0 .4vmin 0 rgba(0,0,0,.25),0 0 1.4vmin rgba(0,0,0,.3);word-break:keep-all;line-height:1.15}
-#grid{flex:1;min-height:0;display:grid;gap:1.4vmin;padding:1.6vmin;background:var(--paper);border-radius:3.5vmin;box-shadow:0 1vmin 0 rgba(0,0,0,.15);grid-template-columns:repeat(4,1fr);grid-template-rows:1fr 1fr 1.05fr 1fr 1fr}
+#grid{flex:1;min-height:0;display:grid;gap:1.4vmin;padding:1.6vmin;background:var(--paper);border-radius:3.5vmin;box-shadow:0 1vmin 0 rgba(0,0,0,.15)}
 #grid button{border:.5vmin solid #eadfcb;border-radius:2.2vmin;background:#fff;color:var(--ink);padding:.6vmin 0 1vmin;display:flex;flex-direction:column;align-items:center;min-width:0;min-height:0;touch-action:none}
-#grid button i{flex:1;min-height:0;max-width:100%;aspect-ratio:1;background-repeat:no-repeat;pointer-events:none}
+#grid button i{flex:1;min-height:0;width:100%;display:grid;place-items:center;container-type:size;pointer-events:none}
+#grid button i b{height:100%;max-width:100%;width:min(100cqw,100cqh);height:min(100cqw,100cqh);background-repeat:no-repeat}
 #grid button span{font-size:3.5vmin;line-height:1.05;pointer-events:none;word-break:keep-all}
-#clue{grid-column:1/-1;grid-row:3;border-radius:2.6vmin;background:#3b2a1d;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1vmin;text-align:center;padding:1vmin 3vmin;word-break:keep-all;font-size:min(6vmin,3.3vh);line-height:1.2;min-height:0}
+#grid.few button span{font-size:min(5vmin,2.8vh)}
+#clue{border-radius:2.6vmin;background:#3b2a1d;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1vmin;text-align:center;padding:1vmin 3vmin;word-break:keep-all;font-size:min(6vmin,3.3vh);line-height:1.2;min-height:0}
 #clue b{font-weight:400;font-size:min(4.2vmin,2.4vh);background:var(--sun);color:var(--ink);border-radius:99px;padding:.2vmin 3vmin}
 #clue.big{font-size:18vmin}
 /* 가로로 들면(태블릿): TV처럼 단서를 카드가 빙 둘러싸요 */
 @media (orientation:landscape){body{padding:1.5vmin 2vmin;gap:1.2vmin}#top{display:none}#game{gap:1.2vmin}#info{flex-direction:row;justify-content:center;align-items:center}.score,.score .n{font-size:5vmin}.msg{font-size:5vmin}
-#grid{grid-template-columns:repeat(6,1fr);grid-template-rows:repeat(4,1fr)}#clue{grid-column:2/6;grid-row:2/4;font-size:7vmin}#clue b{font-size:5vmin}#grid button span{font-size:min(3.6vmin,1.9vw);white-space:nowrap}}
+#clue{font-size:7vmin}#clue b{font-size:5vmin}#grid button span{font-size:min(3.6vmin,1.9vw);white-space:nowrap}#grid.few button span{font-size:4.6vmin}}
 #grid button.on{border-color:#e2602a;background:#ffe9c9}
 #grid button.hit{border-color:#ffc400;background:#fff3b0;animation:pop .5s infinite alternate}
 #grid button.dim{opacity:.3}
@@ -106,8 +108,15 @@ function joinScreen() {
 
 // ---------- 문제판 ----------
 const grid = $('#grid');
-grid.innerHTML = '<div id="clue"></div>' + Array.from({ length: 16 }, (_, i) => `<button data-i="${i}"><i></i><span></span></button>`).join('');
-const cells = [...grid.querySelectorAll('button')], clue = $('#clue');
+grid.innerHTML = '<div id="clue"></div>';
+const clue = $('#clue');
+let cells = [];
+function lay() {   // 카드 수와 폰 방향에 맞게 자리 놓기
+  const P = place(cells.length, innerHeight > innerWidth);
+  grid.setAttribute('style', gridStyle(P)); clue.style.gridArea = P.clue;
+  cells.forEach((b, i) => { b.style.gridArea = P.at[i]; });
+}
+addEventListener('resize', lay);
 function render() {
   if (joining) return;
   if (!my.name) return joinScreen();
@@ -137,7 +146,9 @@ function render() {
   const key = st.board ? st.id : '';   // 새 판이면 카드를 바꿔요
   if (key !== boardKey) {
     boardKey = key;
-    cells.forEach((b, i) => { b.firstChild.setAttribute('style', st.board ? cardStyle(st.board[i]) : ''); b.lastChild.textContent = st.board ? CARDS[st.board[i]].n : ''; });
+    cells.forEach(b => b.remove());
+    grid.insertAdjacentHTML('beforeend', (st.board || []).map((id, i) => `<button data-i="${i}"><i><b style="${cardStyle(id)}"></b></i><span>${esc(CARDS[id].n)}</span></button>`).join(''));
+    cells = [...grid.querySelectorAll('button')]; grid.classList.toggle('few', cells.length <= 6); lay();
   }
   grid.classList.toggle('off', play && locked);
   cells.forEach((b, i) => {

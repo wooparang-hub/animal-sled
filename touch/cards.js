@@ -39,17 +39,32 @@ const CARDS = [
   { n: '퇴적물', s: [2, 14], g: '암석', e: 2, c: ['물이 옮겨다 쌓아 놓은, 아직 굳지 않은 것이에요', '오래 눌리고 굳으면 퇴적암이 돼요', '진흙, 모래, 자갈이 쌓인 것을 모두 부르는 말이에요'], no: ['진흙', '모래', '자갈'] },
   { n: '퇴적암', s: [2, 15], g: '암석', e: 2, c: ['오래 눌리고 알갱이끼리 서로 붙어서 만들어졌어요', '알갱이 크기에 따라 세 가지로 나눠요', '이암, 사암, 역암을 모두 부르는 말이에요'], no: ['이암', '사암', '역암'] },
 ];
-const SAME = [2, 5, 8, 11, 15];   // 단계마다 정답과 비슷한 묶음의 카드 수 (모두 16장)
+const COUNT = [3, 4, 5, 6, 8, 10, 12, 16];   // 문제마다 한 단계씩: 카드 수가 점점 늘어요
+const SAME = [0, 1, 2, 3, 4, 6, 8, 11];      // 그중 정답과 비슷한 묶음의 카드 수
 const POINT = [3, 2, 1];          // 단서 1, 2, 3에서 맞히면 받는 점수
 
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const clash = (a, b) => (a.no || []).includes(b.n) || (b.no || []).includes(a.n);
-// 정답 번호와 단계로 16장 뽑기 → { board: [카드 번호 16개], at: 정답 자리 }
+// 정답 번호와 단계로 카드 뽑기 → { board: [카드 번호들], at: 정답 자리 }
 function makeBoard(ans, lv) {
   const A = CARDS[ans], pool = shuffle(CARDS.map((_, i) => i).filter(i => i !== ans && !clash(A, CARDS[i])));
   const near = pool.filter(i => CARDS[i].g === A.g), far = pool.filter(i => CARDS[i].g !== A.g);
   const k = Math.min(SAME[lv], near.length);
-  const board = shuffle([ans, ...[...near.slice(0, k), ...far, ...near.slice(k)].slice(0, 15)]);
+  const board = shuffle([ans, ...[...near.slice(0, k), ...far, ...near.slice(k)].slice(0, COUNT[lv] - 1)]);
   return { board, at: board.indexOf(ans) };
 }
 const cardStyle = id => { const [s, i] = CARDS[id].s; return `background-image:url(sheet${s}.jpg);background-size:400% 400%;background-position:${i % 4 * 100 / 3}% ${(i >> 2) * 100 / 3}%`; };
+// 카드 n장을 한가운데 단서 위아래로 나눠 놓는 자리 (tall: 세로로 든 폰). 16장은 단서를 빙 둘러싸요
+function place(n, tall) {
+  if (!n) return { cols: 1, rows: 1, clue: '1/1/2/2', at: [] };
+  const at = [];
+  if (n === 16 && !tall) {
+    for (let i = 0; i < 16; i++) { const [r, c] = i < 6 ? [1, i] : i > 9 ? [4, i - 10] : [i < 8 ? 2 : 3, i % 2 * 5]; at.push(`${r}/${c * 2 + 1}/${r + 1}/${c * 2 + 3}`); }
+    return { cols: 12, rows: 4, clue: '2/3/4/11', at };
+  }
+  const up = n >> 1, split = k => tall && n > 6 ? [Math.ceil(k / 2), k >> 1] : [k];
+  const top = split(up), lines = [...top, 0, ...split(n - up)], m = Math.max(tall ? 2 : 3, ...lines);
+  lines.forEach((k, r) => { for (let c = 0; c < k; c++) { const x = m - k + 1 + c * 2; at.push(`${r + 1}/${x}/${r + 2}/${x + 2}`); } });
+  return { cols: m * 2, rows: lines.length, clue: `${top.length + 1}/1/${top.length + 2}/-1`, at };
+}
+const gridStyle = p => `grid-template-columns:repeat(${p.cols},minmax(0,1fr));grid-template-rows:repeat(${p.rows},minmax(0,1fr))`;

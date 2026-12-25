@@ -8,7 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
 <script src="../src/sled/lib/peerjs.min.js"></script>
 <script src="net.js"></script>
-<script src="cards.js"></script>
+<script src="cards.js?v=2"></script>
 <script src="../src/sled/lib/qrcode.min.js"></script>
 <style>
 :root{--ink:#24324a;--sun:#ffd23f;--blue:#3d8bff;--red:#ff5a6e;--paper:#fffdf6;--muted:#7a8399;--leaf:#33b46b}
@@ -69,9 +69,10 @@ section[hidden],aside[hidden],#after[hidden],#round[hidden]{display:none!importa
 .side.bad{animation:shake .4s}
 @keyframes shake{20%,60%{transform:translateX(-1vw)}40%,80%{transform:translateX(1vw)}}
 #boardWrap{position:relative;height:100%}
-#board{height:100%;display:grid;grid-template-columns:repeat(6,1fr);grid-template-rows:repeat(4,1fr);gap:1vh;padding:1.2vh;background:var(--paper);border-radius:2vw;box-shadow:0 .8vw 0 rgba(0,0,0,.18)}
+#board{height:100%;display:grid;gap:1vh;padding:1.2vh;background:var(--paper);border-radius:2vw;box-shadow:0 .8vw 0 rgba(0,0,0,.18)}
 .cell{border-radius:1vw;background:#fff;border:.3vh solid #eadfcb;display:flex;flex-direction:column;align-items:center;min-height:0;min-width:0;padding:.6vh .2vw .8vh;transition:opacity .3s}
-.cell i{flex:1;min-height:0;aspect-ratio:1;background-repeat:no-repeat}
+.cell i{flex:1;min-height:0;width:100%;display:grid;place-items:center;container-type:size}
+.cell i b{height:100%;max-width:100%;width:min(100cqw,100cqh);height:min(100cqw,100cqh);background-repeat:no-repeat}
 .cell span{font-size:min(1.45vw,2.9vh);line-height:1.1;white-space:nowrap}
 .cell.hit{background:#fff3b0;border-color:#ffc400;animation:pop .6s cubic-bezier(.3,1.6,.5,1) infinite alternate}
 .cell.dim{opacity:.3}
@@ -79,7 +80,8 @@ section[hidden],aside[hidden],#after[hidden],#round[hidden]{display:none!importa
 @keyframes glow{to{background:#fff3b0;border-color:#ffc400;box-shadow:0 0 2vh #ffd23f}}
 @keyframes pop{to{transform:scale(1.07)}}
 /* 한가운데 단서 */
-#clue{grid-column:2/6;grid-row:2/4;border-radius:1.6vw;background:#3b2a1d;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.4vh;padding:1.5vh 1.6vw;text-align:center;position:relative;overflow:hidden}
+#board.few .cell span{font-size:min(2.6vw,5vh)}
+#clue{border-radius:1.6vw;background:#3b2a1d;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.4vh;padding:1.5vh 1.6vw;text-align:center;position:relative;overflow:hidden}
 #clue .pt{font-size:min(2.4vw,4.4vh);background:var(--sun);color:var(--ink);border-radius:99px;padding:.3vh 1.8vw}
 #clue p{margin:0;font-size:min(3.3vw,6.2vh);line-height:1.25;word-break:keep-all}
 #clue .bar{position:absolute;left:0;bottom:0;height:1.4vh;width:100%;background:var(--sun);transform-origin:left;animation:shrink linear forwards}
@@ -126,7 +128,7 @@ section[hidden],aside[hidden],#after[hidden],#round[hidden]{display:none!importa
   <div class="guide">
     <div class="card"><div class="em">🔍</div><p>한가운데 단서를 읽고<br><b>정답 카드를 콕!</b></p></div>
     <div class="card"><div class="em">⚡</div><p>빨리 맞히면 <b>3점</b><br>단서를 더 보면 2점, 1점</p></div>
-    <div class="card"><div class="em">🏆</div><p><b>먼저 5점이면 승리!</b><br>틀리면 1.5초 쉬어요</p></div>
+    <div class="card"><div class="em">🏆</div><p><b>먼저 10점이면 승리!</b><br>틀리면 1.5초 쉬어요</p></div>
   </div>
   <div class="kids"><h3>들어온 친구 <span id="kidsN"></span> <small>⭐ = 구경하며 맞힌 문제 · 🏆 = 이긴 결투</small></h3><div class="chiplist" id="kidList"></div></div>
 </section>
@@ -144,10 +146,10 @@ section[hidden],aside[hidden],#after[hidden],#round[hidden]{display:none!importa
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const LOCK_MS = 1500;
-const WIN = 5, CLUE_MS = 7000;   // 먼저 5점이면 승리, 단서는 7초마다
+const WIN = 10, CLUE_MS = 7000;   // 먼저 10점이면 승리, 단서는 7초마다
 let LV = +(localStorage.getItem('touch-lv') || 0);
-if (!(LV >= 0 && LV < SAME.length)) LV = 0;
-function drawLv() { $('#lvChips').innerHTML = '<span>시작 단계</span>' + SAME.map((l, i) => `<button data-i="${i}" class="${i === LV ? 'on' : ''}">${i + 1}</button>`).join(''); }
+if (!(LV >= 0 && LV < COUNT.length)) LV = 0;
+function drawLv() { $('#lvChips').innerHTML = '<span>시작 카드 수</span>' + COUNT.map((l, i) => `<button data-i="${i}" class="${i === LV ? 'on' : ''}">${l}</button>`).join(''); }
 
 
 // ---------- 상태 ----------
@@ -243,7 +245,7 @@ const stopTimers = () => { clearTimeout(timer); clearTimeout(clueT); };
 function nextRound() {
   stopTimers();
   G.round++; G.id = Date.now(); G.win = null; G.lock = {}; G.hint = false; G.clue = 0; G.right = [];
-  if (G.round > 1) G.lv = Math.min(G.lv + 1, SAME.length - 1);   // 문제마다 한 단계씩 어려워져요 (5단계면 그대로)
+  if (G.round > 1) G.lv = Math.min(G.lv + 1, COUNT.length - 1);   // 문제마다 카드가 늘어나요 (16장이면 그대로)
   if (!deck.length) { deck = shuffle(CARDS.map((_, i) => i)); if (deck[0] === G.ans) deck.push(deck.shift()); }   // 32장을 다 낼 때까지 같은 정답은 안 나와요
   G.ans = deck.shift(); G.B = makeBoard(G.ans, G.lv);
   G.ph = 'count'; G.cd = 3; sTick(1);
@@ -321,7 +323,7 @@ function botsPlay() {
     let k = 0;
     setTimeout(function go() {
       if (G.ph !== 'play' || G.id !== id) return;
-      kids[s].pick = { id, k: ++k, i: Math.random() < .3 + G.clue * .25 ? G.B.at : Math.floor(Math.random() * 16) };
+      kids[s].pick = { id, k: ++k, i: Math.random() < .3 + G.clue * .25 ? G.B.at : Math.floor(Math.random() * G.B.board.length) };
       guess(s); checkPick(s);
       if (duel) setTimeout(go, LOCK_MS + 2000 + Math.random() * 4000);
     }, duel ? 5000 + Math.random() * 7000 : 2000 + Math.random() * 5000);
@@ -334,8 +336,10 @@ function drawBoard() {
   let mid = '';
   if (G.ph === 'play') mid = `<div class="pt">${POINT[G.clue]}점</div><p>${esc(c.c[G.clue])}</p>${G.hint ? '' : `<div class="bar" style="animation-duration:${G.clue < 2 ? CLUE_MS : CLUE_MS + 3000}ms"></div>`}`;
   if (done) mid = `<div class="ans"><i style="${cardStyle(G.ans)}"></i>${esc(c.n)}</div><p>${esc(c.c[c.e || 0])}</p>${G.right.length ? `<div class="stars">⭐ 구경하며 맞힌 친구 ${G.right.length}명</div>` : ''}`;
-  $('#board').innerHTML = `<div id="clue" class="${done ? 'end' : 'new'}">${mid}</div>` + B.board.map((id, i) =>
-    `<div class="cell ${done ? (i === B.at ? 'hit' : 'dim') : G.hint && i === B.at ? 'hint' : ''}"><i style="${cardStyle(id)}"></i><span>${esc(CARDS[id].n)}</span></div>`).join('');
+  const P = place(B.board.length);
+  $('#board').setAttribute('style', gridStyle(P)); $('#board').className = B.board.length <= 6 ? 'few' : '';
+  $('#board').innerHTML = `<div id="clue" style="grid-area:${P.clue}" class="${done ? 'end' : 'new'}">${mid}</div>` + B.board.map((id, i) =>
+    `<div class="cell ${done ? (i === B.at ? 'hit' : 'dim') : G.hint && i === B.at ? 'hint' : ''}" style="grid-area:${P.at[i]}"><i><b style="${cardStyle(id)}"></b></i><span>${esc(CARDS[id].n)}</span></div>`).join('');
 }
 $('#lvChips').onclick = e => { const b = e.target.closest('button'); if (b) { LV = +b.dataset.i; localStorage.setItem('touch-lv', LV); drawLv(); } };
 drawLv();
@@ -360,7 +364,7 @@ function render() {
     $('#bRand').disabled = $('#bStar').disabled = on.length < 2;
     return;
   }
-  $('#round').textContent = `${G.round}번 문제 · ${G.lv + 1}단계`;
+  $('#round').textContent = `${G.round}번 문제 · 카드 ${COUNT[G.lv]}장`;
   $('#nmA').textContent = '🔵 ' + name(G.a); $('#nmB').textContent = '🔴 ' + name(G.b);
   $('#scA').textContent = G.sa; $('#scB').textContent = G.sb;
   const st = s => G.lock[s] ? '❌ 땡! 잠깐 쉬어요' : G.champ === s ? '🏆 승리!' : G.win === s ? `🎉 +${POINT[G.clue]}점!` : alive(s) ? '' : '📵 연결 끊김';
