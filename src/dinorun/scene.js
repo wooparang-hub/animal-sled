@@ -92,15 +92,38 @@ const hash = n => { const s = sin(n * 127.1 + 11.7) * 43758.5453; return s - Mat
 function flyers(c, W, gy, t, s) { for (let i = 0; i < 3; i++) { const w = W + 300, x = (i * 420 + t * (34 + i * 9)) % w - 150, y = gy * (.2 + i * .1) + sin(t * .8 + i) * 16, f = sin(t * 5 + i * 2) * 15, k = .7 + i * .2; c.save(); c.translate(x, y); c.scale(k, k); c.fillStyle = s ? '#5a2566' : '#3f6f9c'; c.fill(poly(0, -3, -20, -12 - f, -52, -6 - f * 1.7, -24, 2, 0, 6)); c.fill(poly(0, -3, 16, -14 - f, 44, -10 - f * 1.7, 18, 2, 0, 6)); c.fill(poly(-14, 2, 12, -5, 34, 2, 12, 5)); c.fill(poly(12, -5, -4, -13, 17, 0)); c.restore(); } }
 const shade = (c, x, y, r) => { c.fillStyle = 'rgba(20,10,50,.28)'; c.fill(blob(x, y, r, r * .16)); };
 function tag(c, s, x, y, px, bg = 'rgba(30,18,50,.85)', fg = '#fff') { c.font = px + 'px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; const w = c.measureText(s).width + px * .8; c.fillStyle = bg; c.beginPath(); c.roundRect(x - w / 2, y - px * .7, w, px * 1.4, px * .7); c.fill(); c.lineWidth = px * .09; c.strokeStyle = 'rgba(255,255,255,.85)'; c.stroke(); c.fillStyle = fg; c.fillText(s, x, y + px * .06); }
-// 낱말 돌판: 맞는 말과 틀린 말의 모습은 똑같아요
-function slab(c, w, x, y, px) {
-  const a = w.includes('굳은 돌') ? w.replace(' 굳은 돌', '_굳은 돌').split('_') : w.replace('호박 속 ', '호박 속_').split(w.includes('호박') ? '_' : ' '); c.font = px + 'px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
-  const W = max(...a.map(s => c.measureText(s).width)) + px * .95, H = a.length * px * 1.08 + px * .5; y = min(y, -H / 2 - 5); c.save(); c.translate(x, y);
-  const u = W / 2, v = H / 2, k = px * .24, shape = (d, e) => poly(-u + k + d, -v + d, u * .3, -v + d + e, u - k * 1.4 - d, -v + d, u - d, -v + k + d, u - d - e, v * .2, u - d, v - k - d, u - k - d, v - d, -u * .2, v - d - e, -u + k * 1.3 + d, v - d, -u + d, v - k * 1.2 - d, -u + d + e, -v * .1, -u + d, -v + k + d);
-  c.save(); c.translate(0, 8); c.fillStyle = '#7b5636'; c.strokeStyle = '#3a2417'; c.lineWidth = 6; const s0 = shape(0, 2); c.stroke(s0); c.fill(s0); c.restore();
-  const s1 = shape(0, 2); c.strokeStyle = '#3a2417'; c.lineWidth = 6; c.stroke(s1); c.fillStyle = lin(c, 0, -v, 0, v, '#fffdf3', '#fbeecb', '#ecd3a0'); c.fill(s1); c.strokeStyle = 'rgba(160,115,65,.45)'; c.lineWidth = 2.5; c.stroke(shape(px * .13, 1));
-  c.strokeStyle = 'rgba(120,80,45,.5)'; c.lineWidth = 2; c.beginPath(); c.moveTo(u, -v * .5); c.lineTo(u - px * .22, -v * .3); c.lineTo(u - px * .18, -v * .05); c.moveTo(-u, v * .6); c.lineTo(-u + px * .24, v * .45); c.stroke();
-  c.fillStyle = '#2e1a10'; a.forEach((s, i) => c.fillText(s, 0, (i - (a.length - 1) / 2) * px * 1.08 + px * .05)); c.restore();
+/* 먹을 것 그림: 가운데 (0,0), 반지름 20쯤 */
+const stone = (c, f, r = 19) => { const p = poly(-r, r * .55, -r * .95, -r * .35, -r * .45, -r * .85, r * .4, -r * .9, r * .95, -r * .3, r, r * .5, r * .45, r * .85, -r * .5, r * .9); c.lineJoin = 'round'; c.lineWidth = 4; c.strokeStyle = mix(f, .6); c.stroke(p); c.fillStyle = lin(c, 0, -r, 0, r, mix(f, .35, 255), f, mix(f, .22)); c.fill(p); };
+const peb = (c, x, y, r, f) => { c.fillStyle = mix(f, .55); c.fill(blob(x, y, r + 1.6, r * .8 + 1.6)); c.fillStyle = f; c.fill(blob(x, y, r, r * .8)); c.fillStyle = 'rgba(255,255,255,.55)'; c.fill(blob(x - r * .3, y - r * .3, r * .32, r * .2)); };
+const dots = (c, n, f, r, w = 13, h = 11) => { c.fillStyle = f; const R = rng(5); for (let i = 0; i < n; i++) c.fill(blob((R() * 2 - 1) * w, (R() * 2 - 1) * h, r)); };
+const D = '#5a3420', ICON = {
+  자갈: c => { peb(c, -10, 8, 10, '#a9b3c4'); peb(c, 11, 9, 9, '#c79a78'); peb(c, 1, -6, 11, '#8f9bb0'); },
+  모래: c => { const p = new Path2D(); p.moveTo(-23, 15); p.quadraticCurveTo(-7, -18, 1, -16); p.quadraticCurveTo(10, -16, 23, 15); p.closePath(); c.lineWidth = 4; c.lineJoin = 'round'; c.strokeStyle = '#a8752a'; c.stroke(p); c.fillStyle = '#ffd36b'; c.fill(p); c.save(); c.clip(p); dots(c, 60, '#c98f35', 1.3, 20, 16); c.restore(); },
+  진흙: c => { c.fillStyle = '#4a2a18'; c.fill(blob(0, 8, 25, 13)); c.fillStyle = '#8a5434'; c.fill(blob(0, 6, 22, 10)); c.fill(blob(-6, 0, 12, 9)); c.fill(blob(8, 1, 10, 7)); c.fillStyle = 'rgba(255,255,255,.5)'; c.fill(blob(-8, -3, 5, 2, -.3)); c.fill(blob(9, 5, 4, 1.6)); },
+  지층: c => { const p = new Path2D(); p.roundRect(-23, -18, 46, 36, 5); c.lineWidth = 4; c.strokeStyle = D; c.stroke(p); c.save(); c.clip(p); ['#ffd25e', '#f08a4e', '#c9607a', '#8a5bb0', '#4f6fc0'].forEach((f, i) => { c.fillStyle = f; c.beginPath(); c.moveTo(-24, 20); for (let x = -24; x <= 24; x += 4) c.lineTo(x, -20 + i * 8 + sin(x * .13) * 3); c.lineTo(24, 20); c.fill(); }); c.restore(); },
+  화석: c => { stone(c, '#b98a62'); ammo(c, 13); },
+  이암: c => { stone(c, '#8d6b58'); c.strokeStyle = 'rgba(50,25,15,.35)'; c.lineWidth = 1.6; for (const y of [-7, 0, 7]) { c.beginPath(); c.moveTo(-14, y); c.quadraticCurveTo(0, y + 3, 14, y - 1); c.stroke(); } },
+  사암: c => { stone(c, '#f0b95a'); dots(c, 46, '#a86f28', 1.5); },
+  역암: c => { stone(c, '#a58a78'); for (const [x, y, r, f] of [[-8, -6, 6, '#d6dbe6'], [7, -7, 5, '#c9805c'], [-7, 8, 5, '#7f8ca3'], [8, 6, 6.4, '#efe0c0'], [0, 0, 3.6, '#8a5b4a']]) peb(c, x, y, r, f); },
+  삼엽충: c => { stone(c, '#b98a62'); c.strokeStyle = D; c.fillStyle = '#fff0cf'; c.lineWidth = 2; const p = blob(0, 1, 10.5, 14.5); c.fill(p); c.stroke(p); c.beginPath(); c.moveTo(-10, -5); c.quadraticCurveTo(0, -1, 10, -5); for (let y = 0; y < 13; y += 3.4) { c.moveTo(-9.6 + y * .22, y); c.lineTo(9.6 - y * .22, y); } c.moveTo(-3.4, -4); c.lineTo(-3, 14); c.moveTo(3.4, -4); c.lineTo(3, 14); c.stroke(); c.fillStyle = D; for (const x of [-5.5, 5.5]) c.fill(blob(x, -8, 1.8)); },
+  암모나이트: c => { c.save(); c.translate(1, 2); ammo(c, 21, D); c.restore(); ammo(c, 19, '#f0a94e'); },
+  '공룡 뼈': c => { c.save(); c.scale(1.12, 1.12); bonePic(c, 19, D); c.restore(); bonePic(c, 18); },
+  '공룡 발자국': c => { stone(c, '#b98a62', 20); c.fillStyle = D; c.fill(blob(0, 7, 6.5, 6)); for (const a of [-.6, 0, .6]) { c.save(); c.translate(0, 5); c.rotate(a); c.fill(poly(-3.4, -4, 0, -20, 3.4, -4)); c.restore(); } },
+  '고사리 화석': c => { stone(c, '#b98a62', 20); leafPic(c, 13, D); },
+  '물고기 화석': c => { stone(c, '#b98a62', 20); c.strokeStyle = '#fff0cf'; c.fillStyle = '#fff0cf'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(-9, 0); c.lineTo(10, 0); for (const x of [-4, 0, 4, 8]) { const h = 7 - abs(x) * .4; c.moveTo(x - 2, -h); c.lineTo(x, 0); c.lineTo(x - 2, h); } c.stroke(); c.fill(blob(-11, 0, 5, 4.4)); c.fill(poly(9, 0, 16, -7, 14, 0, 16, 7)); c.fillStyle = D; c.fill(blob(-12, -1, 1.3)); },
+};
+const EMO = Object.fromEntries(STAGES.flatMap(s => s.no.map(n => [n[0], n[1]])));
+// 그림 + 낱말 한 장. (x,y)는 가운데, px는 글씨 크기
+function token(c, w, x, y, px) {
+  const k = px / 32; c.save(); c.translate(x, y); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+  const u = 33 * k; c.fillStyle = 'rgba(40,20,60,.3)'; c.fill(blob(0, -13 * k, u + 2, u + 3)); c.fillStyle = '#fffdf3'; c.strokeStyle = '#3a2417'; c.lineWidth = 3.5; const p = blob(0, -17 * k, u); c.fill(p); c.stroke(p);
+  c.save(); c.translate(0, -17 * k); if (ICON[w]) { c.scale(k * 1.2, k * 1.2); ICON[w](c); } else { c.font = 44 * k + 'px "Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif'; c.fillStyle = '#000'; c.fillText(EMO[w] || '?', 0, 3 * k); } c.restore();
+  c.font = px + 'px ' + FONT; c.lineWidth = px * .3; c.strokeStyle = '#2b1a3d'; c.strokeText(w, 0, 27 * k); c.fillStyle = '#fff'; c.fillText(w, 0, 27 * k); c.restore();
+}
+// 무대가 시작될 때 서 있는 안내판: 무엇을 먹는지 그림으로
+function sign(c, s) {
+  const x = s * SLEN + 430, S = STAGES[s], l = S.yes.slice(0, 3); c.save(); c.translate(x, 0); c.fillStyle = '#7a4a2a'; for (const d of [-120, 106]) c.fillRect(d, -120, 14, 126);
+  const p = new Path2D(); p.roundRect(-190, -262, 380, 172, 18); c.lineJoin = 'round'; c.lineWidth = 10; c.strokeStyle = '#4a2814'; c.stroke(p); c.fillStyle = lin(c, 0, -262, 0, -90, '#e0a566', '#b87440'); c.fill(p); c.font = '34px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.lineWidth = 9; c.strokeStyle = '#4a2814'; c.strokeText('이런 걸 먹어요', 0, -232); c.fillText('이런 걸 먹어요', 0, -232); l.forEach((w, i) => token(c, w, (i - 1) * 122, -143, w.length > 4 ? 23 : 29)); c.restore();
 }
 function burst(c, x, y, u, ok) { c.globalAlpha = 1 - u; if (ok) { glow(c, x, y, 70 + u * 90, '#fff3a0', .9); c.strokeStyle = '#fff'; c.lineWidth = 8 * (1 - u); c.stroke(blob(x, y, 30 + u * 90)); } for (let i = 0; i < 10; i++) { const a = i * TAU / 10 + .3; if (ok) { c.fillStyle = i % 2 ? '#ffe14a' : '#ff9d3c'; star(c, x + cos(a) * (30 + u * 110), y + sin(a) * (22 + u * 90), 14 * (1 - u * .5)); } else { c.fillStyle = i % 2 ? '#8b7a6a' : '#5b4a52'; c.fill(blob(x + cos(a) * (20 + u * 75), y + sin(a) * (14 + u * 60), 13 * (1 - u * .6))); } } c.globalAlpha = 1; }
 function gateEnd(c, H) { for (const x of [END, END + 150]) { c.fillStyle = lin(c, x - 15, 0, x + 15, 0, '#fff0cf', '#e8c48e', '#a5744e'); c.beginPath(); c.roundRect(x - 13, -330, 26, 345, 13); c.fill(); c.fillStyle = '#fff0cf'; for (const y of [-330, 6]) for (const d of [-12, 12]) c.fill(blob(x + d, y, 15)); } for (let i = 0; i < 10; i++) for (let j = 0; j < 3; j++) { c.fillStyle = (i + j) % 2 ? '#fff' : '#2b1a3d'; c.fillRect(END - 6 + i * 16.2, -318 + j * 16, 16.4, 16); } tag(c, '결승선', END + 75, -372, 44, '#e5383b'); }

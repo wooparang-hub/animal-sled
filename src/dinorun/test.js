@@ -1,6 +1,7 @@
 // 규칙 시험: node test.js
 const assert = require('assert'), R = require('./rules.js');
 for (const S of R.STAGES) { const no = S.no.map(n => n[0]); assert(!S.yes.some(w => no.includes(w)), S.n + ': 같은 말이 양쪽에 있어요'); }
+{ const src = require('fs').readFileSync(__dirname + '/scene.js', 'utf8'); for (const S of R.STAGES) for (const w of S.yes) assert(new RegExp(`['\\s]${w}'?: c =>`).test(src), w + ': 그림이 없어요'); for (const S of R.STAGES) for (const n of S.no) assert.equal(n.length, 3, n[0]); }
 const time = [];
 for (const len of [R.SHORT, R.LONG]) { R.setLen(len);
 for (let seed = 1; seed <= 40; seed++) {
