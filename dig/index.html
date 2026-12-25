@@ -65,7 +65,7 @@
 .shelf{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
 @media(max-width:800px){.shelf{grid-template-columns:repeat(2,1fr)}}
 .fr{background:#b08156;border:6px solid var(--ink);border-radius:14px;text-align:center;overflow:hidden}
-.fr .fos{position:static;width:100%;height:min(19vh,170px);padding:12px;display:block}
+.fr .fos{width:100%;height:min(19vh,170px);object-fit:cover;display:block}
 .fr p{background:#fff;border-top:4px solid var(--ink);font-size:clamp(20px,1.9vw,27px);line-height:1.2;padding:4px 2px 6px}
 .endt{display:flex;align-items:flex-end;gap:20px;margin-bottom:12px}.endt h1{font-size:clamp(44px,5vw,74px);line-height:1.1}
 .solo{justify-self:start;margin-bottom:12px}
@@ -145,7 +145,7 @@ function newGame(){
 }
 function round(){
  const r=D.log.length,f=D.list[r],a=rnd(2)*2-1;
- D.s={phase:'count',rid:Date.now()+'-'+rnd(1e6),r,f,rot:a*(8+rnd([0,14,26,40][F[f].lv])),x:44+rnd(13),y:46+rnd(9),words:mix([F[f].n,...F[f].s]),got:[]};
+ D.s={phase:'count',rid:Date.now()+'-'+rnd(1e6),r,f,rot:a*(8+rnd(12)),x:44+rnd(13),y:46+rnd(9),words:mix([F[f].n,...F[f].s]),got:[]};
  go();
 }
 function go(){   // 지금 판 시작 (새로고침했을 때도 여기서 다시)

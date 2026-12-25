@@ -3,8 +3,8 @@
 .wave{position:absolute;left:0;bottom:calc(100% - 3px);width:100%;height:20px;display:block;pointer-events:none}
 .pit{position:relative;border:6px solid var(--ink);border-radius:26px;overflow:hidden;background:#b08156;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .pit>*{position:absolute;inset:0;width:100%;height:100%}
-.rock{background:radial-gradient(#94683f 14%,transparent 16%) 0 0/46px 46px,radial-gradient(#c4966b 12%,transparent 14%) 23px 23px/46px 46px}
-.fos{position:absolute;width:var(--f);height:var(--f);overflow:visible}
+.rock{background:url(img/rock.jpg) center/cover}
+.rock .fos{position:absolute;width:var(--f);height:var(--f);-webkit-mask:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent),linear-gradient(transparent,#000 7%,#000 93%,transparent);-webkit-mask-composite:source-in;mask:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent),linear-gradient(transparent,#000 7%,#000 93%,transparent);mask-composite:intersect}
 .dirt,.bits{pointer-events:none}
 .dirt{transition:opacity .6s}
 .open .dirt{opacity:0}
