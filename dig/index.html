@@ -138,14 +138,14 @@ NET.join(room,true);
 
 // ---------- 한 판 ----------
 let t1,t2,t3,until=0;
-const pit=new Pit($('pit'));
+const pit=new Pit($('pit'));pit.soft=true;
 function newGame(){
  const lv=n=>mix(F.map((f,i)=>i).filter(i=>F[i].lv===n));
  D.list=[...lv(1).slice(0,3),...lv(2).slice(0,3),...lv(3).slice(0,4)];D.log=[];round();
 }
 function round(){
  const r=D.log.length,f=D.list[r],a=rnd(2)*2-1;
- D.s={phase:'count',rid:Date.now()+'-'+rnd(1e6),r,f,lv:F[f].lv,rot:a*(8+rnd([0,14,26,40][F[f].lv])),x:44+rnd(13),y:46+rnd(9),words:mix([F[f].n,...F[f].s]),got:[]};
+ D.s={phase:'count',rid:Date.now()+'-'+rnd(1e6),r,f,rot:a*(8+rnd([0,14,26,40][F[f].lv])),x:44+rnd(13),y:46+rnd(9),words:mix([F[f].n,...F[f].s]),got:[]};
  go();
 }
 function go(){   // 지금 판 시작 (새로고침했을 때도 여기서 다시)

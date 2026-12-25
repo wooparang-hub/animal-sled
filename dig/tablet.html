@@ -52,7 +52,7 @@ main{height:100vh;height:100dvh;padding:10px max(2vw,12px) 16px;display:flex;fle
 <script>
 {
 const $=id=>document.getElementById(id),room=new URLSearchParams(location.search).get('room');
-const OPEN=12,MUD=3000;   // 12%는 파야 낱말을 누를 수 있어요 (처음부터 찍기 막기)
+const OPEN=8,MUD=3000;   // 8%는 파야 낱말을 누를 수 있어요 (처음부터 찍기 막기)
 const store=NET.mode==='local'?sessionStorage:localStorage,ID='dig-me-'+room;
 let me={};try{me=JSON.parse(store.getItem(ID))||{}}catch(e){}
 const sid=me.sid||Math.random().toString(36).slice(2);
@@ -83,7 +83,7 @@ function render(){
  }
  const show=s.phase==='show',k=s.got.indexOf(g),can=s.phase==='dig'&&!L.ok&&!L.mud&&pit.pct>=OPEN;
  $('words').hidden=$('tip').hidden=show||L.ok;$('res').hidden=!(show||L.ok);
- $('tip').textContent=s.phase==='count'?`${s.r+1}번째 화석! 준비…`:pit.pct<OPEN?'다 같이 문질러 흙을 털어요!':'알겠으면 낱말을 먼저 눌러요!';
+ $('tip').textContent=s.phase==='count'?`${s.r+1}번째 화석! 준비…`:pit.pct<OPEN?(s.r<3?'다 같이 문질러 흙을 털어요!':s.r<7?'흙이 단단해졌어요! 더 문질러요!':'흙이 뻑뻑해요! 힘껏 문질러요!'):'알겠으면 낱말을 먼저 눌러요!';
  [...$('words').children].forEach(b=>{b.disabled=!can||L.no.includes(b.textContent);b.classList.toggle('no',L.no.includes(b.textContent))});
  if(show||L.ok){
   pit.open();$('res').className='res'+(k===0?' first':k>0?' ok':'');

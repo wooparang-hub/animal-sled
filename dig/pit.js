@@ -6,7 +6,7 @@ class Pit{
   [this.rock,this.cv,this.bc]=el.children;this.c=this.cv.getContext('2d');this.b=this.bc.getContext('2d');this.ps=[];this.rem=new Float32Array(GN*GN).fill(1);
   new ResizeObserver(()=>this.size()).observe(el);
  }
- // q: {f 화석, rot, x, y 위치(%), lv 어려움}
+ // q: {f 화석, rot, x, y 위치(%), r 몇 번째 판(0부터)}
  set(q){
   this.q=q;this.rem.fill(1);this.ps=[];this.el.classList.remove('open');
   this.rock.innerHTML=fossil(q.f,`left:${q.x}%;top:${q.y}%;transform:translate(-50%,-50%) rotate(${q.rot}deg)`);this.size();
@@ -26,11 +26,11 @@ class Pit{
   col.forEach((k,i)=>{const y=h*i/4,a=h*.02,o=R()*6;c.fillStyle=k;c.beginPath();c.moveTo(-9,h+9);
    for(let x=-9;x<=w+12;x+=12)c.lineTo(x,i?y+Math.sin(x/w*7+o)*a+Math.sin(x/w*15+o)*a*.5:-9);c.lineTo(w+9,h+9);c.closePath();c.fill();if(i)c.stroke();
    c.fillStyle=dk[i];for(let n=0;n<26;n++){c.beginPath();c.arc(R()*w,y+h*(.05+R()*.17),this.m*(.004+R()*.007),0,7);c.fill()}
-   for(let n=0;n<4;n++){c.fillStyle='#e9e2d6';c.beginPath();c.ellipse(R()*w,y+h*(.07+R()*.12),this.m*(.018+R()*.016),this.m*(.013+R()*.01),R()*3,0,7);c.fill();c.lineWidth=3;c.stroke();c.lineWidth=4}});
+   for(let n=0;n<3+q.r*.7;n++){c.fillStyle='#e9e2d6';c.beginPath();c.ellipse(R()*w,y+h*(.07+R()*.12),this.m*(.018+R()*.016),this.m*(.013+R()*.01),R()*3,0,7);c.fill();c.lineWidth=3;c.stroke();c.lineWidth=4}});
  }
- // x, y는 화면 비율(0~1). 뒤로 갈수록 붓이 작아지고 흙이 단단해요
+ // x, y는 화면 비율(0~1). 판이 갈수록 흙이 뻑뻑해져요: 첫 판은 한 번 쓱, 마지막 판은 네다섯 번 (soft는 TV 힌트용)
  dig(x,y,k=1){
-  const lv=this.q.lv,r=this.m*[0,.1,.088,.076][lv]*k,a=[0,.16,.13,.1][lv],{c,w,h}=this,X=x*w,Y=y*h,g=c.createRadialGradient(X,Y,r*.55,X,Y,r);
+  const u=Math.min(1,this.q.r/9),r=this.m*(.1-.022*u)*k,a=this.soft?.12:.17*(.055/.17)**u,{c,w,h}=this,X=x*w,Y=y*h,g=c.createRadialGradient(X,Y,r*.55,X,Y,r);
   g.addColorStop(0,`rgba(0,0,0,${a})`);g.addColorStop(1,'rgba(0,0,0,0)');c.globalCompositeOperation='destination-out';c.fillStyle=g;c.fillRect(X-r,Y-r,r*2,r*2);
   for(let j=0;j<GN;j++)for(let i=0;i<GN;i++){const d=Math.hypot((i+.5)/GN*w-X,(j+.5)/GN*h-Y);if(d<r*.85)this.rem[j*GN+i]*=1-a}
   if(this.ps.length<70&&Math.random()<.5&&!matchMedia('(prefers-reduced-motion:reduce)').matches){this.ps.push({x:X,y:Y,u:(Math.random()-.5)*7,v:-2-Math.random()*5,r:this.m*(.006+Math.random()*.012),t:0,c:['#ffd55e','#ffa861','#f29179','#c3a5ec'][Math.min(3,y*4|0)]});if(!this.on){this.on=true;requestAnimationFrame(()=>this.fly())}}
