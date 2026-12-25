@@ -43,6 +43,6 @@ class Pit{
   this.ps=this.ps.filter(p=>{p.x+=p.u;p.y+=p.v;p.v+=.5;if(++p.t>40)return false;b.fillStyle=p.c;b.beginPath();b.arc(p.x,p.y,p.r,0,7);b.fill();b.stroke();return true});
   if(this.ps.length)requestAnimationFrame(()=>this.fly());else this.on=false;
  }
- get pct(){return Math.round(this.rem.reduce((n,r)=>n+(r<.35),0)/this.rem.length*100)}
+ get pct(){return Math.round(this.rem.reduce((n,r)=>n+1-r,0)/this.rem.length*100)}   // 반쯤 털린 흙도 그만큼 쳐 줘요
  open(){this.el.classList.add('open')}
 }
