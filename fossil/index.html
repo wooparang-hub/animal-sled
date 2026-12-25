@@ -23,6 +23,7 @@
 /* 설정: 지층을 눌러서 골라요 */
 .top{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;padding-top:10px}
 .top h1{font-size:clamp(44px,6vw,88px);line-height:1.05;padding-bottom:22px}
+.top span{flex:none}
 .top .art{margin-bottom:6px;width:clamp(100px,11vw,170px);height:auto}
 .ground{position:relative;background:var(--grass);padding:0 0 18px}
 .ground .wrap{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
@@ -44,9 +45,10 @@
 .eg{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .eg>b{font-size:26px;white-space:nowrap}
 .eg div{display:flex;align-items:center}
-.eg button{width:46px;height:46px;border-radius:14px;font-size:28px;line-height:1;padding:0}
+.eg button{flex:none;width:46px;height:46px;border-radius:14px;font-size:28px;line-height:1;padding:0}
 .eg span{font-size:28px;min-width:2.3em;text-align:center}
 @media(max-width:900px){.cols{grid-template-columns:1fr}.each{grid-template-columns:repeat(2,1fr)}.layer .art:nth-of-type(n+2){display:none}}
+@media(max-width:600px){.each{grid-template-columns:1fr}.layer .nm{font-size:27px;white-space:nowrap}.layer .wrap{gap:12px}.top h1{font-size:40px}.top .art{width:92px}}
 /* 대기실·점수판·시상식 */
 .sheet{flex:1;padding-top:14px;padding-bottom:6px}
 .bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
