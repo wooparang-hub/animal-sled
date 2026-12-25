@@ -64,7 +64,7 @@ function tv(){
  const stage=(...k)=>$('#stage').replaceChildren(...k),card=(...k)=>mkel('div',{className:'card'},...k);
  $('#go').onclick=how;
  function how(){L=sel.map(i=>I.get(i)).filter(p=>p&&here(p));if(!L.length)return auto();initAudio();setLen(len);L.forEach(reset);ros();setPhase('how');[0,1,2].forEach(j=>setTimeout(()=>layers(j,min(1.1,cv.width/1500)),200+j*250));const v=[0,1,2].map(()=>mkel('canvas')),f=L.map(()=>mkel('canvas'));
-  stage(H('h1','이번 선수!'),mkel('div',{id:'crew'},...L.map((p,i)=>{const e=mkel('div',{},f[i],H('b',p.name));e.style.setProperty('--c',TC[i]);return e})),mkel('div',{id:'how'},card(v[0],'톡 점프, 톡톡 높이 점프'),card(v[1],'맞는 말은 꾸러미에 쏙! 빨라져요'),card(v[2],'엉뚱한 말은 퉤! 넘어져요')),B('출발',start));
+  stage(H('h1','이번 선수!'),mkel('div',{id:'crew'},...L.map((p,i)=>{const e=mkel('div',{},f[i],H('b',p.name));e.style.setProperty('--c',TC[i]);return e})),mkel('div',{id:'how'},card(v[0],'톡 점프! 톡톡 빨리 두 번은 더 높이!'),card(v[1],'맞는 말은 꾸러미에 쏙! 빨라져요'),card(v[2],'엉뚱한 말은 퉤! 넘어져요')),B('출발',start));
   requestAnimationFrame(()=>{f.forEach((x,i)=>pic(x,L[i].k,L[i].d,{run:1}));pic(v[0],'rex',{hat:'cap'},{air:1});pic(v[1],'trike',{bag:'gold'},{air:1,mouth:1,bag:22});pic(v[2],'ankylo',{},{hurt:1},1)})}
  function start(){seed=Math.random()*1e9|0;C=makeCourse(seed);fin=firstT=acc=endT=view=0;fx=[];cd=-1;cam=-300;span=1500;L.forEach(reset);L.forEach(p=>p.ran++);t0=now()+4000;setPhase('race');board()}
  function end(){if(phase!='race')return;const r=rank();r.forEach((p,i)=>p.best=p.best?min(p.best,i+1):i+1);setPhase('end');sfx.win();const top=r.slice(0,3),v=top.map(()=>mkel('canvas')),king=[...r].sort((a,b)=>b.words.length-a.words.length)[0],sk=mkel('canvas');
@@ -156,7 +156,7 @@ function phone(){
  loop(dt=>{T+=dt;mouth-=dt;if(say>0&&(say-=dt)<=0)$('#say').textContent='';
   if(st.s=='join'){pic($('#pv'),k,d,{run:1,bag:3},T*.7);return}
   const race=st.s=='race',on=!race||now()>=t0;
-  if(race&&!on){const n=Math.ceil((t0-now())/1000);if(n!=cd){cd=n;if(n<4)sfx.beep();shout(n>3?'준비!':String(n),2)}}else if(race&&cd){if(cd<9){sfx.go();shout('달려!',.8)}cd=0}
+  if(race&&!on){const n=Math.ceil((t0-now())/1000);if(n!=cd){cd=n;if(n<4)sfx.beep();shout(n>3?'톡 점프! 톡톡 더 높이!':String(n),2)}}else if(race&&cd){if(cd<9){sfx.go();shout('달려!',.8)}cd=0}
   if(on&&!r.done){acc+=dt;while(acc>=DT){acc-=DT;step(r,C,eaten)}if(!race&&r.x>4000){r=Object.assign(runner(200),{v:r.v,y:r.y,vy:r.vy,n:r.n})}}
   if(race){const s=stageOf(r.x);if(s!=lastS){if(lastS>=0)sfx.fall();if(s||on){lastS=s;shout(STAGES[s].n,1.6)}hud()}
    if(on&&(sendT+=dt)>.1&&!(r.done&&st.fin)){sendT=0;net.send({t:'p',x:r.x,y:r.y,v:r.done?0:r.v,h:r.trip>0?1:0})}}

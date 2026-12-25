@@ -16,7 +16,7 @@ let GATES, SLEN, END;
 const setLen = n => { GATES = n === LONG ? LONG : SHORT; SLEN = LEAD + GATES * GAP + 300; END = SLEN * STAGES.length; };
 setLen(SHORT);
 const LEVEL = [35, 175, 300];                       // 낱말 높이: 바닥, 한 번 점프, 두 번 점프
-const V = { run: 300, fast: 420, slow: 90, boost: 1.3, trip: .85, jump: 755, jump2: 640, g: 1900 };
+const V = { run: 300, fast: 420, slow: 90, boost: 1.3, trip: .85, jump: 755, top: 272, g: 1900 };
 const DT = 1 / 120;
 
 const rng = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -41,7 +41,8 @@ const press = r => { r.buf = .13; };
 function step(r, C, eat) {
   if (r.done) return;
   r.buf -= DT; r.boost -= DT; r.trip -= DT;
-  if (r.buf > 0 && r.n < 2 && r.trip <= 0) { r.vy = r.n ? V.jump2 : V.jump; r.n++; r.buf = 0; }
+  if (r.buf > 0 && r.n < 2 && r.trip <= 0) { r.vy = r.n ? Math.sqrt(2 * V.g * Math.max(40, V.top - r.y)) : V.jump;   // 두 번째는 언제 눌러도 같은 높이까지
+    r.n++; r.buf = 0; }
   if (r.y > 0 || r.vy > 0) { r.vy -= V.g * DT; r.y += r.vy * DT; if (r.y <= 0) { r.y = r.vy = r.n = 0; } else if (!r.n) r.n = 1; }
   const want = r.trip > 0 ? V.slow : r.boost > 0 ? V.fast : V.run;
   r.v += (want - r.v) * Math.min(1, DT * (r.trip > 0 ? 14 : 5));
