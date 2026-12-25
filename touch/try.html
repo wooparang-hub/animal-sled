@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>터치 게임 · 혼자 해 보기</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#3b2a1d;font-family:Jua,'Malgun Gothic',sans-serif;color:#fff}
+body{display:flex;gap:1.5vw;padding:1.5vw;align-items:center;justify-content:center}
+figure{margin:0;display:flex;flex-direction:column;gap:6px;min-width:0}
+figcaption{text-align:center;font-size:17px}
+iframe{border:0;display:block;background:#fff;border-radius:14px;width:100%}
+#tv{flex:1;max-width:150vh}
+#tv iframe{aspect-ratio:16/9}
+#ph{flex:none;width:min(25vw,46vh)}
+#ph iframe{height:min(50vw,90vh);border:8px solid #111;border-radius:26px}
+/* 폰으로 열었을 때: 위는 TV, 아래는 폰 */
+@media (orientation:portrait){body{flex-direction:column;justify-content:flex-start;gap:8px;padding:8px}figcaption{font-size:14px}#tv{flex:none;width:100%}#ph{flex:1;width:100%;min-height:0}#ph iframe{flex:1;height:auto;min-height:0;border-width:4px;border-radius:16px}}
+</style>
+</head>
+<body>
+<figure id="tv"><figcaption>📺 TV 화면</figcaption><iframe title="TV 화면"></iframe></figure>
+<figure id="ph"><figcaption>📱 내 폰 (여기서 카드를 콕!)</figcaption><iframe title="내 폰"></iframe></figure>
+<script>
+// 혼자 해 보기: TV와 폰을 한 화면에 띄우고 도우미와 결투해요 (폰·인터넷 연결 없이)
+const room = 'try' + Math.random().toString(36).slice(2, 10), [tv, ph] = document.querySelectorAll('iframe');
+tv.src = 'index.html?local&try=' + room;
+ph.src = 'phone.html?local&name=' + encodeURIComponent('선생님') + '&room=' + room;
+</script>
+</body>
+</html>

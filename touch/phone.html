@@ -47,8 +47,8 @@ main[hidden],#game[hidden]{display:none}
 #grid button{border:.5vmin solid #eadfcb;border-radius:2.2vmin;background:#fff;color:var(--ink);padding:.6vmin 0 1vmin;display:flex;flex-direction:column;align-items:center;min-width:0;min-height:0;touch-action:none}
 #grid button i{flex:1;min-height:0;max-width:100%;aspect-ratio:1;background-repeat:no-repeat;pointer-events:none}
 #grid button span{font-size:3.5vmin;line-height:1.05;pointer-events:none;word-break:keep-all}
-#clue{grid-column:1/-1;grid-row:3;border-radius:2.6vmin;background:#3b2a1d;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1vmin;text-align:center;padding:1vmin 3vmin;word-break:keep-all;font-size:6vmin;line-height:1.2;min-height:0}
-#clue b{font-weight:400;font-size:4.2vmin;background:var(--sun);color:var(--ink);border-radius:99px;padding:.2vmin 3vmin}
+#clue{grid-column:1/-1;grid-row:3;border-radius:2.6vmin;background:#3b2a1d;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1vmin;text-align:center;padding:1vmin 3vmin;word-break:keep-all;font-size:min(6vmin,3.3vh);line-height:1.2;min-height:0}
+#clue b{font-weight:400;font-size:min(4.2vmin,2.4vh);background:var(--sun);color:var(--ink);border-radius:99px;padding:.2vmin 3vmin}
 #clue.big{font-size:18vmin}
 /* 가로로 들면(태블릿): TV처럼 단서를 카드가 빙 둘러싸요 */
 @media (orientation:landscape){body{padding:1.5vmin 2vmin;gap:1.2vmin}#top{display:none}#game{gap:1.2vmin}#info{flex-direction:row;justify-content:center;align-items:center}.score,.score .n{font-size:5vmin}.msg{font-size:5vmin}
@@ -171,6 +171,8 @@ document.addEventListener('pointerdown', wake);
 if (!room) {
   $('#main').innerHTML = wait('🙈', 'QR 코드를 다시 찍어 주세요', 'TV 화면의 QR 코드를 찍으면 들어올 수 있어요');
 } else {
+  const nm = new URLSearchParams(location.search).get('name');   // 혼자 해 보기에서는 이름을 안 물어봐요
+  if (nm) my.name = nm.slice(0, 6);
   render();
   NET.onError = () => { $('#conn').textContent = '⚠️ 연결이 안 돼요'; };
   NET.on(`rooms/${room}/s`, v => {

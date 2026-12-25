@@ -20,6 +20,8 @@ header{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;gap:1
 .pill{font-size:1.5vw;background:rgba(255,255,255,.9);border-radius:99px;padding:.25vw 1.1vw;box-shadow:0 .25vw 0 rgba(0,0,0,.12)}
 #conn{font-size:1.1vw;color:#fff;text-shadow:0 0 .3vw rgba(0,0,0,.5)}
 .ctrls{margin-left:auto;display:flex;gap:.6vw}
+.ctrls button[hidden]{display:none}
+#bTry{background:var(--sun)!important}
 .ctrls button{font-size:1.3vw;background:rgba(255,255,255,.9);color:var(--ink);border:0;border-radius:.7vw;padding:.45vw 1.1vw;box-shadow:0 .25vw 0 rgba(0,0,0,.12)}
 section[hidden],aside[hidden],#after[hidden],#round[hidden]{display:none!important}
 /* 대기실 */
@@ -106,6 +108,7 @@ section[hidden],aside[hidden],#after[hidden],#round[hidden]{display:none!importa
   <span id="conn"></span>
   <div class="ctrls">
     <div class="lv" id="lvChips" title="다음 판부터 바뀌어요"></div>
+    <button id="bTry" title="폰 없이 선생님 혼자 도우미와 해 봐요">🧑‍🏫 혼자 해 보기</button>
     <button id="bBot" title="폰 없이 연습할 도우미를 넣어요">🤖 도우미 +2</button>
     <button id="bBack" hidden>⏹ 결투 그만</button>
   </div>
@@ -158,7 +161,8 @@ const alive = s => kids[s] && (s.startsWith('bot-') || Date.now() - kids[s].seen
 const name = s => (kids[s] && kids[s].name) || '?';
 
 // ---------- 연결 ----------
-let room = localStorage.getItem('touch-room');
+const TRY = new URLSearchParams(location.search).get('try');   // 혼자 해 보기(try.html)에서 열었을 때
+let room = TRY || localStorage.getItem('touch-room');
 if (!room || room.length < 6) { room = String(100000 + Math.floor(Math.random() * 900000)); localStorage.setItem('touch-room', room); }
 const ROOM = 'rooms/' + room;
 NET.on(ROOM + '/k', all => {
@@ -294,6 +298,21 @@ $('#bBot').onclick = () => {
   for (let i = 0; i < 2; i++) { const s = 'bot-' + (++botNo); kids[s] = { name: BOT_NAMES[(botNo - 1) % BOT_NAMES.length], pick: { k: 0 }, seen: Date.now() }; }
   publish(); render();
 };
+$('#bTry').onclick = () => { location.href = 'try.html'; };
+if (TRY) {   // 폰이 들어오면 저절로 도우미와 결투 시작, TV의 카드를 눌러도 돼요
+  $('#bTry').hidden = true; $('#bBot').click(); $('#bBot').click();
+  const me = () => Object.keys(kids).find(s => !s.startsWith('bot-'));
+  const wait = setInterval(() => { if (!me()) return; clearInterval(wait); sel = [me(), 'bot-1']; startDuel(); }, 300);
+  $('#bNew').textContent = '🔄 한 번 더';
+  $('#bNew').onclick = () => { sel = [me(), 'bot-1']; startDuel(); };
+  $('#board').addEventListener('click', e => {
+    const i = [...document.querySelectorAll('.cell')].indexOf(e.target.closest('.cell')), s = me();
+    if (i < 0 || !s || G.ph !== 'play') return;
+    const old = seenK[s], pick = kids[s].pick;
+    kids[s].pick = { id: G.id, k: 'tv' + Date.now(), i }; guess(s); checkPick(s);
+    kids[s].pick = pick; seenK[s] = old;   // 폰이 예전에 누른 것을 다시 세지 않게
+  });
+}
 function botsPlay() {
   const id = G.id;
   for (const s in kids) {
@@ -333,7 +352,7 @@ function render() {
     sel = sel.filter(alive);
     $('#kidsN').textContent = `${on.length}명`;
     $('#kidList').innerHTML = on.map(s => `<button class="kid ${sel[0] === s ? 'a' : sel[1] === s ? 'b' : ''}" data-s="${s}">${esc(name(s))}${S[s] ? `<small>⭐${S[s]}</small>` : ''}${W[s] ? `<small>🏆${W[s]}</small>` : ''}</button>`).join('')
-      || '<p class="tip" style="font-size:1.5vw">폰으로 QR을 찍으면 여기에 이름이 나와요 · 폰이 없으면 오른쪽 위 🤖 도우미 +2</p>';
+      || '<p class="tip" style="font-size:1.5vw">폰으로 QR을 찍으면 여기에 이름이 나와요 · 폰이 없으면 오른쪽 위 🧑‍🏫 혼자 해 보기</p>';
     $('#slotA').textContent = sel[0] ? name(sel[0]) : '파랑 선수'; $('#slotA').className = 'slot' + (sel[0] ? ' a' : '');
     $('#slotB').textContent = sel[1] ? name(sel[1]) : '빨강 선수'; $('#slotB').className = 'slot' + (sel[1] ? ' b' : '');
     $('#bStart').disabled = sel.length < 2;
