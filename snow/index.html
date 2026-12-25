@@ -545,7 +545,7 @@ const TIMES = [60, 120, 180, 300];
 function startHost() {
   show('host'); initAudio(); getSong().preload = 'auto';
   const code = String(Math.floor(1000 + Math.random() * 9000));
-  H = {players:new Map(), byConn:new Map(), order:0, phase:'lobby', timers:[], t:0, fx:[], balls:[], botN:0, code, time:180, left:0, score:{r:0, b:0}};
+  H = {players:new Map(), byConn:new Map(), order:0, phase:'lobby', timers:[], t:0, fx:[], balls:[], botN:0, code, time:180, left:0, score:{r:0, b:0}, shake:0, flash:0, flakes:[]};
   $('#bigCode').textContent = code; $('#codeTag').textContent = code;
   const url = location.href.split('#')[0].split('?')[0] + '?room=' + code + (LOCAL ? '&local' : '');
   $('#urlTxt').textContent = url;
@@ -648,10 +648,11 @@ function comeBack(tm) {
   sfxBack(); floatText(q, '다시 들어왔다!', TEAM[tm].col); sync(q);
 }
 function hitPlayer(q, by) {
-  q.hitT = H.t; sfxHit(); poof(q.x, q.y, 10);
+  q.hitT = H.t; sfxHit(); poof(q.x, q.y, 18); ring(q.x, q.y, '#fff', 1); H.shake = Math.max(H.shake, 5);
   if (H.phase !== 'play') { floatText(q, '퍽!', '#fff'); return; }
   q.hp--; q.got++; by.hits++; H.score[by.team]++; floatText(q, '퍽!', TEAM[by.team].col);
-  if (q.hp <= 0) { q.snow = H.t + OUT_T; q.outs++; q.ix = q.iy = 0; q.pend = 0; sfxSnowman(); floatText(q, '꽁꽁!', '#7fd3ff'); }
+  if (q.hp <= 0) { q.snow = H.t + OUT_T; q.outs++; q.ix = q.iy = 0; q.pend = 0; sfxSnowman(); floatText(q, '꽁꽁!', '#7fd3ff');
+    H.shake = 12; H.flash = .35; ring(q.x, q.y, '#7fd3ff', 1.8); for (let i = 0; i < 10; i++) H.fx.push({txt:'❄', color:'#bfe8ff', gx:q.x, gy:q.y, x:rnd(-30, 30), y:rnd(20, 60), vx:rnd(-160, 160), vy:rnd(-200, -60), life:.9, max:.9, size:rnd(18, 30), low:1}); }
   renderScore(); sync(q); sync(by);
 }
 function send(p, m) { if (p.conn) H.net.send(p.conn, m); }
@@ -736,6 +737,7 @@ const px = (L, x, y) => [L.ox + x * L.k, L.oy + y * L.k];
 function benchPos(p) { const outs = teamOf(p.team).filter(q => q.out).sort((a, b) => a.outAt - b.outAt), i = Math.max(0, outs.indexOf(p)), per = 7, row = i % per, col = Math.floor(i / per) % 3;
   const bx = SIDE * (.72 - col * .3) + .1, by = 2.3 + row * (FH - 2.4) / per + (col % 2) * .7; return [p.team === 'r' ? -bx : FW + bx, by]; }
 function floatText(p, txt, color) { H.fx.push({txt, color, gx:p.x, gy:p.y, x:0, y:0, vy:-60, life:1.2, max:1.2, size:36}); }
+function ring(x, y, col, big) { H.fx.push({ring:1, col2:col, gx:x, gy:y, x:0, y:0, life:.45, max:.45, size:big}); }
 function poof(x, y, n) { for (let i = 0; i < n; i++) H.fx.push({puff:1, gx:x, gy:y, x:rnd(-14, 14), y:rnd(-50, -20), vx:rnd(-70, 70), vy:rnd(-90, -20), life:.5, max:.5, size:rnd(4, 8)}); }
 function confetti() { if (!H) return; const cols = H.winTeam ? [TEAM[H.winTeam].col, '#ffd84d', '#fff'] : ['#ff5a4e', '#3d7be0', '#ffd84d', '#fff'];
   H.fx.push({col:pickR(cols), sx:rnd(0, H.W), sy:-10, vx:rnd(-40, 40), vy:rnd(70, 170), life:4.5, max:4.5, r:rnd(0, 6), vr:rnd(-6, 6), size:rnd(7, 13)}); }
@@ -807,6 +809,12 @@ function update(dt) {
       if (Math.hypot(q.x - b.x, q.y - b.y) < HIT_R) { hitPlayer(q, b.from); return false; } }
     return true;
   });
+  H.shake *= Math.pow(.002, dt); if (H.shake < .3) H.shake = 0; H.flash = Math.max(0, H.flash - dt);
+  // 하늘에서 내리는 눈
+  while (H.flakes.length < 90) H.flakes.push({x:rnd(0, H.W), y:rnd(-H.Hh, 0), r:rnd(1.5, 4.5), v:rnd(25, 70), ph:rnd(0, 6)});
+  for (const fl of H.flakes) { fl.y += fl.v * dt; fl.x += Math.sin(H.t * 1.3 + fl.ph) * 18 * dt; if (fl.y > H.Hh + 6) { fl.y = -6; fl.x = rnd(0, H.W); } }
+  // 걸을 때 발밑에 눈가루
+  for (const p of on) if (p.moving && Math.random() < dt * 7) H.fx.push({puff:1, gx:p.x, gy:p.y, x:rnd(-6, 6), y:0, vx:rnd(-25, 25), vy:rnd(-25, -5), life:.35, max:.35, size:rnd(2.5, 4.5)});
   H.fx = H.fx.filter(f => { f.life -= dt; if (f.vx) f.x += f.vx * dt; f.y += (f.vy || 0) * dt; if (f.col) { f.sx += f.vx * dt; f.sy += f.vy * dt; f.r += f.vr * dt; } return f.life > 0; });
 }
 function botThink(p, dt) {
@@ -825,6 +833,7 @@ function botThink(p, dt) {
 function draw() {
   const c = H.c, L = lay(), W = H.W, Hh = H.Hh, s = L.s, ph = H.phase, k = L.k;
   c.fillStyle = '#d9e6f0'; c.fillRect(0, 0, W, Hh);
+  c.save(); if (H.shake) c.translate(rnd(-1, 1) * H.shake, rnd(-1, 1) * H.shake);   // 맞으면 화면이 흔들려요
   const [x0, y0] = px(L, 0, 0), fw = FW * k, fh = FH * k;
   c.fillStyle = '#eef5fb'; c.beginPath(); c.roundRect(x0 - 10, y0 - 10, fw + 20, fh + 20, 28); c.fill();
   c.fillStyle = 'rgba(255,90,78,.07)'; c.fillRect(x0, y0, fw / 2, fh); c.fillStyle = 'rgba(61,123,224,.07)'; c.fillRect(x0 + fw / 2, y0, fw / 2, fh);
@@ -889,15 +898,20 @@ function draw() {
     }});
   }
   for (const bl of H.balls) { const [x, y] = px(L, bl.x, bl.y), z = (Math.sin(Math.min(1, bl.d / RANGE) * Math.PI) * .6 + 1.2) * k;
-    items.push({y, f:() => { el(c, x, y, s * .22, s * .09, 'rgba(60,90,120,.22)'); el(c, x, y - z, s * .26, s * .26, '#fff'); c.strokeStyle = '#9cb8cf'; c.lineWidth = 2; c.stroke(); }}); }
+    items.push({y, f:() => { el(c, x, y, s * .22, s * .09, 'rgba(60,90,120,.22)');
+      for (let i = 3; i >= 1; i--) { const b = Math.max(0, bl.d - i * .25), tz = (Math.sin(Math.min(1, b / RANGE) * Math.PI) * .6 + 1.2) * k; el(c, x - bl.dx * i * .25 * k, y - bl.dy * i * .25 * k - tz, s * .26 * (1 - i * .22), s * .26 * (1 - i * .22), `rgba(255,255,255,${.55 - i * .15})`); } el(c, x, y - z, s * .26, s * .26, '#fff'); c.strokeStyle = '#9cb8cf'; c.lineWidth = 2; c.stroke(); }}); }
   items.sort((a, b2) => a.y - b2.y).forEach(i => i.f());
   if (ph === 'lobby' && !H.players.size) { c.font = '28px Jua'; c.textAlign = 'center'; c.fillStyle = INK; c.fillText('친구들을 기다리는 중…', x0 + fw / 2, y0 + fh / 2); }
   for (const f of H.fx) { c.globalAlpha = clamp(f.life / f.max * 2, 0, 1);
     if (f.col) { c.save(); c.translate(f.sx, f.sy); c.rotate(f.r); c.fillStyle = f.col; c.fillRect(-f.size / 2, -f.size / 4, f.size, f.size / 2); c.restore(); continue; }
     const [gx, gy] = px(L, f.gx, f.gy);
     if (f.puff) { el(c, gx + f.x, gy + f.y, f.size, f.size, '#fff'); continue; }
+    if (f.ring) { const g = 1 - f.life / f.max, r = (.3 + g * 1.1) * k * f.size; c.strokeStyle = f.col2; c.lineWidth = 5 * (1 - g) + 1; c.beginPath(); c.ellipse(gx, gy - s * 1.2, r, r * .6, 0, 0, Math.PI * 2); c.stroke(); continue; }
+    if (f.low) { c.textAlign = 'center'; c.font = `${f.size}px Jua`; c.fillStyle = f.color; c.fillText(f.txt, gx + f.x, gy - s * 1.4 + f.y); continue; }
     c.textAlign = 'center'; c.font = `${f.size}px Jua`; c.lineWidth = 6; c.strokeStyle = INK; const ty = gy - s * 3.2 + f.y; c.strokeText(f.txt, gx + f.x, ty); c.fillStyle = f.color || '#fff'; c.fillText(f.txt, gx + f.x, ty); }
-  c.globalAlpha = 1;
+  c.globalAlpha = 1; c.restore();
+  c.fillStyle = 'rgba(255,255,255,.85)'; for (const fl of H.flakes) { c.beginPath(); c.arc(fl.x, fl.y, fl.r, 0, Math.PI * 2); c.fill(); }
+  if (H.flash) { c.fillStyle = `rgba(220,240,255,${H.flash * 1.4})`; c.fillRect(0, 0, W, Hh); }
 }
 
 /* =================== 학생 폰 =================== */
