@@ -19,9 +19,10 @@ console.log('한 판에 카드',flips/40,'맞는 때',good/40,'딴 횟수',wins/
 // 잘못 치면 한 장씩, 카드는 0장 아래로 안 내려가요
 {const T=hum();T.score=[1,6,6,6];set(T,'소금물','식초','모래 넣은 물','흙탕물');const s=sum(T);R.bell(T,0,9,1);run(T,.8);A.equal(T.res.k,'miss');A.deepEqual(T.score,[0,7,6,6]);A.equal(sum(T),s);A.equal(T.fool.length,2);run(T,R.RES+.1);A(T.tops[0],'카드는 그대로')}
 // 지난 카드에 친 종, 이상한 값은 무시
-{const T=hum();set(T,'소금물','식초','설탕물','흙탕물');A(!R.bell(T,0,8,1));A(R.bell(T,0,9,'x'));A(R.bell(T,3,9,2));A.equal(T.hands[0].s,3);run(T,.8);for(const i of[-1,4,null,undefined,'a'])A(!R.pick(T,3,i));run(T,9);A.notEqual(T.ph,'pick','안 고르면 넘어가요')}
+{const T=hum();set(T,'소금물','식초','설탕물','흙탕물');A(!R.bell(T,0,8,1));A(R.bell(T,0,9,'x'));A(R.bell(T,3,9,2));A.equal(T.hands[0].s,3);run(T,.8);for(const i of[-1,4,null,undefined,'a'])A(!R.pick(T,3,i));run(T,11);A.notEqual(T.ph,'pick','안 고르면 넘어가요')}
 // 차례가 아니거나 너무 빠르면 못 뒤집고, 안 뒤집으면 저절로
-{const T=hum(),t=T.turn;A(!R.flip(T,(t+1)%4));run(T,1);A(R.flip(T,t,rnd));A(!R.flip(T,(t+1)%4));run(T,R.TURN+.2);A.equal(T.seq,2)}
+{const T=hum(),t=T.turn;A(!R.flip(T,(t+1)%4));run(T,.7);A(R.flip(T,t,rnd));A(!R.flip(T,(t+1)%4));run(T,R.TURN+.2);A.equal(T.seq,2)}
 // 끊긴 아이 자리도 멈추지 않아요
 {const T=hum();T.seats.forEach(s=>s.on=false);run(T,20);A(T.seq>5)}
+{const T=hum();T.seats[3].on=false;run(T,60);A(T.seq>5);set(T,'소금물','식초','모래 넣은 물','흙탕물');T.ph='play';T.hands=[];T.score=[6,6,6,0];R.bell(T,0,9,1);run(T,.5);A.deepEqual(T.score,[4,7,7,0]);A(!R.ranking(T).includes(3))}
 console.log('모두 통과');

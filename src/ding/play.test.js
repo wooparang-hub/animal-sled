@@ -1,28 +1,31 @@
-// 선생님 화면 + 아이 5명 + 로봇: NODE_PATH=$(npm root -g) node play.test.js [그림 저장 폴더]
+// 선생님 화면 + 모둠 태블릿 3대 + 연습 상: NODE_PATH=$(npm root -g) node play.test.js [그림 저장 폴더]
 const{chromium}=require('playwright'),A=require('assert'),path=require('path'),OUT=process.argv[2];
-(async()=>{const b=await chromium.launch({executablePath:process.env.CHROME,args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows','--disable-background-timer-throttling']}),c=await b.newContext({viewport:{width:1366,height:768}}),errs=[];await c.route('**/fonts.g*/**',r=>r.abort());c.setDefaultTimeout(30000);
- const url='file://'+path.resolve(__dirname,'../../ding/index.html'),shot=async(p,n)=>{if(OUT){await p.bringToFront();await p.waitForTimeout(500);await p.screenshot({path:OUT+'/'+n+'.png'})}};
- const tv=await c.newPage();tv.on('pageerror',e=>errs.push('선생님 '+e.stack));tv.on('dialog',d=>d.accept());await tv.goto(url+'?local');const code=await tv.textContent('#code b'),ph=[];
- for(const[n,w,h,g]of[['민수',390,780,1],['지우',1024,720,1],['서연',800,1180,1],['하준',844,390,2],['유나',390,780,1]]){const p=await c.newPage();await p.setViewportSize({width:w,height:h});p.on('pageerror',e=>errs.push(n+' '+e.stack));await p.goto(url+'?room='+code+'&local');await p.waitForSelector('#in:not([disabled])');await p.click('#in');A.match(await p.textContent('#msg0'),/이름/);await p.fill('#name',n);await p.click('#in');A.match(await p.textContent('#msg0'),/모둠/);await p.click(`#gs button:nth-child(${g})`);await p.click(`#hs button:nth-child(${ph.length+1})`);await p.click(`#rs button:nth-child(${ph.length+1})`);await p.click(`#cols button:nth-child(${ph.length+1})`);await shot(p,'join'+ph.length);await p.click('#in');await p.waitForFunction(()=>window.__P&&__P.S&&__P.S.ph=='wait');ph.push(p)}
- // 다섯째 아이는 꽉 찬 모둠에 못 들어가요
- const x=await c.newPage();await x.goto(url+'?room='+code+'&local');await x.waitForSelector('#in:not([disabled])');await x.waitForFunction(()=>document.querySelector('#gs button').disabled);await x.close();
- await tv.bringToFront();for(let i=0;i<4;i++)await tv.click('#demo');await shot(tv,'lobby');await tv.click('#go');await tv.waitForFunction(()=>__H.tabs.get(1).ph=='play');A.equal(await tv.evaluate(()=>__H.tabs.size),6);
- // 뒤집기 단추로 4장 펼치기
- for(let k=0;k<4;k++){const t=await tv.evaluate(()=>{const T=__H.tabs.get(1);return[T.turn,T.seq,T.seats[T.turn].name]}),p=ph.find((_,i)=>['민수','지우','서연','하준','유나'][i]==t[2]);await p.bringToFront();await p.waitForFunction(()=>__P.S.turn==__P.my&&document.querySelector('#flip').textContent=='카드 뒤집기!').catch(()=>{});await p.click('#flip',{timeout:3000}).catch(()=>{});await tv.waitForFunction(s=>__H.tabs.get(1).seq>s,t[1])}
- // 답을 정해 놓고 두 아이가 종을 쳐요
- const fix=(...k)=>tv.evaluate(k=>{const T=__H.tabs.get(1);T.tops=k.map(k=>({k,v:k%3}));T.seq++;T.ph='play';T.hands=[];T.res=null;T.last=T.t+60;T.ver++},k),ph1=s=>tv.waitForFunction(s=>__H.tabs.get(1).ph==s,s);
- await fix(0,5,3,2);await ph[0].waitForFunction(()=>__P.S.tops[1][0]==5);await ph[0].waitForTimeout(700);await shot(ph[0],'table');await shot(ph[1],'table1');await shot(ph[2],'table2');
- const sc=await tv.evaluate(()=>[...__H.tabs.get(1).score]);await Promise.all([ph[0],ph[1]].map(p=>p.evaluate(()=>__P.ring())));await ph1('pick');await tv.evaluate(()=>{__H.tabs.get(1).pt+=60});
- // 팔은 종을 칠 때도 길이가 그대로여야 해요
- A(await ph[0].evaluate(()=>__P.view.seats.every(s=>s.arms.every(a=>a.sh.distanceTo(a.h.position)<=BONE*2+.001&&a.up.scale.y<BONE+.01))),'팔 길이');
- const w=await tv.evaluate(()=>__H.tabs.get(1).hands.map(h=>h.s));A.equal(w.length,2);const W=ph[w[0]],L=ph[w[1]];await shot(tv,'grid');await shot(L,'other');await shot(W,'pick');await W.bringToFront();await W.click('#four button:nth-child(2)');A.equal(await(await tv.waitForFunction(()=>{const T=__H.tabs.get(1);if(!T.res)return 0;T.pt+=60;return T.res.k})).jsonValue(),'win');await shot(W,'win');await shot(L,'lose');
- const s2=await tv.evaluate(()=>{const T=__H.tabs.get(1);T.pt=T.t-1;return[...T.score]});A(s2[w[0]]>sc[w[0]]);await ph1('play');
- // 잘못 치기
- await fix(0,5,6,2);await ph[0].waitForFunction(()=>__P.S.tops[2][0]==6);await ph[0].bringToFront();const bb=await ph[0].locator('#bell').boundingBox();await ph[0].mouse.click(bb.x+bb.width/2,bb.y+bb.height/2);A.equal(await(await tv.waitForFunction(()=>{const T=__H.tabs.get(1);if(!T.res)return 0;T.pt+=60;return T.res.k})).jsonValue(),'miss');await shot(ph[0],'miss');await tv.evaluate(()=>{const T=__H.tabs.get(1);T.pt=T.t-1});
- // 멈춤, 크게 보기, 새로고침해도 제자리
- await tv.bringToFront();await tv.click('#pause');await ph[3].waitForFunction(()=>__P.S.paused);await shot(ph[3],'paused');const t0=await tv.evaluate(()=>__H.tabs.get(1).t);await tv.bringToFront();await tv.waitForTimeout(400);A.equal(await tv.evaluate(()=>__H.tabs.get(1).t),t0);await tv.click('#pause');
- await ph[1].bringToFront();await ph[1].reload();await tv.waitForFunction(()=>!__H.tabs.get(1).seats[1].on);await ph[1].waitForSelector('#in:not([disabled])');await ph[1].click('#in');await ph[1].waitForFunction(()=>window.__P&&__P.S&&__P.my==1);A.equal(await tv.evaluate(()=>__H.tabs.get(1).seats.filter(s=>s.bot).length),0);
- await tv.bringToFront();await tv.click('.tile');await tv.waitForTimeout(2500);await shot(tv,'zoom');await tv.click('.tile .hd');await tv.click('#late');await shot(tv,'qr');await tv.click('#late');
- await shot(ph[3],'land');await tv.bringToFront();await tv.evaluate(()=>{for(const T of __H.tabs.values())T.len=T.t-3.4});await tv.waitForFunction(()=>__H.phase=='res',null,{timeout:40000});await shot(tv,'res');await ph[0].waitForSelector('#fin:not([hidden])');await shot(ph[0],'fin');
- await tv.bringToFront();await tv.click('#res .btn');await ph[0].waitForFunction(()=>__P.S.ph=='wait');A.equal(await tv.evaluate(()=>__H.tabs.size),2);await shot(tv,'lobby2');A(await ph[0].isHidden('#fin'));
+(async()=>{const b=await chromium.launch({executablePath:process.env.CHROME,args:['--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows','--disable-background-timer-throttling']}),c=await b.newContext({viewport:{width:1366,height:768},hasTouch:true}),errs=[];await c.route('**/fonts.g*/**',r=>r.abort());c.setDefaultTimeout(15000);
+ const url='file://'+path.resolve(__dirname,'../../ding/index.html'),shot=async(p,n)=>{if(OUT){await p.bringToFront();await p.waitForTimeout(500);await p.screenshot({path:OUT+'/n_'+n+'.png'})}};
+ const tv=await c.newPage();tv.on('pageerror',e=>errs.push('선생님 '+e.stack));tv.on('dialog',d=>d.accept());await tv.goto(url+'?local');await tv.waitForSelector('#go');const code=await tv.textContent('#code b'),ph=[];
+ for(const[g,w,h,n]of[[1,1024,720,4],[2,800,1180,3],[3,844,390,4]]){const p=await c.newPage();await p.setViewportSize({width:w,height:h});p.on('pageerror',e=>errs.push(g+' '+e.stack));await p.goto(url+'?room='+code+'&local');await p.waitForSelector('#in:not([disabled])');await p.click('#in');A.match(await p.textContent('#msg0'),/모둠/);await p.click(`#gs button:nth-child(${g})`);await p.click(`#ns button:nth-child(${n-1})`);if(g==1)for(const[i,x]of['민수','지우','서연','하준'].entries())await p.fill(`#names label:nth-child(${i+1}) input`,x);await shot(p,'join'+g);await p.click('#in');await p.waitForSelector('#join',{state:'hidden'});ph.push(p)}
+ // 이미 들어온 모둠은 못 골라요
+ const bad=await c.newPage();await bad.goto(url+'?room='+code+'&local');await bad.waitForSelector('#in:not([disabled])');await bad.waitForFunction(()=>document.querySelectorAll('#gs button')[1].disabled);await bad.close();
+ await shot(ph[0],'wait');await tv.bringToFront();for(let i=0;i<3;i++)await tv.click('#demo');await shot(tv,'lobby');await tv.click('#go');await shot(ph[0],'count');await ph[0].waitForFunction(()=>__P.T.ph=='play');
+ // 자기 더미를 눌러 4장 펼치기
+ for(let k=0;k<4;k++){const t=await ph[0].evaluate(()=>[__P.T.turn,__P.T.seq]);await ph[0].waitForTimeout(700);await ph[0].locator('.deck').nth(t[0]).tap();await ph[0].waitForFunction(k=>__P.T.seq>k,t[1])}
+ const fix=(p,...k)=>p.evaluate(k=>{const T=__P.T;T.tops=k.map((k,i)=>({k,v:i%3}));T.seq++;T.ph='play';T.hands=[];T.res=null;T.plan=[];T.pile=4;T.turn=0;T.last=T.t+60;T.ver++},k);
+ await fix(ph[0],0,5,3,2);await shot(ph[0],'table');
+ // 종의 노랑 쪽(오른쪽 위)을 치면 서연이 1등, 상에서 바로 카드를 골라요
+ const tap=async(p,a,c)=>{const b=await p.locator('.bell').boundingBox();await p.touchscreen.tap(b.x+b.width*(.5+a*.27),b.y+b.height*(.5+c*.27))};
+ await tap(ph[0],1,-1);await ph[0].waitForFunction(()=>__P.T.ph=='pick');A.equal(await ph[0].evaluate(()=>__P.T.hands[0].s),2);await shot(ph[0],'pick');const sc=await ph[0].evaluate(()=>__P.T.score[2]);await ph[0].locator('.card.hot').evaluateAll(l=>l.find(e=>e.querySelector('.fr').alt=='흙탕물').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})));await ph[0].waitForFunction(()=>__P.T.res);A.equal(await ph[0].evaluate(()=>__P.T.res.k),'win');A.equal(await ph[0].evaluate(()=>__P.T.score[2]),sc+4);await shot(ph[0],'win');await ph[0].waitForFunction(()=>__P.T.ph=='play');await ph[0].waitForTimeout(150);A.equal(await ph[0].locator('.card').count(),0,'가져간 카드는 치워요');
+ // 잘못 치기: 파랑(오른쪽 아래)
+ await fix(ph[0],0,5,6,2);await ph[0].waitForTimeout(300);await tap(ph[0],1,1);await ph[0].waitForFunction(()=>__P.T.res);A.deepEqual(await ph[0].evaluate(()=>[__P.T.res.k,__P.T.res.s]),['miss',1]);await shot(ph[0],'miss');
+ // 셋이 하는 모둠: 빈 모퉁이 쪽을 쳐도 가까운 친구 것으로
+ await fix(ph[1],0,5,3,2);await shot(ph[1],'three');await tap(ph[1],-1,-.5);await ph[1].waitForFunction(()=>__P.T.hands.length);A.equal(await ph[1].evaluate(()=>__P.T.hands[0].s),0);
+ await fix(ph[2],0,7,3,8);await shot(ph[2],'phone');await shot(tv,'grid');
+ // 멈춤, 선생님이 새로고침해도 하던 게임으로, 크게 보기
+ await tv.click('#pause');await ph[0].waitForSelector('#paus:not([hidden])');const t0=await ph[0].evaluate(()=>__P.T.t);await tv.waitForTimeout(400);A.equal(await ph[0].evaluate(()=>__P.T.t),t0);await tv.click('#pause');await ph[0].waitForSelector('#paus',{state:'hidden'});
+ await tv.click('.tile .hd');await shot(tv,'zoom');await tv.click('.tile .hd');
+ // 태블릿 새로고침: 같은 모둠으로 다시
+ await ph[2].bringToFront();await ph[2].reload();await ph[2].waitForSelector('#in:not([disabled])');await ph[2].click('#in');await ph[2].waitForFunction(()=>window.__P&&__P.T.ph=='play');
+ // 끝
+ for(const p of ph)await p.evaluate(()=>{const T=__P.T;T.tops=[null,null,null,null];T.hands=[];T.res=null;T.ph='play';T.last=T.t;T.fool.push([6,0],[6,1],[5,2]);T.len=T.t-3.4});await tv.evaluate(()=>{for(const x of __H.M.values())if(x.T)x.T.len=x.T.t-3.4});
+ await tv.waitForFunction(()=>__H.phase=='res',null,{timeout:30000});await shot(tv,'res');await ph[0].waitForSelector('#fin:not([hidden])');await shot(ph[0],'fin');
+ await tv.bringToFront();await tv.click('#res .btn');await ph[0].waitForSelector('#fin',{state:'hidden'});A.equal(await ph[0].evaluate(()=>__P.T.ph),'wait');A.equal(await tv.evaluate(()=>__H.M.size),3);await tv.click('#go');await ph[2].waitForFunction(()=>__P.T.ph=='play');
  A.deepEqual(errs,[]);await b.close();console.log('모두 통과')})().catch(e=>{console.error(e);process.exit(1)});

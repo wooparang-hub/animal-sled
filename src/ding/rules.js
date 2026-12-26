@@ -12,7 +12,7 @@ const CARDS=[
  {n:'멸치 가루 물',ok:0,why:'가루가 녹지 않고 뜨거나 가라앉아요'}];
 const CUPS=3;
 // GAP: 뒤집은 뒤 다음 카드까지 꼭 기다리는 시간, TURN: 안 뒤집으면 저절로, HOLD: 손 모으는 시간
-const GAP=2,GAP0=.9,TURN=6,HOLD=.7,PICK=8,RES=3.2,COUNT=3.5,BEGIN=6;
+const GAP=1.6,GAP0=.6,TURN=8,HOLD=.35,PICK=10,RES=3.6,COUNT=3.5,BEGIN=6;
 const okAt=(T,i)=>!!T.tops[i]&&!!CARDS[T.tops[i].k].ok,full=T=>T.tops.every(Boolean);
 const oks=T=>T.tops.filter((c,i)=>okAt(T,i)).length,valid=T=>full(T)&&oks(T)==3;
 const auto=s=>s.bot||!s.on;
@@ -31,7 +31,7 @@ function flip(T,seat,rnd=Math.random){if(T.ph!='play'||T.turn!=seat||T.t-T.last<
 function bell(T,seat,n,rt){if(n!==T.seq||!T.seq||T.ph!='play'&&T.ph!='bell'||T.hands.some(h=>h.s==seat))return false;
  if(T.ph=='play'){T.hands=[];go(T,'bell')}
  T.hands.push({s:seat,rt:Number.isFinite(rt)?Math.max(.05,rt):99});T.hands.sort((a,b)=>a.rt-b.rt);T.ver++;return true}
-function pay(T,seat){let n=0;for(let i=1;i<4&&T.score[seat]>0;i++){T.score[seat]--;T.score[(seat+i)%4]++;n++}return n}
+function pay(T,seat){let n=0;for(let i=1;i<4&&T.score[seat]>0;i++){const s=T.seats[(seat+i)%4];if(!s.on)continue;T.score[seat]--;T.score[(seat+i)%4]++;n++}return n}
 function result(T,r){T.res=r;go(T,'res')}
 function pick(T,seat,i){if(T.ph!='pick'||T.hands[0].s!=seat||!Number.isInteger(i)||i<0||i>3)return false;const trap=T.tops.findIndex((c,j)=>!okAt(T,j));
  if(i==trap){T.score[seat]+=T.pile;result(T,{k:'win',s:seat,i,trap,n:T.pile})}else{T.fool.push([T.tops[i].k,seat]);T.seats[seat].bad.push(T.t);result(T,{k:'wrong',s:seat,i,trap,n:pay(T,seat)})}return true}
@@ -45,6 +45,6 @@ function tick(T,dt,rnd=Math.random){if(T.ph=='wait'||T.ph=='end')return;T.t+=dt;
  if(T.ph=='play'||T.ph=='bell')for(const[i,rt]of T.plan)if(T.t-T.last>=rt)bell(T,i,T.seq,rt)}
 // 화면에 보낼 모습
 function pub(T,paused){const w=T.t-T.last,u=T.t-T.pt;return{g:T.g,ph:T.ph,seq:T.seq,turn:T.turn,tops:T.tops.map(c=>c?[c.k,c.v]:0),pile:T.pile,score:[...T.score],hands:T.hands.map(h=>h.s),res:T.res,
- seats:T.seats.map(s=>s&&[s.name,s.hand,s.col,s.hair,s.bot?0:s.on?1:2]),gap:Math.max(0,gap(T)-w),turnLeft:Math.max(0,TURN-w),left:left(T),pl:Math.max(0,(T.ph=='count'?COUNT:PICK)-u),paused:!!paused}}
-const ranking=T=>[0,1,2,3].filter(i=>T.seats[i]).sort((a,b)=>T.score[b]-T.score[a]);
+ seats:T.seats.map(s=>[s.name,s.bot?0:s.on?1:2]),bad:T.seats.map(s=>s.bad.filter(t=>T.t-t<40).length),idle:T.seats.some(s=>s.on)?T.t-Math.max(...T.seats.map(s=>s.act)):0,gap:Math.max(0,gap(T)-w),turnLeft:Math.max(0,TURN-w),left:left(T),pl:Math.max(0,(T.ph=='count'?COUNT:PICK)-u),paused:!!paused}}
+const ranking=T=>[0,1,2,3].filter(i=>T.seats[i]&&(T.seats[i].bot||T.seats[i].on)).sort((a,b)=>T.score[b]-T.score[a]);
 if(typeof module!='undefined')module.exports={CARDS,newTable,startTable,flip,bell,pick,tick,pub,valid,oks,full,ranking,GAP,HOLD,RES,COUNT,BEGIN,TURN};
