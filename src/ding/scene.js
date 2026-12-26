@@ -68,7 +68,7 @@ function TableView(me=-1,o={}){
   const sk=T-shake;bellG.rotation.z=sk<.7?Math.sin(sk*55)*.09*(1-sk/.7):0;knob.position.y=.84-(seats.some(s=>s.hit&&s.hit.t>.08)?.1:0);
   stars.forEach(m=>{if(!m.visible)return;const u=T-starT;if(u>1.3){m.visible=false;return}m.position.set(m.v.x*u,.9+m.v.y*u-3.4*u*u,m.v.z*u);m.rotation.set(u*7,u*9,0);m.scale.setScalar(1.7*(1-u/1.4))});
   if(win)win.t+=dt;gauge.parent&&gauge.parent.remove(gauge);
-  for(const s of seats){const p=N.seats[s.i];s.deck.visible=!!p&&N.ph!='wait';const h=.06+Math.min(44,N.score[s.i])*.014;s.deck.children[0].scale.y=lerp(s.deck.children[0].scale.y,h,.2);const hh=s.deck.children[0].scale.y;s.deck.children[1].position.y=hh/2+.006;s.deck.position.y=hh/2;s.deck.visible=s.deck.visible&&N.score[s.i]>0;
+  for(const s of seats){const p=N.seats[s.i];const n0=N.ph=='wait'?BEGIN:N.score[s.i];s.deck.visible=!!p;const h=.06+Math.min(44,n0)*.014;s.deck.children[0].scale.y=lerp(s.deck.children[0].scale.y,h,.2);const hh=s.deck.children[0].scale.y;s.deck.children[1].position.y=hh/2+.006;s.deck.position.y=hh/2;s.deck.visible=s.deck.visible&&n0>0;
    const mine=N.ph=='play'&&N.turn==s.i;if(mine&&p){s.g.add(gauge);gauge.position.set(DECK.x,.06,DECK.z+1);const q=cl((N.turnLeft-(T-setT))/TURN);gauge.children[1].scale.x=Math.max(.01,1.26*q);gauge.children[1].position.x=-.63*(1-q)}
    // 카드 뒤집기: 더미에서 휙
    s.flipT+=dt;s.flipHand+=dt;if(s.card.visible){const u=cl(s.flipT/.38),e=ease(u);if(win&&win.t>1.9){const v=ease(cl((win.t-1.9)/.7)),ws=seats[win.s];w.copy(DECK).applyAxisAngle(Y,ws.th-s.th);w.y+=.3;for(const c of[s.card,s.old]){c.position.lerpVectors(TOP,w,v);c.position.y+=Math.sin(v*Math.PI)*.8;c.rotation.z=v*3}}
