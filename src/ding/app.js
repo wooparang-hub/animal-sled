@@ -10,7 +10,7 @@ const SND={ding(){[2093,4190,5588,6270].forEach((f,i)=>osc('sine',f,0,1.5-i*.33,
 const steps=(T,dt)=>{for(let t=dt;t>0;t-=.05)tick(T,Math.min(.05,t))},loop=f=>{const g=()=>{f();requestAnimationFrame(g)};requestAnimationFrame(g)};
 const person=(name,o={})=>({name,on:true,bot:false,bad:[],act:0,...o});
 // 글꼴이 온 다음에 카드를 그려요 (늦으면 2초까지만 기다려요)
-Promise.race([document.fonts?document.fonts.load('40px "Do Hyeon"','소금물'):0,new Promise(r=>setTimeout(r,2000))]).catch(()=>{}).then(()=>ROOM?pad():tv());
+Promise.race([document.fonts?document.fonts.load('40px "Do Hyeon"','소금각설탕'):0,new Promise(r=>setTimeout(r,2000))]).catch(()=>{}).then(()=>ROOM?pad():tv());
 
 /* =================== 선생님 =================== */
 function tv(){
@@ -29,7 +29,7 @@ function tv(){
   if(m.t=='join'){const g=m.g|0,pid=String(m.pid||'').slice(0,40);if(!pid||g<1||g>G)return;const o=M.get(g);if(o&&(o.T||o.conn&&o.pid!=pid)){room(cid);return net.send(cid,{t:'taken'})}
    for(const x of list())if(x.pid==pid&&x.g!=g)M.delete(x.g);if(o&&o.conn&&o.conn!=cid)conns.delete(o.conn);const x=o||{g,f:[],s:null};Object.assign(x,{pid,conn:cid});M.set(g,x);conns.set(cid,x);net.send(cid,{t:'in',phase,len,paused});for(const c of conns.keys())if(c!=cid)room(c);draw();if(phase=='play')build();return}
   const x=conns.get(cid);if(!x||x.conn!=cid)return;
-  if(m.t=='s'&&m.s&&Array.isArray(m.s.seats)&&m.s.seats.length==4&&Array.isArray(m.s.tops)&&Array.isArray(m.s.hands)&&Array.isArray(m.s.score)){m.s.seats=m.s.seats.map((s,i)=>[clean(s&&s[0],i),s&&s[1]==2?2:1]);m.s.tops=m.s.tops.map(c=>Array.isArray(c)&&CARDS[c[0]]?[c[0],(c[1]|0)%CUPS]:0);m.s.g=x.g;x.s=m.s;x.f=Array.isArray(m.f)?m.f.filter(f=>CARDS[f[0]]):[];
+  if(m.t=='s'&&m.s&&Array.isArray(m.s.seats)&&m.s.seats.length==4&&Array.isArray(m.s.tops)&&Array.isArray(m.s.hands)&&Array.isArray(m.s.score)){m.s.seats=m.s.seats.map((s,i)=>[clean(s&&s[0],i),s&&s[1]==2?2:1]);m.s.tops=m.s.tops.map(c=>Array.isArray(c)&&CARDS[c[0]]?[c[0],Math.max(1,Math.min(5,c[1]|0))]:0);m.s.q=Array.isArray(m.s.q)&&CARDS[m.s.q[0]]&&CARDS[m.s.q[0]].q[m.s.q[1]]?m.s.q:null;m.s.votes=Array.isArray(m.s.votes)?m.s.votes:[];m.s.g=x.g;x.s=m.s;x.f=Array.isArray(m.f)?m.f.filter(f=>Array.isArray(f)&&CARDS[f[0]]&&CARDS[f[0]].q[f[1]]):[];
    // 선생님 화면만 새로고침했을 때: 하던 게임으로 돌아가요
    if(phase=='lobby'&&busy(m.s)&&!done){show('play');build()}if(phase=='lobby')draw()}}
  function leave(cid){const x=conns.get(cid);conns.delete(cid);if(!x||x.conn!=cid)return;x.conn=null;if(phase=='lobby')draw()}
@@ -47,13 +47,13 @@ function tv(){
   for(const x of list())if(!tiles.has(x.g)){const lead=el('span',{className:'lead'}),tm=el('span'),al=el('div',{className:'al'}),box=el('div',{className:'box'},al),re=el('button',{className:'re',textContent:'다시 시작'}),e=el('div',{className:'tile',tabIndex:0},el('div',{className:'hd'},el('b',{textContent:x.g+'모둠'}),lead,tm,re),box);e.setAttribute('role','button');e.setAttribute('aria-label',x.g+'모둠 크게 보기');e.onclick=()=>{zoom=zoom?0:x.g;build()};e.onkeydown=k=>{if(k.key=='Enter'&&k.target==e)e.click()};re.onclick=k=>{k.stopPropagation();if(confirm(x.g+'모둠만 처음부터 다시 할까요?'))begin(x)};tiles.set(x.g,{x,e,lead,tm,al,box,b:Board(box,{sound:k=>zoom==x.g&&sound(k)}),s:null})}
   $('#grid').replaceChildren(...list().filter(x=>!zoom||x.g==zoom).map(x=>{const t=tiles.get(x.g);t.e.classList.toggle('one',!!zoom);return t.e}))}
  const rank=s=>[0,1,2,3].filter(i=>s.seats[i][1]!=2).sort((a,b)=>s.score[b]-s.score[a]);
- function over(){if($('#right').hidden)$('#late').click();done=1;all({t:'stop'});show('res');sound('yes');const by=new Map();for(const x of list())if(!x.T)x.f.forEach(([k,i])=>{by.has(k)||by.set(k,new Set());by.get(k).add(x.g+'.'+i)});const f=[...by].sort((a,b)=>b[1].size-a[1].size).slice(0,3);
+ function over(){if($('#right').hidden)$('#late').click();done=1;all({t:'stop'});show('res');sound('yes');const by=new Map();for(const x of list())if(!x.T)x.f.forEach(([k,i,ok])=>{const q=k+'.'+i,o=by.get(q)||[0,0,k,i];o[1]++;if(!ok)o[0]++;by.set(q,o)});const f=[...by.values()].filter(o=>o[0]).sort((a,b)=>b[0]-a[0]).slice(0,3);
   $('#res').replaceChildren(el('h1',{textContent:'모둠별 1등!'}),el('div',{id:'kings'},...list().filter(x=>x.s).map(x=>{const r=rank(x.s),m=x.s.score[r[0]],w=r.filter(i=>x.s.score[i]==m);return tint(el('div',{},x.g+'모둠',el('b',{textContent:w.map(i=>x.s.seats[i][0]).join(', ')}),`카드 ${m}장`),w[0])})),
-   el('h2',{textContent:f.length?'우리 반이 많이 속은 카드':'아무도 안 속았어요!'}),el('div',{id:'fool'},...f.map(([k,s])=>el('div',{className:'cardb'},cardCanvas(k,0),el('b',{textContent:`${s.size}명이 속았어요`}),CARDS[k].why))),el('div',{className:'row'},btn('한 판 더',again,'hot')))}
+   el('h2',{textContent:f.length?'우리 반이 많이 헷갈린 문제':by.size?'모두 설명을 잘했어요!':''}),el('div',{id:'fool'},...f.map(([n,m,k,i])=>el('div',{className:'cardb'},thingCanvas(k),CARDS[k].q[i][0],el('b',{textContent:CARDS[k].q[i][1]}),el('small',{textContent:`${m}번 중 ${n}번 아쉬웠어요`})))),el('div',{className:'row'},btn('한 판 더',again,'hot')))}
  function again(){for(const x of list()){if(!x.conn){M.delete(x.g);continue}x.f=[];send(x,{t:'home'})}show('lobby');draw()}
  let last=now();setInterval(()=>{const n=now(),dt=Math.min(1.2,n-last);last=n;for(const x of list())if(x.T){if(phase=='play'&&!paused)steps(x.T,dt);if(x.ver!=x.T.ver){x.ver=x.T.ver;x.s=pub(x.T,paused);x.s.g=x.g}}
   if(phase=='play'){const l=list();if(l.length&&l.every(x=>x.s&&x.s.ph=='end'&&n-(x.fresh||0)>2)){if(!done)done=n+2.5;else if(n>done)over()}else done=0}},50);
- let ut=0;loop(()=>{if(phase!='play')return;const slow=now()>ut;if(slow)ut=now()+.3;for(const t of tiles.values()){const x=t.x,s=x.s;if(!t.e.isConnected||!s)continue;t.b.layout(t.box.clientWidth,t.box.clientHeight);if(t.s!=s){t.s=s;t.b.set(s)}t.b.tick();if(!slow)continue;const r=rank(s);t.lead.textContent=s.ph=='wait'?'준비 중':s.ph=='count'?'시작!':r.length?`1등 ${s.seats[r[0]][0]} ${s.score[r[0]]}장`:'';t.tm.textContent=s.ph=='end'?'끝!':'';t.e.classList.toggle('ring',['bell','pick'].includes(s.ph));
+ let ut=0;loop(()=>{if(phase!='play')return;const slow=now()>ut;if(slow)ut=now()+.3;for(const t of tiles.values()){const x=t.x,s=x.s;if(!t.e.isConnected||!s)continue;t.b.layout(t.box.clientWidth,t.box.clientHeight);if(t.s!=s){t.s=s;t.b.set(s)}t.b.tick();if(!slow)continue;const r=rank(s);t.lead.textContent=s.ph=='wait'?'준비 중':s.ph=='count'?'시작!':['ask','judge'].includes(s.ph)&&s.hands.length?`${s.seats[s.hands[0]][0]} 설명 중`:r.length?`1등 ${s.seats[r[0]][0]} ${s.score[r[0]]}장`:'';t.tm.textContent=s.ph=='end'?'끝!':'';t.e.classList.toggle('ring',['bell','ask','judge'].includes(s.ph));
    t.al.replaceChildren(...[...(!x.conn&&!x.T?[['o','연결 끊김']]:[]),...(x.T?[]:s.bad||[]).flatMap((n,i)=>n>2?[['',s.seats[i][0]+' 마구 쳐요']]:[]),...(!x.T&&s.ph=='play'&&s.idle>20?[['z','가만히 있어요']]:[])].map(([c,q])=>el('span',{className:c,textContent:q})))}});
  show('lobby');draw();if(LOCAL||Q.has('test'))window.__H={M,get phase(){return phase},over};
 }
@@ -79,13 +79,12 @@ function pad(){
  function msg(m){if(!m||typeof m!='object')return;if(m.t=='room'){G=m.G;used=m.used||[];if(!joined)ui()}if(m.t=='taken'){me.g=0;back('그 모둠은 벌써 들어왔어요. 다른 모둠을 골라 주세요')}if(m.t=='kick')back('선생님이 내보냈어요. 다시 들어올 수 있어요');
   if(m.t=='in'){up=true;$('#lost').hidden=true;if($('#play').hidden){home();if(m.phase=='play')start(m.len)}hold(m.paused);ver=-1}
   if(m.t=='go'){start(m.len);hold(false)}if(m.t=='pause')hold(m.v);if(m.t=='stop'){if(T.ph!='wait'&&T.ph!='end')go(T,'end');hold(false)}if(m.t=='home'){home();hold(false)}}
- function finish(){const r=ranking(T),f=[...new Set(T.fool.map(x=>x[0]))].slice(0,3),m=T.score[r[0]];sound('yes');$('#fin').replaceChildren(el('h1',{textContent:r.filter(i=>T.score[i]==m).map(i=>T.seats[i].name).join(', ')+' 1등!'}),el('ol',{},...r.map(i=>tint(el('li',{},el('span',{textContent:T.seats[i].name}),el('span',{textContent:T.score[i]+'장'})),i))),...(f.length?[el('p',{textContent:'우리 모둠이 헷갈린 카드',style:'font-size:30px'}),el('div',{className:'f'},...f.map(k=>el('div',{},cardCanvas(k,0),CARDS[k].why)))]:[]));$('#fin').hidden=false}
+ function finish(){const r=ranking(T),f=T.log.filter(x=>!x[2]).slice(-3),m=T.score[r[0]];sound('yes');$('#fin').replaceChildren(el('h1',{textContent:r.filter(i=>T.score[i]==m).map(i=>T.seats[i].name).join(', ')+' 1등!'}),el('ol',{},...r.map(i=>tint(el('li',{},el('span',{textContent:T.seats[i].name}),el('span',{textContent:T.score[i]+'장'})),i))),...(f.length?[el('p',{textContent:'우리 모둠이 헷갈린 문제',style:'font-size:30px'}),el('div',{className:'f'},...f.map(([k,i])=>el('div',{},CARDS[k].q[i][0],el('b',{textContent:CARDS[k].q[i][1]}))))]:[]));$('#fin').hidden=false}
  const on={flip(i){initAudio();if(paused||!T.seats[i]||!T.seats[i].on)return;T.seats[i].act=T.t;flip(T,i)},
   bell(i){initAudio();if(paused)return;try{navigator.vibrate&&navigator.vibrate(50)}catch(_){}if(T.ph=='wait'){board.ring(i);sound('ding');return}T.seats[i].act=T.t;bell(T,i,T.seq,T.t-T.last)},
-  // 1등이 상에서 카드를 바로 골라요
-  pick(i){if(!paused&&T.ph=='pick'&&T.t-T.pt>.25)pick(T,T.hands[0].s,i)},sound};
+  told(){if(!paused)told(T)},vote(i,ok){if(!paused&&vote(T,i,ok))T.seats[i].act=T.t},sound};
  board=Board($('#play'),on);
- let was='';setInterval(()=>{const n=now(),dt=Math.min(.6,n-last);last=n;if(!paused)steps(T,dt);if(ver!=T.ver||up&&n>beat){const s=pub(T,paused);if(ver!=T.ver)board.set(s);ver=T.ver;beat=n+5;if(up)net.send({t:'s',s,f:T.fool.slice(-60)})}if(was!=T.ph){was=T.ph;if(T.ph=='end')setTimeout(()=>T.ph=='end'&&finish(),1600)}},40);
+ let was='';setInterval(()=>{const n=now(),dt=Math.min(.6,n-last);last=n;if(!paused)steps(T,dt);if(ver!=T.ver||up&&n>beat){const s=pub(T,paused);if(ver!=T.ver)board.set(s);ver=T.ver;beat=n+5;if(up)net.send({t:'s',s,f:T.log.slice(-60)})}if(was!=T.ph){was=T.ph;if(T.ph=='end')setTimeout(()=>T.ph=='end'&&finish(),1600)}},40);
  loop(()=>{if($('#play').hidden)return;board.layout(innerWidth,innerHeight);board.tick()});
  if(LOCAL||Q.has('test'))window.__P={get T(){return T},on};
 }

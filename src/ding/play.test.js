@@ -9,23 +9,24 @@ const{chromium}=require('playwright'),A=require('assert'),path=require('path'),O
  await shot(ph[0],'wait');await tv.bringToFront();for(let i=0;i<3;i++)await tv.click('#demo');await shot(tv,'lobby');await tv.click('#go');await shot(ph[0],'count');await ph[0].waitForFunction(()=>__P.T.ph=='play');
  // 자기 더미를 눌러 4장 펼치기
  for(let k=0;k<4;k++){const t=await ph[0].evaluate(()=>[__P.T.turn,__P.T.seq]);await ph[0].waitForTimeout(700);await ph[0].locator('.deck').nth(t[0]).tap();await ph[0].waitForFunction(k=>__P.T.seq>k,t[1])}
- const fix=(p,...k)=>p.evaluate(k=>{const T=__P.T;T.tops=k.map((k,i)=>({k,v:i%3}));T.seq++;T.ph='play';T.hands=[];T.res=null;T.plan=[];T.pile=4;T.turn=0;T.last=T.t+60;T.ver++},k);
- await fix(ph[0],0,5,3,2);await shot(ph[0],'table');
- // 종의 노랑 쪽(오른쪽 위)을 치면 서연이 1등, 상에서 바로 카드를 골라요
+ const fix=(p,...k)=>p.evaluate(k=>{const T=__P.T;T.tops=k.map(([k,n])=>({k,n}));T.seq++;T.ph='play';T.hands=[];T.res=T.q=null;T.plan=[];T.pile=4;T.turn=0;T.last=T.t+60;T.ver++},k);
+ await fix(ph[0],[0,2],[3,4],[0,3],[1,1]);await shot(ph[0],'table');
+ // 종의 노랑 쪽(오른쪽 위)을 치면 서연이 1등 → 문제 → 설명 끝 → 친구들 판정
  const tap=async(p,a,c)=>{const b=await p.locator('.bell').boundingBox();await p.touchscreen.tap(b.x+b.width*(.5+a*.27),b.y+b.height*(.5+c*.27))};
- await tap(ph[0],1,-1);await ph[0].waitForFunction(()=>__P.T.ph=='pick');A.equal(await ph[0].evaluate(()=>__P.T.hands[0].s),2);await shot(ph[0],'pick');const sc=await ph[0].evaluate(()=>__P.T.score[2]);await ph[0].locator('.card.hot').evaluateAll(l=>l.find(e=>e.querySelector('.fr').alt=='흙탕물').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})));await ph[0].waitForFunction(()=>__P.T.res);A.equal(await ph[0].evaluate(()=>__P.T.res.k),'win');A.equal(await ph[0].evaluate(()=>__P.T.score[2]),sc+4);await shot(ph[0],'win');await ph[0].waitForFunction(()=>__P.T.ph=='play');await ph[0].waitForTimeout(150);A.equal(await ph[0].locator('.card').count(),0,'가져간 카드는 치워요');
- // 잘못 치기: 파랑(오른쪽 아래)
- await fix(ph[0],0,5,6,2);await ph[0].waitForTimeout(300);await tap(ph[0],1,1);await ph[0].waitForFunction(()=>__P.T.res);A.deepEqual(await ph[0].evaluate(()=>[__P.T.res.k,__P.T.res.s]),['miss',1]);await shot(ph[0],'miss');
+ await tap(ph[0],1,-1);await ph[0].waitForFunction(()=>__P.T.ph=='ask');A.equal(await ph[0].evaluate(()=>__P.T.hands[0].s),2);await ph[0].waitForTimeout(700);await shot(ph[0],'ask');await shot(tv,'gridask');
+ await ph[0].bringToFront();const sc=await ph[0].evaluate(()=>__P.T.score[2]);await ph[0].waitForTimeout(400);await ph[0].locator('.done').tap();await ph[0].waitForFunction(()=>__P.T.ph=='judge');await ph[0].waitForTimeout(700);await ph[0].locator('.v0 button').nth(0).tap();await ph[0].locator('.v1 button').nth(1).tap();await shot(ph[0],'judge');A.equal(await ph[0].evaluate(()=>__P.T.ph),'judge');await ph[0].locator('.v3 button').nth(0).tap();await ph[0].waitForFunction(()=>__P.T.res);A.equal(await ph[0].evaluate(()=>__P.T.res.k),'win');A.equal(await ph[0].evaluate(()=>__P.T.score[2]),sc+4);await shot(ph[0],'win');await ph[0].waitForFunction(()=>__P.T.ph=='play');await ph[0].waitForTimeout(150);A.equal(await ph[0].locator('.card').count(),0,'가져간 카드는 치워요');
+ // 5개가 아닌데 치기: 파랑(오른쪽 아래)
+ await fix(ph[0],[0,2],[3,4],[4,3],[2,5].map((v,i)=>i?4:v));await ph[0].waitForTimeout(300);await tap(ph[0],1,1);await ph[0].waitForFunction(()=>__P.T.res);A.deepEqual(await ph[0].evaluate(()=>[__P.T.res.k,__P.T.res.s]),['miss',1]);await shot(ph[0],'miss');
  // 셋이 하는 모둠: 빈 모퉁이 쪽을 쳐도 가까운 친구 것으로
- await fix(ph[1],0,5,3,2);await shot(ph[1],'three');await tap(ph[1],-1,-.5);await ph[1].waitForFunction(()=>__P.T.hands.length);A.equal(await ph[1].evaluate(()=>__P.T.hands[0].s),0);
- await fix(ph[2],0,7,3,8);await shot(ph[2],'phone');await shot(tv,'grid');
+ await fix(ph[1],[2,2],[4,1],[2,3],[3,3]);await shot(ph[1],'three');await tap(ph[1],-1,-.5);await ph[1].waitForFunction(()=>__P.T.ph=='ask');A.equal(await ph[1].evaluate(()=>__P.T.hands[0].s),0);await ph[1].waitForTimeout(1200);await ph[1].locator('.done').tap();await ph[1].waitForTimeout(500);await shot(ph[1],'judge3');
+ await fix(ph[2],[4,5],[1,4],[2,1],[0,3]);await shot(ph[2],'phone');await tap(ph[2],1,1);await ph[2].waitForTimeout(1300);await shot(ph[2],'phoneask');await shot(tv,'grid');
  // 멈춤, 선생님이 새로고침해도 하던 게임으로, 크게 보기
  await tv.click('#pause');await ph[0].waitForSelector('#paus:not([hidden])');const t0=await ph[0].evaluate(()=>__P.T.t);await tv.waitForTimeout(400);A.equal(await ph[0].evaluate(()=>__P.T.t),t0);await tv.click('#pause');await ph[0].waitForSelector('#paus',{state:'hidden'});
  await tv.click('.tile .hd');await shot(tv,'zoom');await tv.click('.tile .hd');
  // 태블릿 새로고침: 같은 모둠으로 다시
  await ph[2].bringToFront();await ph[2].reload();await ph[2].waitForSelector('#in:not([disabled])');await ph[2].click('#in');await ph[2].waitForFunction(()=>window.__P&&__P.T.ph=='play');
  // 끝
- for(const p of ph)await p.evaluate(()=>{const T=__P.T;T.tops=[null,null,null,null];T.hands=[];T.res=null;T.ph='play';T.last=T.t;T.fool.push([6,0],[6,1],[5,2]);T.len=T.t-3.4});await tv.evaluate(()=>{for(const x of __H.M.values())if(x.T)x.T.len=x.T.t-3.4});
+ for(const p of ph)await p.evaluate(()=>{const T=__P.T;T.tops=[null,null,null,null];T.hands=[];T.res=T.q=null;T.ph='play';T.last=T.t;T.log.push([0,1,0],[1,0,0],[1,0,1]);T.len=T.t-3.4});await tv.evaluate(()=>{for(const x of __H.M.values())if(x.T)x.T.len=x.T.t-3.4});
  await tv.waitForFunction(()=>__H.phase=='res',null,{timeout:30000});await shot(tv,'res');await ph[0].waitForSelector('#fin:not([hidden])');await shot(ph[0],'fin');
  await tv.bringToFront();await tv.click('#res .btn');await ph[0].waitForSelector('#fin',{state:'hidden'});A.equal(await ph[0].evaluate(()=>__P.T.ph),'wait');A.equal(await tv.evaluate(()=>__H.M.size),3);await tv.click('#go');await ph[2].waitForFunction(()=>__P.T.ph=='play');
  A.deepEqual(errs,[]);await b.close();console.log('모두 통과')})().catch(e=>{console.error(e);process.exit(1)});
