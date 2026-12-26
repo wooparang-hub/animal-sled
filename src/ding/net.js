@@ -64,8 +64,8 @@ function padPeer(code, h) {
 
 
 /* ---------- 돌아가는 길: 기기끼리 바로 안 이어지면 누구나 쓰는 중계소(MQTT)를 거쳐요 ----------
-   내용은 QR 속 열쇠(KEY)로 잠가서 보내므로 중계소는 읽을 수 없어요. 중계소 셋 중 먼저 되는 곳을 써요. */
-const BROKERS=window.__MQ||['wss://mqtt.eclipseprojects.io/mqtt','wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
+   내용은 QR 속 열쇠(KEY)로 잠가서 보내므로 중계소는 읽을 수 없어요. 중계소 여럿 중 먼저 되는 곳을 써요. */
+const BROKERS=window.__MQ||['wss://mqtt.eclipseprojects.io/mqtt','wss://test.mosquitto.org/mqtt','wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
 const b64=u=>btoa(String.fromCharCode(...u)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,''),unb=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
 const newKey=()=>b64(crypto.getRandomValues(new Uint8Array(16))),canRelay=k=>!!(k&&window.crypto&&crypto.subtle&&window.WebSocket),rid=()=>b64(crypto.getRandomValues(new Uint8Array(9)));
 function mqtt(url,sub,on){

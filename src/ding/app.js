@@ -22,7 +22,7 @@ function tv(){
  try{sessionStorage.setItem('ding-room',JSON.stringify({c:code,k:key}))}catch(_){}
  const url=location.href.split(/[?#]/)[0]+'?room='+code+(LOCAL?'&local':'')+(key&&!LOCAL?'#k='+key:'');$('#code b').textContent=code;$('#game h2').textContent='용액 땡!  방 '+code;try{new QRCode($('#qr'),{text:url,width:480,height:480,correctLevel:QRCode.CorrectLevel.M})}catch(_){$('#qr').textContent='QR을 만들 수 없어요. 새로고침해 주세요'}
  const warn=m=>{$('#warn').hidden=!m;$('#warn').textContent=m||''};if(location.protocol=='file:'&&!LOCAL)warn('파일로 열면 아이들이 못 들어와요. 게임방 주소로 열어 주세요.');
- const net=hostNet(code,key,{state(p,r){const ok=p||r>0;$('#netok').textContent=ok?'연결 준비 됐어요 ✓':'연결 준비 중…';$('#netok').className=ok?'ok':'';if(ok&&location.protocol!='file:')warn('')},error(t,r){if(!r&&t!='peer-unavailable'&&t!='unavailable-id')warn('인터넷 연결을 확인해 주세요.')},msg,leave});
+ const net=hostNet(code,key,{state(p,r){const ok=p||r>0;$('#netok').textContent=ok?`연결 준비 됐어요 ✓ (바로 ${p?'O':'X'} · 돌아가기 ${r})`:'연결 준비 중…';$('#netok').className=ok?'ok':'';if(ok&&location.protocol!='file:')warn('')},error(t,r){if(!r&&t!='peer-unavailable'&&t!='unavailable-id')warn('인터넷 연결을 확인해 주세요.')},msg,leave});
  const list=()=>[...tabs.values()].sort((a,b)=>a.g-b.g),kids=T=>T.seats.filter(s=>s&&!s.bot),send=(s,m)=>s&&s.conn&&net.send(s.conn,m);
  const share=T=>T.seats.forEach((s,i)=>send(s,{t:'s',me:i,s:pub(T,paused)}));
  const room=cid=>net.send(cid,{t:'room',G,n:[...Array(G)].map((_,i)=>tabs.has(i+1)?kids(tabs.get(i+1)).length:0)});
