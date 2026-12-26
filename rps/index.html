@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI와 가위바위보</title>
+<script src="../src/sled/lib/three.min.js"></script>
+<style>
+@font-face{font-family:Title;src:url(title.woff2)}
+@font-face{font-family:Body;src:url(body.woff2)}
+:root{--ink:#111;--red:#e5262b;--sun:#ffd21f;--paper:#fff;--line:clamp(3px,.35vmin + 1.5px,6px);--drop:clamp(5px,1vmin,10px)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;color:var(--ink);font-family:Body,'Malgun Gothic',sans-serif;background:#fff;word-break:keep-all}
+body{display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh;padding:max(10px,1.6vmin);gap:max(8px,1.4vmin);background:radial-gradient(#d9d9d9 1.4px,transparent 1.6px) 0 0/16px 16px,#fff}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:4px solid var(--red);outline-offset:3px}
+.box{background:var(--paper);border:var(--line) solid var(--ink);box-shadow:var(--drop) var(--drop) 0 var(--ink)}
+b,h1,h2{font-family:Title,Body,sans-serif;font-weight:400}
+
+/* 점수 */
+header{display:grid;grid-template-columns:1fr auto 1fr;gap:max(12px,2vmin);align-items:center;padding-right:var(--drop)}
+.score{display:flex;align-items:center;justify-content:space-between;padding:0 max(12px,2vmin);font-size:clamp(18px,3.6vmin,40px)}
+.score b{font-size:clamp(40px,10vmin,110px);line-height:1.15}
+.score.me{flex-direction:row-reverse}.score.me b{color:var(--red)}
+#round{text-align:center;min-width:clamp(110px,26vmin,300px)}
+#round b{font-size:clamp(20px,5vmin,54px)}
+#bar{height:clamp(8px,1.6vmin,16px);border:2px solid var(--ink);margin-top:4px}
+#bar i{display:block;height:100%;width:0;background:var(--red);transition:width .3s}
+
+/* 무대 */
+main{position:relative;min-height:0;border:var(--line) solid var(--ink);overflow:hidden;background:#fff}
+main::before{content:"";position:absolute;inset:-40%;background:repeating-conic-gradient(#dedede 0 1.1deg,transparent 1.1deg 5deg,#ececec 5deg 5.6deg,transparent 5.6deg 9deg);-webkit-mask:radial-gradient(closest-side,transparent 30%,#000 75%);mask:radial-gradient(closest-side,transparent 30%,#000 75%)}
+main.hit::before{background:repeating-conic-gradient(var(--sun) 0 1.6deg,transparent 1.6deg 5deg,#ffe98a 5deg 6deg,transparent 6deg 9deg)}
+#stage{position:absolute;inset:0;width:100%;height:100%}
+#say{position:absolute;left:50%;top:max(10px,3%);transform:translateX(-50%);padding:.35em .9em;font-size:clamp(19px,4.6vmin,50px);text-align:center;max-width:92%;width:max-content;z-index:2}
+#big{position:absolute;inset:0;display:grid;place-items:center;font:clamp(64px,19vmin,220px)/1 Title,sans-serif;text-align:center;pointer-events:none;z-index:1;color:var(--ink);text-shadow:.05em .05em 0 var(--sun);-webkit-text-stroke:.09em #fff;paint-order:stroke fill}
+#big span{animation:pop .22s cubic-bezier(.2,1.6,.5,1)}
+#big.small{font-size:clamp(40px,11vmin,130px)}
+@keyframes pop{from{transform:scale(1.7) rotate(-5deg);opacity:.2}}
+@media(prefers-reduced-motion:reduce){#big span{animation:none}}
+
+/* 아래: 카메라와 세 손 */
+footer{display:grid;grid-template-columns:repeat(3,1fr);gap:max(12px,2vmin);padding:0 var(--drop) var(--drop) 0}
+body.cam footer{grid-template-columns:auto repeat(3,1fr)}
+.pick{display:grid;place-items:center;align-content:center;padding:max(6px,1vmin);font-size:clamp(20px,4.6vmin,50px);line-height:1.15;touch-action:manipulation}
+.pick span{font-size:1.7em;line-height:1.1}
+.pick:disabled{color:var(--ink);cursor:default}
+.pick.on{background:var(--sun)}
+button.pick:not(:disabled):active{transform:translate(4px,4px);box-shadow:4px 4px 0 var(--ink)}
+#view{position:relative;height:clamp(120px,24vmin,270px);aspect-ratio:4/3;overflow:hidden;background:#222}
+#view video,#view canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+@media(max-aspect-ratio:4/5){
+  body.cam footer{grid-template-columns:repeat(3,1fr)}
+  #view{grid-column:1/4;justify-self:center;height:clamp(150px,25vh,340px)}
+  #big{font-size:21vw}#big.small{font-size:13vw}
+}
+
+/* 시작과 끝 */
+.page{position:fixed;inset:0;z-index:5;overflow:auto;display:grid;padding:max(16px,3vmin);background:radial-gradient(#e2c22f 1.6px,transparent 1.8px) 0 0/16px 16px,var(--sun)}
+.page>div{margin:auto;width:min(100%,900px);padding:clamp(18px,4vmin,44px);display:grid;gap:clamp(12px,2.4vmin,24px)}
+h1{margin:0;font-size:clamp(40px,10vmin,96px);line-height:1.05}
+h2{margin:0;font-size:clamp(34px,8vmin,76px);line-height:1.1}
+p{margin:0;font-size:clamp(19px,3.2vmin,30px);line-height:1.45}
+.go{background:var(--red);color:#fff;font-size:clamp(26px,5vmin,46px);padding:.45em .8em}
+.sub{background:#fff;font-size:clamp(20px,3.4vmin,30px);padding:.45em .8em}
+.go:active,.sub:active{transform:translate(4px,4px);box-shadow:4px 4px 0 var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:20px}.row .go{flex:1 1 300px}
+.note{font-size:clamp(16px,2.4vmin,22px);color:#444}
+#err{background:#111;color:#fff;padding:.6em .8em}
+.home{font-size:clamp(17px,2.4vmin,22px);color:var(--ink);justify-self:start}
+.count{display:grid;grid-template-columns:auto 1fr auto;gap:8px 14px;align-items:center;font-size:clamp(20px,3.4vmin,32px)}
+.count i{display:block;height:1.1em;background:var(--ink);min-width:3px}.count i.top{background:var(--red)}
+</style>
+</head>
+<body>
+<header>
+  <div class="box score"><span>AI</span><b id="sAi">0</b></div>
+  <div id="round"><b id="rn">1 / 10</b><div id="bar"><i></i></div></div>
+  <div class="box score me"><span>나</span><b id="sMe">0</b></div>
+</header>
+<main id="arena"><canvas id="stage" aria-hidden="true"></canvas><div id="big" aria-live="polite"></div><div id="say" class="box" hidden></div></main>
+<footer>
+  <div id="view" class="box" hidden><video id="video" playsinline muted></video><canvas id="bones" width="640" height="480"></canvas></div>
+  <button class="box pick" data-n="0"><span>✌️</span>가위</button>
+  <button class="box pick" data-n="1"><span>✊</span>바위</button>
+  <button class="box pick" data-n="2"><span>✋</span>보</button>
+</footer>
+
+<section class="page" id="start"><div class="box">
+  <h1>AI와 가위바위보</h1>
+  <p>“가위! 바위! 보!”에 맞춰 카메라 앞에 손을 내밀어요. 모두 열 판이에요.<br>AI는 세 판 동안 지켜보다가, 네 번째 판부터 내 버릇을 읽어요.</p>
+  <p id="err" role="alert" hidden></p>
+  <div class="row"><button class="box go" id="goCam">📷 카메라로 시작</button><button class="box sub" id="goBtn">버튼으로 시작</button></div>
+  <p class="note">카메라 영상은 이 기기 안에서만 봐요. 저장하거나 보내지 않아요.</p>
+  <a class="home" href="../">게임방으로 가기</a>
+</div></section>
+
+<section class="page" id="end" hidden><div class="box">
+  <h2 id="eTitle"></h2>
+  <p>AI가 읽은 내 버릇이에요.</p>
+  <div class="count" id="eCount"></div>
+  <p id="eHabit"></p>
+  <div class="row"><button class="box go" id="again">다음 친구 시작</button><button class="box sub" id="home">처음 화면</button></div>
+</div></section>
+
+<script type="module">
+import {NAMES, beat, result, predict, readHand} from './ai.js';
+import {makeStage} from './hands.js';
+const $ = id => document.getElementById(id), sleep = ms => new Promise(r => setTimeout(r, ms)), ROUNDS = 10;
+const picks = [...document.querySelectorAll('.pick')], stage = makeStage($('stage'));
+let cam = false;
+
+/* 소리 */
+let ctx; const clips = {};
+function sound() {   // 단추를 눌러야 소리가 나올 수 있어서 시작할 때 불러요
+  if (ctx) return ctx.resume();
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  for (const k of ['gawi', 'bawi', 'bo', 'win', 'lose', 'tie', 'knew'])
+    fetch(`voice/${k}.mp3`).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b, a => clips[k] = a)).catch(() => {});
+}
+function voice(k) { if (!clips[k]) return; const s = ctx.createBufferSource(); s.buffer = clips[k]; s.connect(ctx.destination); s.start(); }
+function tone(f, at, len, type = 'square', vol = .07, to = f) {
+  const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + at;
+  o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + len);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len);
+  o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + len);
+}
+const drum = () => tone(150, 0, .16, 'sine', .5, 45);
+const jingle = {win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .08, .18)), lose: () => [330, 262, 196].forEach((f, i) => tone(f, i * .13, .2)), tie: () => [440, 440].forEach((f, i) => tone(f, i * .12, .1))};
+
+/* 카메라 */
+let eyes, frames = [], live = null;
+// 손을 알아보는 기능을 켜요. 그래픽 장치가 없는 컴퓨터는 GPU가 오히려 느려서, 재 보고 CPU로 바꿔요.
+async function loadEyes(v) {
+  const {FilesetResolver, HandLandmarker} = await import('./vision_bundle.mjs');
+  const files = await FilesetResolver.forVisionTasks(new URL('wasm', location.href).href);
+  const make = delegate => HandLandmarker.createFromOptions(files, {baseOptions: {modelAssetPath: 'hand_landmarker.task', delegate}, runningMode: 'VIDEO', numHands: 2});
+  const gpu = await make('GPU').catch(() => null);
+  if (!gpu) return make('CPU');
+  let t = 0;
+  for (let i = 0; i < 5; i++) { if (i === 2) t = performance.now(); gpu.detectForVideo(v, performance.now()); await sleep(5); }
+  if ((performance.now() - t) / 3 < 80) return gpu;
+  gpu.close(); return make('CPU');
+}
+const LINKS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[0,17],[17,18],[18,19],[19,20]];
+function look() {
+  const v = $('video'), g = $('bones').getContext('2d'); let seenAt = -1, busy = 0;
+  const loop = () => {
+    requestAnimationFrame(loop);
+    const t = performance.now();
+    if (!cam || v.readyState < 2 || v.currentTime === seenAt || t < busy) return;
+    seenAt = v.currentTime;
+    const r = eyes.detectForVideo(v, t);
+    busy = performance.now() + Math.min(60, (performance.now() - t) * .6);   // 느린 기기에서 그림이 멈추지 않게 쉬어요
+    // 손이 여럿이면 가장 크게(가까이) 보이는 손
+    let best = -1, area = 0;
+    r.landmarks.forEach((p, i) => { const xs = p.map(q => q.x), ys = p.map(q => q.y), a = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys)); if (a > area) { area = a; best = i; } });
+    live = best < 0 ? null : readHand(r.worldLandmarks[best]);
+    frames.push({t, hand: best >= 0, n: live}); if (frames.length > 60) frames.shift();
+    picks.forEach((b, i) => b.classList.toggle('on', i === live));
+    const W = $('bones').width = v.videoWidth, H = $('bones').height = v.videoHeight;
+    if (best < 0) return;
+    const p = r.landmarks[best]; g.lineWidth = W / 90; g.lineCap = 'round'; g.strokeStyle = '#ffd21f'; g.fillStyle = '#e5262b';
+    g.beginPath(); for (const [a, b] of LINKS) { g.moveTo(p[a].x * W, p[a].y * H); g.lineTo(p[b].x * W, p[b].y * H); } g.stroke();
+    for (const q of p) { g.beginPath(); g.arc(q.x * W, q.y * H, W / 95, 0, 7); g.fill(); }
+  };
+  loop();
+}
+// 느린 기기는 1초에 몇 장 못 보니 두 장, 아니면 세 장이 이어지면 믿어요
+const enough = () => frames.length > 4 && (frames[frames.length - 1].t - frames[frames.length - 5].t) / 4 > 130 ? 2 : 3;
+async function waitHand() {   // 손이 잠깐 이어서 보일 때까지
+  for (let asked = false; ; await sleep(60)) {
+    const need = enough(), a = frames.filter(f => f.t > performance.now() - 1200).slice(-need);
+    if (a.length === need && a.every(f => f.hand && f.n !== null)) return;
+    if (!asked) { asked = true; stage.idle(); big('손을 보여 줘!', true); say('카메라에 손을 가까이 내밀어요'); }
+  }
+}
+// "보!" 뒤에 같은 손이 이어서 보이면 그 손으로 정해요. 주먹은 펴는 중일 수 있어 조금 더 기다려요.
+async function readCam(bo) {
+  while (performance.now() < bo + 1500) {
+    const need = enough(), a = frames.filter(f => f.t > bo + 180).slice(-need);
+    if (a.length === need && a.every(f => f.n === a[0].n) && a[0].n !== null && (a[0].n !== 1 || performance.now() > bo + 650)) return a[0].n;
+    await sleep(20);
+  }
+  return null;
+}
+
+/* 버튼 */
+let pick = null, open = false;
+function choose(n) { if (!open || cam) return; pick = n; picks.forEach((b, i) => b.classList.toggle('on', i === n)); }
+picks.forEach(b => b.onpointerdown = () => choose(+b.dataset.n));
+picks.forEach(b => b.onclick = e => { if (!e.detail) choose(+b.dataset.n); });   // 자판(엔터)으로 누를 때
+addEventListener('keydown', e => { if ('123'.includes(e.key)) choose(e.key - 1); });
+async function readButton(bo) {
+  while (performance.now() < bo + 700 && !(pick !== null && performance.now() > bo + 200)) await sleep(20);
+  open = false; return pick;
+}
+
+/* 한 판, 또 한 판 */
+const big = (t, small) => { $('big').className = small ? 'small' : ''; $('big').innerHTML = t ? `<span>${t}</span>` : ''; };
+const say = t => { $('say').hidden = !t; $('say').textContent = t || ''; };
+
+async function play() {
+  const h = [], score = {win: 0, lose: 0, tie: 0}; let hits = 0, tries = 0;
+  const board = () => { $('sMe').textContent = score.win; $('sAi').textContent = score.lose; };
+  board(); big(''); say(''); $('start').hidden = $('end').hidden = true; stage.idle();
+  await sleep(500);
+  for (let r = 1; r <= ROUNDS;) {
+    $('rn').textContent = `${r} / ${ROUNDS}`; $('bar').firstChild.style.width = r / ROUNDS * 100 + '%';
+    $('arena').classList.remove('hit');
+    if (cam) await waitHand();
+    else picks.forEach(b => b.classList.remove('on'));
+    // AI는 "가위!"를 외치기 전에 낼 손을 정해요. 그래서 몰래 볼 수 없어요.
+    const guess = predict(h), ai = guess === null ? Math.random() * 3 | 0 : beat(guess);
+    say(r === 1 ? '먼저 지켜볼게.' : r === 4 ? '이제 네 버릇을 읽었어!' : '');
+    big('준비!', true); stage.idle(); await sleep(r === 1 || r === 4 ? 1300 : 600);
+    const ms = 880 - (r - 1) * 32;   // 뒤로 갈수록 빨라져요
+    pick = null; open = true; stage.chant(ms);
+    let next = performance.now();
+    for (const [k, t] of [['gawi', '가위!'], ['bawi', '바위!'], ['bo', '보!']]) {
+      big(t); voice(k); drum(); next += ms;
+      if (k !== 'bo') await sleep(next - performance.now());
+    }
+    const bo = performance.now(), me = await (cam ? readCam(bo) : readButton(bo));
+    if (me === null && cam) { stage.idle(); big('다시!', true); say('손이 잘 안 보였어요. 이 판은 다시 해요'); await sleep(1400); continue; }
+    const res = me === null ? 'lose' : result(me, ai);
+    score[res]++;
+    if (me !== null) { h.push({me, ai, res}); if (guess !== null) { tries++; hits += guess === me; } }
+    stage.show(ai, me ?? 1, {win: 'me', lose: 'ai', tie: null}[res]); big(''); tone(900, 0, .08, 'square', .08, 200);
+    await sleep(420);
+    $('arena').classList.toggle('hit', res !== 'tie'); board();
+    const hit = guess !== null && guess === me;
+    big({win: '내가 승!', lose: 'AI 승!', tie: '비겼다!'}[res], true); jingle[res]();
+    voice(hit ? 'knew' : {win: 'lose', lose: 'win', tie: 'tie'}[res]);
+    say(me === null ? '늦었어! 박자에 맞춰 눌러요' : guess === null ? '' : hit ? `${NAMES[me]} 낼 줄 알았지!` : `어? ${NAMES[guess]}인 줄 알았는데…`);
+    await sleep(guess === null && me !== null ? 1500 : 2000);
+    r++;
+  }
+  finish(h, score, hits, tries);
+}
+
+function finish(h, score, hits, tries) {
+  $('arena').classList.remove('hit'); stage.idle(); big(''); say('');
+  const {win, lose} = score;
+  $('eTitle').textContent = `${win > lose ? '내가 이겼다!' : win < lose ? 'AI가 이겼다!' : '비겼다!'} AI ${lose} 대 나 ${win}`;
+  const c = NAMES.map((_, i) => h.filter(x => x.me === i).length), max = Math.max(...c);
+  $('eCount').innerHTML = NAMES.map((n, i) => `<span>${n}</span><i class="${c[i] === max && max ? 'top' : ''}" style="width:${c[i] / Math.max(1, h.length) * 100}%"></i><span>${c[i]}번</span>`).join('');
+  // 이긴 다음, 진 다음에 어떻게 했는지 가운데 더 뚜렷한 버릇 하나
+  const after = (res, same) => { let n = 0, all = 0; h.forEach((x, i) => { if (i && h[i - 1].res === res) { all++; n += (x.me === h[i - 1].me) === same; } }); return {n, all}; };
+  const habits = [['이긴 다음에 같은 손을 또 냈어요', after('win', true)], ['이긴 다음에 손을 바꿨어요', after('win', false)], ['진 다음에 손을 바꿨어요', after('lose', false)], ['진 다음에 같은 손을 또 냈어요', after('lose', true)]]
+    .filter(x => x[1].all > 1).sort((a, b) => b[1].n / b[1].all - a[1].n / a[1].all || b[1].all - a[1].all);
+  const best = habits[0];
+  $('eHabit').innerHTML = (best ? `${best[1].all}번 가운데 ${best[1].n}번, ${best[0]}.<br>` : '')
+    + (tries ? `AI는 내 손을 ${tries}번 가운데 ${hits}번 맞혔어요. 그냥 찍으면 3번에 1번쯤 맞아요.` : '');
+  $('end').hidden = false; $('again').focus({preventScroll: true});
+}
+
+/* 시작 */
+const fail = t => { $('err').textContent = t; $('err').hidden = false; $('goCam').disabled = $('goBtn').disabled = false; $('goCam').textContent = '📷 카메라로 시작'; };
+$('goCam').onclick = async () => {
+  sound(); $('err').hidden = true; $('goCam').disabled = $('goBtn').disabled = true; $('goCam').textContent = '카메라를 켜는 중…';
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'user', width: {ideal: 640}, height: {ideal: 480}}, audio: false}); }
+  catch (e) {
+    return fail(e.name === 'NotAllowedError' ? '카메라가 막혀 있어요. 주소창 옆 카메라 그림을 눌러 “허용”으로 바꿔 주세요.'
+      : e.name === 'NotReadableError' ? '다른 프로그램이 카메라를 쓰고 있어요. 그 프로그램을 끄고 다시 눌러 주세요.'
+      : '카메라를 찾지 못했어요. “버튼으로 시작”을 누르면 바로 할 수 있어요.');
+  }
+  try {
+    $('video').srcObject = stream; await $('video').play();
+    $('goCam').textContent = 'AI가 눈을 뜨는 중…';
+    if (!eyes) { eyes = await loadEyes($('video')); look(); }
+  } catch (e) {
+    console.error(e); stream.getTracks().forEach(t => t.stop());
+    return fail('손을 알아보는 기능을 불러오지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.');
+  }
+  cam = true; document.body.classList.add('cam'); $('view').hidden = false; picks.forEach(b => b.disabled = true);
+  play();
+};
+$('goBtn').onclick = () => { sound(); play(); };
+$('again').onclick = play;
+$('home').onclick = () => location.reload();
+</script>
+</body>
+</html>
