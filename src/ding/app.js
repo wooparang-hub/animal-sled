@@ -17,10 +17,12 @@ ROOM?pad():tv();
 
 /* =================== 선생님 =================== */
 function tv(){
- $('#tv').hidden=false;const code=String(1000+Math.random()*9000|0),tabs=new Map(),conns=new Map(),cv=$('#cv'),R=gl(cv,true);let G=6,len=180,phase='lobby',paused=false,zoom=0,ui=0,seen=new Map(),tiles=new Map();
- const url=location.href.split(/[?#]/)[0]+'?room='+code+(LOCAL?'&local':'');$('#code b').textContent=code;$('#game h2').textContent='용액 땡!  방 '+code;try{new QRCode($('#qr'),{text:url,width:480,height:480,correctLevel:QRCode.CorrectLevel.M})}catch(_){$('#qr').textContent='QR을 만들 수 없어요. 새로고침해 주세요'}
+ $('#tv').hidden=false;let room0={};try{room0=JSON.parse(sessionStorage.getItem('ding-room'))||{}}catch(_){}const code=room0.c||String(1000+Math.random()*9000|0),key=room0.k||(window.crypto&&crypto.getRandomValues?newKey():''),tabs=new Map(),conns=new Map(),cv=$('#cv'),R=gl(cv,true);let G=6,len=180,phase='lobby',paused=false,zoom=0,ui=0,seen=new Map(),tiles=new Map();
+ // 새로고침해도 방 번호가 그대로라 아이들이 QR을 다시 안 찍어도 돼요
+ try{sessionStorage.setItem('ding-room',JSON.stringify({c:code,k:key}))}catch(_){}
+ const url=location.href.split(/[?#]/)[0]+'?room='+code+(LOCAL?'&local':'')+(key&&!LOCAL?'#k='+key:'');$('#code b').textContent=code;$('#game h2').textContent='용액 땡!  방 '+code;try{new QRCode($('#qr'),{text:url,width:480,height:480,correctLevel:QRCode.CorrectLevel.M})}catch(_){$('#qr').textContent='QR을 만들 수 없어요. 새로고침해 주세요'}
  const warn=m=>{$('#warn').hidden=!m;$('#warn').textContent=m||''};if(location.protocol=='file:'&&!LOCAL)warn('파일로 열면 아이들이 못 들어와요. 게임방 주소로 열어 주세요.');
- const net=hostNet(code,{ready(k){if(k=='none')warn('연결 기능을 못 불러왔어요. 새로고침해 주세요.');else if(location.protocol!='file:')warn('')},error(t){if(t=='unavailable-id')return location.reload();if(t!='peer-unavailable')warn('인터넷 연결을 확인해 주세요.')},msg,leave});
+ const net=hostNet(code,key,{state(p,r){const ok=p||r>0;$('#netok').textContent=ok?'연결 준비 됐어요 ✓':'연결 준비 중…';$('#netok').className=ok?'ok':'';if(ok&&location.protocol!='file:')warn('')},error(t,r){if(!r&&t!='peer-unavailable'&&t!='unavailable-id')warn('인터넷 연결을 확인해 주세요.')},msg,leave});
  const list=()=>[...tabs.values()].sort((a,b)=>a.g-b.g),kids=T=>T.seats.filter(s=>s&&!s.bot),send=(s,m)=>s&&s.conn&&net.send(s.conn,m);
  const share=T=>T.seats.forEach((s,i)=>send(s,{t:'s',me:i,s:pub(T,paused)}));
  const room=cid=>net.send(cid,{t:'room',G,n:[...Array(G)].map((_,i)=>tabs.has(i+1)?kids(tabs.get(i+1)).length:0)});
@@ -86,8 +88,8 @@ function pad(){
   row('#hs',HANDS.map((h,i)=>[i,null,el('i',{textContent:h[0]}),h[1]]),'hand');row('#rs',HAIRS.map((h,i)=>[i,null,h]),'hair');row('#cols',HOODIE.map((h,i)=>[i,h]),'col');[...$('#cols').children].forEach((b,i)=>b.setAttribute('aria-label',`옷 색 ${i+1}`));sset(me);
   PV.set({ph:'wait',seats:[null,null,['나',me.hand,me.col,me.hair,1],null],tops:[0,0,0,0],score:[0,0,0,0],hands:[],res:null,seq:0,turn:0})}
  const join=()=>net.send({t:'join',...me});
- function connect(){let dead=false;const lost=()=>{if(dead)return;dead=true;$('#in').disabled=true;$('#in').textContent='연결 중';note(ever?'연결이 끊겼어요. 다시 붙는 중이에요':'선생님 화면을 못 찾았어요. QR을 다시 찍어 주세요');if(joined)say('다시 연결 중…',99);try{net.close()}catch(_){}setTimeout(connect,1500)};
-  net=padNet(ROOM,{open(){ever=true;$('#in').disabled=false;$('#in').textContent='들어가기';note('');if(joined)say('',0);net.send({t:'hi'});joined&&join()},msg,close:lost,error:lost})}
+ function connect(){let dead=false;const lost=why=>{if(dead)return;dead=true;$('#in').disabled=true;$('#in').textContent='연결 중';note(ever?'연결이 끊겼어요. 다시 붙는 중이에요':'선생님 화면을 못 찾았어요. QR을 다시 찍어 주세요 (번호 '+(why||'-')+')');if(joined)say('다시 연결 중…',99);try{net.close()}catch(_){}setTimeout(connect,1500)};
+  net=padNet(ROOM,(location.hash.match(/k=([\w-]+)/)||[])[1]||'',{detour(){if(!ever)note('바로 잇는 길이 막혀서 다른 길로 가는 중이에요. 잠깐만요')},open(){ever=true;$('#in').disabled=false;$('#in').textContent='들어가기';note('');if(joined)say('',0);net.send({t:'hi'});joined&&join()},msg,close:lost,error:lost})}
  $('#in').onclick=()=>{initAudio();me.name=$('#name').value.trim();if(!me.name){note('이름을 써 주세요');return $('#name').focus()}if(!me.g||me.g>G){note('몇 모둠인지 눌러 주세요');return}note('');sset(me);joined=true;join();wake()};
  const wake=()=>{try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{})}catch(_){}};document.addEventListener('visibilitychange',()=>{if(!document.hidden&&joined)wake()});
  const scr=s=>{stage=s;$('#join').hidden=s!='join';$('#cv').hidden=$('#play').hidden=s=='join';$('#fin').hidden=s!='fin';if(s!='play'){$('#pickv').hidden=$('#paus').hidden=true}};
