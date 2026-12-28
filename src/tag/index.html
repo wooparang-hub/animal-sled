@@ -156,7 +156,7 @@ body.flash #play{animation:fl .3s steps(2) 5}
     <div class="set">
       <label class="tog"><input type="checkbox" id="musicTog" checked>노래</label>
       <label class="btn" style="min-height:44px;font-size:15px;padding:6px 12px">노래 고르기<input type="file" id="songFile" accept="audio/*"></label>
-      <span id="songName">기본 노래</span>
+      <span id="songName">Freeze! You're It!</span>
     </div>
     <div class="sp"></div>
     <div id="ctrl" style="display:flex;gap:10px;align-items:center"></div>
@@ -434,13 +434,12 @@ function drawIce(c, x, y, s, frac, t) {
 }
 
 /* ---------- 소리 ---------- */
-let AX = null, musicGain = null, fxGain = null, noiseBuf = null, mTimer = null, mNext = 0, mStep = 0, mBpm = 128, song = null;
+let AX = null, fxGain = null, noiseBuf = null;
 function initAudio() {
   if (AX) { if (AX.state === 'suspended') AX.resume(); return; }
   try {
     AX = new (window.AudioContext || window.webkitAudioContext)();
     const comp = AX.createDynamicsCompressor(); comp.connect(AX.destination);
-    musicGain = AX.createGain(); musicGain.gain.value = 0; musicGain.connect(comp);
     fxGain = AX.createGain(); fxGain.gain.value = .7; fxGain.connect(comp);
     noiseBuf = AX.createBuffer(1, AX.sampleRate, AX.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -457,35 +456,15 @@ function noise(t, dur, vol, out, type, freq, q) {
   const g = AX.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
   s.connect(f); f.connect(g); g.connect(out); s.start(t, Math.random() * .5); s.stop(t + dur + .02);
 }
-// 기본 노래: 통통 튀는 실로폰 쫓기 노래
-const C5 = 523.25, C4 = 261.63, C2 = 65.41;
-const ROOTS = [0, 0, 5, 7, 0, 0, 5, 7];
-const CHORD = {0:[0, 4, 7], 5:[0, 5, 9], 7:[-1, 2, 7]};
-const MEL = [
-  [[0,7],[1,9],[2,7],[3,4],[4,7],[6,12]], [[0,11],[2,9],[4,7],[6,4]], [[0,5],[1,9],[2,12],[4,9],[6,5]], [[0,7],[2,11],[3,14],[4,11],[6,7]],
-  [[0,12],[1,11],[2,9],[3,7],[4,9],[6,4]], [[0,7],[2,4],[4,0],[6,4]], [[0,9],[2,12],[4,9],[5,12],[6,14]], [[0,11],[2,14],[4,19]]];
-function mallet(f, t, len, vol) { osc('sine', f, t, Math.min(.5, len + .2), vol, musicGain); osc('sine', f * 4, t, .06, vol * .25, musicGain); osc('triangle', f * 2, t, .1, vol * .15, musicGain); }
-function playStep(i, t, d) {
-  const bar = Math.floor(i / 8) % 8, s = i % 8, r = ROOTS[bar], out = musicGain;
-  if (s === 0 || s === 4) { const n = s === 0 ? r : (r >= 5 ? r - 5 : r + 7), f = C2 * 2 ** (n / 12);
-    osc('triangle', f * 2, t, d * 1.6, .55, out); osc('sine', f, t, d * 1.7, .45, out); osc('sine', 110, t, .12, .35, out, {to:50, toT:.1}); }
-  if (s === 2 || s === 6) { noise(t, .07, .3, out, 'bandpass', 1500, 1.2); for (const n of CHORD[r]) osc('triangle', C4 * 2 ** (n / 12), t, d * .6, .06, out); }
-  if (s % 2 === 1) noise(t, .025, .07, out, 'highpass', 8000);
-  const mel = MEL[bar];
-  mel.forEach(([st, n], k) => { if (st !== s) return; const nx = k + 1 < mel.length ? mel[k + 1][0] : 8; mallet(C5 * 2 ** (n / 12), t, (nx - st) * d, .3); });
-}
-function sched() { while (mNext < AX.currentTime + .15) { const d = 60 / mBpm / 2; playStep(mStep, mNext, d); mNext += d; mStep++; } }
+const C5 = 523.25;
 const musicWanted = () => $('#musicTog').checked;
-function musicOn(bpm) {
-  mBpm = bpm || 128; if (!musicWanted()) return;
-  if (song) { song.playbackRate = mBpm > 140 ? 1.15 : 1; if (song.paused) { const pr = song.play(); if (pr && pr.catch) pr.catch(() => {}); } return; }
-  if (!AX) return; if (AX.state === 'suspended') AX.resume();
-  if (mTimer) return;
-  musicGain.gain.cancelScheduledValues(AX.currentTime); musicGain.gain.setValueAtTime(.55, AX.currentTime);
-  mStep = 0; mNext = AX.currentTime + .06; mTimer = setInterval(sched, 25);
+function loadSong(src) {
+  const a = new Audio(src); a.loop = true; a.volume = .6; // 노래가 커서 효과음이 묻히지 않게
+  a.preservesPitch = a.mozPreservesPitch = a.webkitPreservesPitch = false; return a;
 }
-function musicOff() { if (song) song.pause(); clearInterval(mTimer); mTimer = null; if (!AX) return;
-  musicGain.gain.cancelScheduledValues(AX.currentTime); musicGain.gain.setValueAtTime(0, AX.currentTime); }
+let song = loadSong('song.mp3');
+function musicOn(bpm) { if (!musicWanted()) return; song.playbackRate = bpm > 140 ? 1.15 : 1; song.play().catch(() => {}); }
+function musicOff() { song.pause(); }
 function sfxTag() { if (!AX) return; const t = AX.currentTime; noise(t, .12, .6, fxGain, 'bandpass', 2200, .8); osc('square', 700, t, .15, .12, fxGain, {to:200, toT:.14}); }
 function sfxIce() { if (!AX) return; const t = AX.currentTime; [0, 4, 7, 12].forEach((n, i) => osc('sine', 1046 * 2 ** (n / 12), t + i * .04, .5, .18, fxGain)); noise(t, .2, .12, fxGain, 'highpass', 6000); }
 function sfxTtang() { if (!AX) return; const t = AX.currentTime; osc('triangle', 880, t, .6, .4, fxGain); osc('sine', 1760, t, .4, .15, fxGain); noise(t, .08, .25, fxGain, 'highpass', 3000); }
@@ -546,8 +525,7 @@ $('#musicTog').onchange = () => { if (!H) return; if (!musicWanted()) musicOff()
 $('#songFile').onchange = e => {
   const f = e.target.files && e.target.files[0]; if (!f) return;
   musicOff();
-  song = new Audio(URL.createObjectURL(f)); song.loop = true;
-  song.preservesPitch = false; song.mozPreservesPitch = false; song.webkitPreservesPitch = false;
+  song = loadSong(URL.createObjectURL(f));
   $('#songName').textContent = f.name.replace(/\.[^.]+$/, '');
   if (H && (H.phase === 'play' || H.phase === 'pen')) musicOn(H.phase === 'pen' ? 156 : 128);
 };
@@ -619,7 +597,7 @@ function setPhase(ph, banner, cls, sub) { H.phase = ph; H.timers.forEach(clearTi
 function later(ms, fn) { H.timers.push(setTimeout(fn, ms)); }
 
 function startGame() {
-  if (H.players.size < 2) return; initAudio(); musicOff();
+  if (H.players.size < 2) return; initAudio(); musicOff(); song.currentTime = 0;
   for (const p of H.players.values()) { p.it = false; p.frozen = 0; p.stun = 0; p.noBack = null; p.ttang = 0; p.caught = 0; p.dance = 0; p.iceCd = 0; }
   // 술래는 흩어 놓고 시작
   for (const p of H.players.values()) { const [x, y] = freeSpot(); p.x = x; p.y = y; }

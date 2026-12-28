@@ -139,7 +139,7 @@ body.safe #status{background:#ffd84d}
     <div id="roomTag">방 <b id="codeTag">----</b></div>
     <div id="songBox">
       <label class="btn" style="min-height:44px;font-size:16px;padding:6px 14px">노래 파일 고르기<input type="file" id="songFile" accept="audio/*"></label>
-      <span id="songName">기본 노래</span>
+      <span id="songName">Sit Down Quick!</span>
       <label class="tog"><input type="checkbox" id="speedTog" checked>느렸다 빨랐다</label>
       <label class="tog">의자 움직임 <input type="range" id="chairLv" min="1" max="5" step="1" style="width:110px"><b id="chairLvTxt" style="min-width:4.2em"></b></label>
     </div>
@@ -431,13 +431,12 @@ function drawChair(c, x, y, s, color, part, o = {}) {
 }
 
 /* ---------- 소리 ---------- */
-let AX = null, musicGain = null, fxGain = null, noiseBuf = null, mTimer = null, mNext = 0, mStep = 0, song = null;
+let AX = null, fxGain = null, noiseBuf = null;
 function initAudio() {
   if (AX) { if (AX.state === 'suspended') AX.resume(); return; }
   try {
     AX = new (window.AudioContext || window.webkitAudioContext)();
     const comp = AX.createDynamicsCompressor(); comp.connect(AX.destination);
-    musicGain = AX.createGain(); musicGain.gain.value = 0; musicGain.connect(comp);
     fxGain = AX.createGain(); fxGain.gain.value = .7; fxGain.connect(comp);
     noiseBuf = AX.createBuffer(1, AX.sampleRate, AX.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -464,33 +463,14 @@ const chairPow = () => LV[$('#chairLv').value - 1][1];
 const showLv = () => { $('#chairLvTxt').textContent = LV[$('#chairLv').value - 1][0]; };
 $('#chairLv').value = sget('chairLv', 3); showLv();
 $('#chairLv').oninput = () => { showLv(); sset('chairLv', +$('#chairLv').value); };
-// 기본 노래: 실로폰 멜로디 + 붕(베이스) 짝(손뼉). 쉬운 장조 가락
-const C5 = 523.25, C4 = 261.63, C2 = 65.41;
-const ROOTS = [0, 5, 7, 0, 0, 5, 7, 0];
-const CHORD = {0:[0, 4, 7], 5:[0, 5, 9], 7:[-1, 2, 7]};
-const MEL = [
-  [[0,0],[2,4],[4,7],[6,4]], [[0,5],[2,9],[4,12],[6,9]], [[0,7],[2,11],[4,14],[6,11]], [[0,12],[4,7],[6,4]],
-  [[0,4],[1,5],[2,7],[4,12],[6,7]], [[0,9],[1,7],[2,5],[4,9],[6,12]], [[0,11],[2,7],[3,9],[4,11],[6,14]], [[0,12],[4,0]]];
-function mallet(f, t, len, vol) { osc('sine', f, t, Math.min(.6, len + .25), vol, musicGain); osc('sine', f * 4, t, .07, vol * .25, musicGain); osc('triangle', f * 2, t, .12, vol * .15, musicGain); }
-function playStep(i, t, d) {
-  const bar = Math.floor(i / 8) % 8, s = i % 8, r = ROOTS[bar], out = musicGain;
-  if (s === 0 || s === 4) { const n = s === 0 ? r : (r >= 5 ? r - 5 : r + 7), f = C2 * 2 ** (n / 12);
-    osc('triangle', f * 2, t, d * 1.7, .55, out); osc('sine', f, t, d * 1.8, .45, out); osc('sine', 110, t, .12, .35, out, {to:50, toT:.1}); }
-  if (s === 2 || s === 6) { noise(t, .07, .32, out, 'bandpass', 1500, 1.2); noise(t + .012, .05, .2, out, 'bandpass', 1100, 1.4);
-    for (const n of CHORD[r]) osc('triangle', C4 * 2 ** (n / 12), t, d * .7, .07, out); }
-  if (s % 2 === 1) noise(t, .025, .07, out, 'highpass', 8000);
-  const mel = MEL[bar];
-  mel.forEach(([st, n], k) => { if (st !== s) return; const nx = k + 1 < mel.length ? mel[k + 1][0] : 8; mallet(C5 * 2 ** (n / 12), t, (nx - st) * d, .32); });
+const C5 = 523.25;
+function loadSong(src) {
+  const a = new Audio(src); a.loop = true; a.volume = .6; // 노래가 커서 효과음이 묻히지 않게
+  a.preservesPitch = a.mozPreservesPitch = a.webkitPreservesPitch = false; return a;
 }
-function sched() { while (mNext < AX.currentTime + .15) { const bpm = speedOn() ? 100 + speedAt(mStep / 8) * 64 : 124; const d = 60 / bpm / 2; playStep(mStep, mNext, d); mNext += d; mStep++; } }
-function musicOn() {
-  if (song) { song.playbackRate = 1; const pr = song.play(); if (pr && pr.catch) pr.catch(() => {}); return; }
-  if (!AX) return; if (AX.state === 'suspended') AX.resume();
-  musicGain.gain.cancelScheduledValues(AX.currentTime); musicGain.gain.setValueAtTime(.6, AX.currentTime);
-  mStep = 0; mNext = AX.currentTime + .06; clearInterval(mTimer); mTimer = setInterval(sched, 25);
-}
-function musicOff() { if (song) song.pause(); clearInterval(mTimer); if (!AX) return;
-  musicGain.gain.cancelScheduledValues(AX.currentTime); musicGain.gain.setValueAtTime(0, AX.currentTime); }
+let song = loadSong('song.mp3');
+function musicOn() { song.playbackRate = 1; song.play().catch(() => {}); }
+function musicOff() { song.pause(); }
 function sfxStop() { if (!AX) return; const t = AX.currentTime; osc('square', 2300, t, .22, .1, fxGain); osc('square', 2300, t + .28, .45, .1, fxGain); osc('sine', 120, t, .4, .7, fxGain, {to:45, toT:.3}); osc('sawtooth', 900, t, .16, .12, fxGain, {to:160}); }
 function sfxSeat() { if (!AX) return; const t = AX.currentTime; osc('sine', 660, t, .1, .35, fxGain, {to:1320, toT:.08}); }
 function sfxOut() { if (!AX) return; const t = AX.currentTime; [0, 1, 2].forEach(i => osc('triangle', 392 * 2 ** (-i * 2 / 12), t + i * .18, .25, .3, fxGain)); }
@@ -544,11 +524,10 @@ function startHost() {
 }
 $('#songFile').onchange = e => {
   const f = e.target.files && e.target.files[0]; if (!f) return;
-  if (song) song.pause();
-  song = new Audio(URL.createObjectURL(f)); song.loop = true;
-  song.preservesPitch = false; song.mozPreservesPitch = false; song.webkitPreservesPitch = false;
+  song.pause();
+  song = loadSong(URL.createObjectURL(f));
   $('#songName').textContent = f.name.replace(/\.[^.]+$/, '');
-  if (H && H.phase === 'music') { clearInterval(mTimer); if (AX) musicGain.gain.setValueAtTime(0, AX.currentTime); musicOn(); }
+  if (H && H.phase === 'music') musicOn();
 };
 function resize() {
   if (!H) return; const d = H.lite ? .7 : Math.min(2, devicePixelRatio || 1); H.W = H.cv.clientWidth; H.Hh = H.cv.clientHeight;
@@ -600,7 +579,7 @@ function setBanner(text, cls) { const b = $('#banner'); b.className = cls || (te
 function setPhase(ph, banner, cls) { H.phase = ph; H.timers.forEach(clearTimeout); H.timers = []; if (banner != null) setBanner(banner, cls); renderCtrl(); syncAll(); }
 function later(ms, fn) { H.timers.push(setTimeout(fn, ms)); }
 
-function startGame() { if (H.players.size < 2) return; initAudio(); for (const p of H.players.values()) { p.alive = true; p.seat = -1; } H.round = 0; H.winner = null; nextRound(); }
+function startGame() { if (H.players.size < 2) return; initAudio(); song.currentTime = 0; for (const p of H.players.values()) { p.alive = true; p.seat = -1; } H.round = 0; H.winner = null; nextRound(); }
 function placeChairs(n) {
   const out = [];
   for (let i = 0; i < n; i++) { let best = null, bd = -1;
@@ -722,7 +701,7 @@ function update(dt) {
   let spd = 1;
   if (ph === 'music') {
     const k = speedOn() ? speedAt(H.barF) : .5;
-    if (song && !song.paused) song.playbackRate = speedOn() ? .8 + k * .5 : 1;
+    if (!song.paused) song.playbackRate = speedOn() ? .8 + k * .5 : 1;
     H.barF += dt * (100 + k * 64) / 240; spd = .75 + k * .6;
     const tw = speedOn() ? tempoWord(H.barF) : 'mid';
     if (tw !== H.tw) { H.tw = tw; setBanner({slow:'느릿느릿~ 천천히 걸어요', up:'어? 점점 빨라져요!', fast:'빨리빨리!!', down:'휴~ 점점 느려져요', mid:'노래에 맞춰 춤추며 돌아다녀요~'}[tw], tw === 'fast' ? 'gold' : ''); }

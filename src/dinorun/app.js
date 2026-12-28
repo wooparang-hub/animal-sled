@@ -19,7 +19,7 @@ let AX=null,out=null;const initAudio=()=>{try{AX=AX||new(window.AudioContext||wi
 const osc=(type,f,at,dur,vol,to)=>{if(!AX)return;const t=AX.currentTime+at,o=AX.createOscillator(),g=AX.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(out);o.start(t);o.stop(t+dur+.02)};
 const seq=(type,fs,gap,dur,vol)=>fs.forEach((f,i)=>osc(type,f,i*gap,dur,vol));
 const sfx={jump(){osc('square',300,0,.14,.09,640)},yes(){osc('sawtooth',170,0,.2,.16,75);seq('triangle',[660,880,1320],.05,.13,.17)},wet(){osc('sine',700,0,.25,.2,120);osc('triangle',240,.08,.3,.14,520)},bonk(){osc('square',150,0,.16,.2,60)},no(){osc('square',260,0,.12,.16,90);osc('sawtooth',120,.12,.28,.16,50)},fall(){osc('sine',900,0,.5,.16,130)},beep(){osc('square',520,0,.16,.12)},go(){seq('square',[1040,1040],.1,.25,.12)},win(){seq('triangle',[523,659,784,1047,784,1047],.13,.4,.24)}};
-const MEL=[392,0,523,587,659,0,587,523,440,0,523,440,392,0,330,0,392,0,523,587,659,784,659,587,523,0,587,523,523,0,0,0],BAS=[131,131,110,110,87,98,131,98];let beat=0;setInterval(()=>{if(!AX||!window.__song)return;const i=beat++%32;if(MEL[i])osc('triangle',MEL[i],0,.17,.1);if(i%2==0)osc('square',BAS[i/4|0],0,.14,.045);if(i%4==2)osc('square',2600,0,.03,.016)},165);
+const song=new Audio('song.mp3');song.loop=true;song.volume=.5;
 const glide=(p,dt)=>{p.sx+=p.v*dt;p.age=(p.age||0)+dt;const to=p.x+p.v*min(.5,p.age);p.sx=abs(to-p.sx)>500?to:p.sx+(to-p.sx)*min(1,dt*8);p.sy+=(p.y-p.sy)*min(1,dt*16)};
 // 방 번호 없이 폰으로 열면 혼자 해 보기 (TV 화면은 ?tv)
 const SOLO=!ROOM&&!Q.has('tv')&&(Q.has('solo')||matchMedia('(pointer:coarse)').matches&&min(screen.width,screen.height)<600);
@@ -39,7 +39,7 @@ function tv(){
  const ros=()=>all({t:'ros',l:L.map((p,i)=>[p.id,p.name,p.k,p.d,i])});
  const sync=p=>{const i=L.indexOf(p),run=phase!='lobby'&&i>=0;send(p,{t:'st',s:run?phase:phase=='lobby'?sel.includes(p.id)?'next':'lobby':'watch',me:p.id,c:run?i:p.id%8,seed,len,cd:max(0,t0-now()),x:p.x,no:p.no,w:p.words,fin:p.fin,of:L.length,...(phase=='end'&&run?{rk:rank().indexOf(p)+1}:{})})};
  const reset=p=>Object.assign(p,{x:0,y:0,v:0,sx:0,sy:0,hurt:0,no:0,fin:0,words:[],ate:new Set(),eatT:-9,noT:-9,wetT:-9,r:p.bot?runner():null});
- function setPhase(s){phase=s;$('#lobby').hidden=s!='lobby';$('#hudtv').hidden=s!='race';$('#stage').hidden=s=='lobby'||s=='race';window.__song=s=='race';ps().forEach(sync)}
+ function setPhase(s){phase=s;$('#lobby').hidden=s!='lobby';$('#hudtv').hidden=s!='race';$('#stage').hidden=s=='lobby'||s=='race';if(s=='race'){song.currentTime=0;song.play().catch(()=>{})}else song.pause();ps().forEach(sync)}
  function add(o){let p=ps().find(p=>p.pid==o.pid);if(!p){p={id:order++,pid:o.pid,bot:!!o.bot,sk:.45+Math.random()*.5,ran:0,best:0};I.set(p.id,p);reset(p)}
   p.name=clean(o.name);p.k=kind(o.k);p.d=dress(o.d);if(o.conn&&p.conn&&p.conn!=o.conn)conns.delete(p.conn);p.conn=o.conn||null;list();ros();return p}
  function msg(cid,m){if(!m||typeof m!='object')return;
@@ -103,7 +103,7 @@ function tv(){
   [...L].reverse().forEach(p=>{const i=L.indexOf(p),x=mx+mw*min(1,p.sx/END);c.fillStyle='#fff';c.strokeStyle=TC[i];c.lineWidth=5*k;c.beginPath();c.arc(x,my-36*k,29*k,0,TAU);c.fill();c.stroke();c.save();c.translate(x-2*k,my-18*k);c.scale(.37*k,.37*k);figure(c,p.k,p.d,T+i,{});c.restore()});
   if(T-wipe<.6&&s){c.fillStyle='#1e0e36';c.globalAlpha=1-(T-wipe)/.6;c.fillRect(0,0,span,h);c.globalAlpha=1}if(T-wipe<2.2&&!ready)tag(c,`${s+1}. ${STAGES[s].n}`,span/2,h*.33,92*k,'rgba(30,18,50,.86)','#ffd25e');
   if(ready){const n=Math.ceil((t0-now())/1000);tag(c,n>3?'준비!':String(n),span/2,h*.36,170,'rgba(30,18,50,.86)','#ffd25e')}}
- const ready0=()=>now()<t0;onresize=list;list();if(Q.has('local')||Q.has('test'))window.__H={I,bots,auto,start,how,end,missed,fast(n){t0=0;for(let i=0;i<n/DT;i++)for(const p of L)if(p.r&&!p.fin){think(p.r,C,p.sk);step(p.r,C,(g,k)=>eat(p,g,k))}},get L(){return L},get phase(){return phase},get C(){return C},get sel(){return sel}}
+ const ready0=()=>now()<t0;onresize=list;list();if(Q.has('local')||Q.has('test'))window.__H={song,I,bots,auto,start,how,end,missed,fast(n){t0=0;for(let i=0;i<n/DT;i++)for(const p of L)if(p.r&&!p.fin){think(p.r,C,p.sk);step(p.r,C,(g,k)=>eat(p,g,k))}},get L(){return L},get phase(){return phase},get C(){return C},get sel(){return sel}}
 }
 function hole(c,X){c.fillStyle='#1a0c2e';c.fill(blob(X,2,105,24));c.fillStyle='rgba(120,220,255,.35)';c.fill(blob(X,8,78,13));tag(c,'아래 지층으로!',X-30,-240,40,'#e5383b')}
 
