@@ -9,6 +9,9 @@ for path in ['../sled/lib/three.min.js', '../sled/lib/peerjs.min.js', '../sled/l
 if os.path.exists('cover.jpg'):
     assert s.count('src="cover.jpg"') == 1
     s = s.replace('src="cover.jpg"', 'src="data:image/jpeg;base64,' + base64.b64encode(open('cover.jpg', 'rb').read()).decode() + '"')
+# 기본 배경 음악도 파일 안에 넣어요
+assert s.count("DEF_MUS = 'music.mp3'") == 1
+s = s.replace("DEF_MUS = 'music.mp3'", "DEF_MUS = 'data:audio/mpeg;base64," + base64.b64encode(open('music.mp3', 'rb').read()).decode() + "'")
 os.makedirs('../../shark', exist_ok=True)
 open('../../shark/index.html', 'w', encoding='utf-8').write(s)
 print('ok', len(s) // 1024, 'KB')

@@ -652,17 +652,17 @@ function bgmOn() { if (!AX || bgm) return; for (const g of SONG) if (g.a) { g.st
     else { if (SONG[0].a) { nx = t + .1; return; } if (M[i % 16]) osc('triangle', M[i % 16], t, .24, .07); if (i % 2 === 0) osc('sine', B[(i >> 1) % 8], t, .3, .16); i++; nx = t + .21; } }, 25); }
 function bgmOff() { clearInterval(bgm); bgm = 0; for (const g of SONG) if (g.a) g.a.pause(); }
 // 선생님이 넣은 노래 두 곡: [평소, 상어 올 때]. 이 컴퓨터에 저장돼서 다음에도 나와요
-const SONG = [{}, {}];
+const SONG = [{}, {}], DEF_MUS = 'music.mp3'; // 기본 배경 음악 「Splash Zone Sprint」 (평소 칸이 비어 있으면 나와요)
 function songMix() { const m = clamp((H.dg - .12) * 4, 0, 1), v = [SONG[1].a || !SONG[0].a ? 1 - m : 1 - m * .75, m]; SONG.forEach((g, i) => { if (g.a) { g.a.volume += (v[i] * .8 - g.a.volume) * .12; if (i) g.a.playbackRate = 1 + H.dg * .15; } }); }
 const songDB = (mode, fn) => { try { const q = indexedDB.open('shark-song', 1); q.onupgradeneeded = () => q.result.createObjectStore('s'); q.onsuccess = () => { try { fn(q.result.transaction('s', mode).objectStore('s')); } catch (_) {} }; } catch (_) {} };
 function initSongs() {
   document.querySelectorAll('.song').forEach((el, i) => {
     const g = SONG[i], nm = el.querySelector('span'), [play, del] = el.querySelectorAll('button'), inp = el.querySelector('input');
     g.stop = () => { if (g.a) g.a.pause(); play.textContent = '▶'; };
-    const set = f => { g.stop(); if (g.u) URL.revokeObjectURL(g.u); g.u = g.a = null; if (f) { g.a = new Audio(g.u = URL.createObjectURL(f)); g.a.loop = true; g.a.onerror = () => { set(null); nm.textContent = '이 파일은 못 틀어요. 다른 노래로!'; }; } nm.textContent = f ? f.name || '넣은 노래' : '눌러서 노래 고르기'; play.hidden = del.hidden = !f; };
+    const set = f => { g.stop(); if (g.u) URL.revokeObjectURL(g.u); g.u = g.a = null; if (f) { g.a = new Audio(g.u = URL.createObjectURL(f)); g.a.onerror = () => { set(null); nm.textContent = '이 파일은 못 틀어요. 다른 노래로!'; }; } else if (!i) g.a = new Audio(DEF_MUS); if (g.a) g.a.loop = true; nm.textContent = f ? f.name || '넣은 노래' : i ? '눌러서 노래 고르기' : 'Splash Zone Sprint'; play.hidden = !g.a; del.hidden = !f; };
     set(null); inp.onchange = () => { const f = inp.files[0]; if (!f) return; set(f); inp.value = ''; songDB('readwrite', st => st.put(f, i)); };
     play.onclick = () => { if (g.a.paused) { SONG.forEach(o => o.stop()); g.a.volume = .8; g.a.playbackRate = 1; g.a.play().then(() => { play.textContent = '⏸'; }, () => {}); } else g.stop(); }; del.onclick = () => { set(null); songDB('readwrite', st => st.delete(i)); };
-    songDB('readonly', st => { const q = st.get(i); q.onsuccess = () => { if (q.result && !g.a) set(q.result); }; });
+    songDB('readonly', st => { const q = st.get(i); q.onsuccess = () => { if (q.result && !g.u) set(q.result); }; });
   });
 }
 
