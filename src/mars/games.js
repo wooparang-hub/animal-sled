@@ -87,7 +87,7 @@ G.dig=(R,api)=>{
   if(ending)return;let i=0;while(i<N-1&&b>edge(i+1,a))i++;const l=LAYERS[i];api.busy();
   if(step==1){if(order.includes(i))return;if(i==N-1-order.length){order.push(i);SFX.good();tip.textContent=order.length<N?`${l.n}! 그다음은?`:'다 찾았어요!';if(order.length==N){step=2;setTimeout(()=>{order=[];tip.textContent='옛날에 물속이었던 층을 눌러서 파요';api.hints=['bh2'];api.say('bq2','think')},api.fast?50:1100);ending=true;setTimeout(()=>ending=false,api.fast?60:1200)}}
    else{shake=1;sh=i;SFX.bad();tip.textContent='그보다 먼저 쌓인 층이 있어요';api.say('no','think')}}
-  else if(l.w){ending=true;water=.01;tip.textContent='물속에 살던 조개와 물고기! 여기를 파요';SFX.rumble(1.3);setTimeout(api.done,api.fast?300:3600)}
+  else if(l.w){ending=true;water=.01;tip.textContent='물속에 살던 조개와 물고기! 여기를 파요';SFX.play('dig');setTimeout(api.done,api.fast?300:3600)}
   else{shake=1;sh=i;SFX.bad();tip.textContent=l.no;api.say('no','think')}};
  c.onpointermove=e=>{const p=fin.get(e.pointerId);if(!p||step)return;const q=c.at(e);rub(...q,...p);fin.set(e.pointerId,q)};c.onpointerup=c.onpointercancel=e=>fin.delete(e.pointerId);
  api.hints=['bh0'];return stop};
@@ -208,6 +208,29 @@ G.rocket=(R,api)=>{
    if(full&&!run){run=true;k=5;c.textContent=k;SFX.tick();tm=setInterval(()=>{k--;api.busy();c.textContent=k||'발사!';SFX.tick();if(!k){clearInterval(tm);end=true;fly()}},api.fast?60:1000)}
    if(!full&&run){run=false;clearInterval(tm);c.textContent=5;t.textContent='누가 손을 뗐어요! 다 같이 다시!';SFX.bad();api.say('gr','oh')}}
   R.replaceChildren(el('.game.pads.n'+n,t,c,el('.padbox',...ps)))}
- function fly(){api.say('go','yay');SFX.rumble(4.5);const f=el('.fly',el('.sky'),el('.ship'));f.firstChild.style.backgroundImage=`url(${IMG.base})`;f.lastChild.innerHTML=ROCKET;R.replaceChildren(f);setTimeout(()=>off||api.done(),api.fast?100:5200)}
- next();return()=>{off=true;clearInterval(tm)}};
-const ROCKET=`<svg viewBox="0 0 100 230"><defs><linearGradient id="rb"><stop stop-color="#8f9aa3"/><stop offset=".3" stop-color="#fff"/><stop offset=".65" stop-color="#e4e8ea"/><stop offset="1" stop-color="#7b858d"/></linearGradient><linearGradient id="fl" x2="0" y2="1"><stop stop-color="#fffbe0"/><stop offset=".35" stop-color="#ffc247"/><stop offset="1" stop-color="#ff5a1f" stop-opacity="0"/></linearGradient></defs><path class="fire" d="M36 150Q50 240 64 150Z" fill="url(#fl)"/><path d="M30 108L8 150V158L32 146ZM70 108L92 150V158L68 146Z" fill="#c2491d"/><path d="M50 4Q76 40 72 110L68 150H32L28 110Q24 40 50 4Z" fill="url(#rb)"/><path d="M50 4Q63 22 68 46H32Q37 22 50 4Z" fill="#d9571f"/><circle cx="50" cy="70" r="12" fill="#2c4250" stroke="#5f6b73" stroke-width="4"/><path d="M43 66q5-6 11-3" stroke="#bfe3f2" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M36 150H64L60 158H40Z" fill="#454d53"/></svg>`;
+ let halt;function fly(){api.say('go','yay');SFX.play('launch');const f=el('.fly');R.replaceChildren(f);halt=launch(f);setTimeout(()=>off||api.done(),api.fast?100:11000)}
+ next();return()=>{off=true;clearInterval(tm);halt&&halt()}};
+// 발사 장면 11초: 불붙기 → 연기를 뿜으며 솟기 → 별이 보이는 높은 하늘 → 화성 기지 앞에 거꾸로 불을 뿜으며 내려앉기. 때는 sound.py의 launch와 똑같이 맞춰요
+function launch(box){
+ const pic=n=>{const i=new Image;i.src=IMG[n];return i},ship=pic('rocket'),from=pic('mars'),to=pic('base'),lerp=(t,...p)=>{for(let i=1;i<p.length;i++)if(t<p[i][0]){const[a,u]=p[i-1],[b,v]=p[i],k=(t-a)/(b-a);return u+(v-u)*Math.max(0,k)}return p[p.length-1][1]};
+ const puff=(r,g,b,hard)=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');for(let i=0;i<(hard?1:16);i++){const a=i*2.4,d=hard?0:Math.sqrt(i/16)*34,q=hard?64:28,u=64+Math.cos(a)*d,v=64+Math.sin(a)*d,l=hard?0:(-Math.sin(a)*d)/34*34,o=x.createRadialGradient(u,v,0,u,v,q);o.addColorStop(0,`rgba(${r+l|0},${g+l|0},${b+l|0},${hard?1:.34})`);o.addColorStop(1,`rgba(${r},${g},${b},0)`);x.fillStyle=o;x.fillRect(0,0,128,128)}return c};
+ const SMOKE=[puff(214,188,168),puff(176,140,118),puff(232,214,198)],HOT=puff(255,170,80),GLOW=puff(255,150,50,1),CORE=puff(255,244,214,1),stars=Array.from({length:130},()=>[Math.random(),Math.random(),Math.random()]),ps=[],t0=performance.now(),soft=document.createElement('canvas');let owe=0;   // soft: 윗변이 하늘색으로 스르르 사라지는 배경
+ from.onload=()=>{soft.width=from.width;soft.height=from.height;const x=soft.getContext('2d'),s=x.createLinearGradient(0,0,0,soft.height*.17);s.addColorStop(0,'transparent');s.addColorStop(1,'#000');x.drawImage(from,0,0);x.globalCompositeOperation='destination-in';x.fillStyle=s;x.fillRect(0,0,soft.width,soft.height)};
+ return stage(box,(x,w,h,dt)=>{
+  const t=(performance.now()-t0)/1000,land=t>6.3,g=h*.86,rh=land?h*.46:h*.6,rw=rh*(ship.width/ship.height||.3),cx=w/2;
+  const up=t<1.5?0:(t-1.5)**2*h*.17,cam=land?0:Math.max(0,up-h*lerp(t,[1.5,.08],[4.6,.27])),y=land?h*lerp(t,[6.3,1.25],[7.4,.62],[8.5,.2],[9.3,.02],[9.5,0]):up,base=g-y+cam;   // base: 로켓 꼬리의 화면 높이
+  const fire=lerp(t,[.28,0],[.6,.75],[1.6,1],[5.6,1],[6.3,.5],[6.9,.75],[8.8,1],[9.4,.8],[9.55,0]),high=land?0:Math.min(1,cam/(h*1.9)),sh=fire*(land?lerp(t,[6.3,1],[8.6,5]):lerp(t,[.3,7],[2.5,11],[5.2,2]))*h/720;
+  x.save();x.fillStyle='#120c1c';x.fillRect(0,0,w,h);x.translate((Math.random()-.5)*sh*2,(Math.random()-.5)*sh*2);
+  const back=(i,dy)=>{const k=Math.max(w/i.width,h/i.height)*1.06;x.drawImage(i,cx-i.width*k/2,h*1.03-i.height*k+dy,i.width*k,i.height*k)};
+  if(high>.35){x.fillStyle='#fff';for(const[a,b,z]of stars){x.globalAlpha=(high-.35)*1.5*(.3+z*.7);x.fillRect(a*w,((b+cam/h*.02*(1+z))%1)*h,1+z*1.6,1+z*1.6)}}
+  if(land)to.width&&back(to,0);else{x.globalAlpha=Math.max(0,1-high*1.25);const s=x.createLinearGradient(0,cam*.55+h*.1,0,cam*.55-h*1.1);s.addColorStop(0,'rgb(181,146,111)');s.addColorStop(.45,'#7d5148');s.addColorStop(1,'#120c1c');x.fillStyle=s;x.fillRect(-40,-40,w+80,h+80);back(soft,cam*.55)}x.globalAlpha=1;
+  // 연기: 뿜어져 내려가 땅에 부딪히면 옆으로 퍼져요
+  const near=base<g+h*.5&&g+cam-base<h*.8;owe+=fire*dt*(near?95:45);while(owe>1&&ps.length<260){owe--;const s=Math.random()<.5?-1:1;ps.push({x:cx+(Math.random()-.5)*rw*.5,y:base-cam+rh*.1,u:s*Math.random()*w*.03,v:h*(.9+Math.random()*.5),l:0,d:2.6+Math.random()*2.4,r:rw*(.3+Math.random()*.2),k:Math.random()*3|0,s,f:g})}
+  for(let i=ps.length;i--;){const p=ps[i];p.l+=dt;if(p.l>p.d||p.y+cam-p.r*3>h*1.6){ps.splice(i,1);continue}p.x+=p.u*dt;p.y+=p.v*dt;if(p.y>p.f&&p.v>0){p.y=p.f+Math.random()*h*.07;p.u=p.s*w*(.12+Math.random()*.36);p.v=-h*(.01+Math.random()*.05)}p.u*=1-dt*.75;if(p.v>0)p.v*=1-dt*1.5;
+   const k=p.l/p.d,r=p.r*(1+k*6);x.globalAlpha=Math.min(1,p.l*7)*(1-k)**1.3*.8;x.drawImage(SMOKE[p.k],p.x-r,p.y+cam-r,r*2,r*2);if(p.l<.5){x.globalAlpha=(1-p.l*2)*.8*fire;x.drawImage(HOT,p.x-r,p.y+cam-r,r*2,r*2)}}
+  // 불꽃: 하얀 심지, 주황 겉불, 주변을 물들이는 빛
+  if(fire>0){x.globalCompositeOperation='lighter';const L=rh*(land?.42:.62)*fire*(.9+Math.random()*.2),q=(c,r,l,a,o)=>{x.globalAlpha=a;x.drawImage(c,cx-r,base-l*o,r*2,l)};
+   q(GLOW,w*.42,h*.95,.3*fire,.45);q(GLOW,rw*.95,L*2,.75,.2);for(const s of[-.2,0,.2]){const z=rw*.26*(.85+Math.random()*.3);x.globalAlpha=.9;x.drawImage(GLOW,cx+s*rw-z*1.3,base-L*.13,z*2.6,L*1.25);x.globalAlpha=1;x.drawImage(CORE,cx+s*rw-z*.7,base-L*.07,z*1.4,L*.75)}x.globalCompositeOperation='source-over'}
+  x.globalAlpha=1;if(ship.width)x.drawImage(ship,cx-rw/2,base-rh*.985,rw,rh);
+  if(near&&t>.3){for(const p of ps)if(p.r<rw*.36&&p.y>p.f-h*.02&&p.l>.3){const k=p.l/p.d,r=p.r*(1+k*5);x.globalAlpha=(1-k)**1.5*.55;x.drawImage(SMOKE[p.k],p.x-r,p.y+cam-r*.5,r*2,r*2)}}   // 로켓 앞쪽으로도 연기가 지나가요
+  const wh=Math.max(0,1-Math.abs(t-.42)*5)*.5+Math.max(0,1-Math.abs(t-6.3)*3.2);if(wh>0){x.globalAlpha=Math.min(1,wh);x.fillStyle=t>5?'#1a1020':'#fff1d8';x.fillRect(-40,-40,w+80,h+80)}x.restore()},1.5)[1]}

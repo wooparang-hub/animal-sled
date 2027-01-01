@@ -2,15 +2,17 @@
 const $=i=>document.getElementById(i),P=new URLSearchParams(location.search),FAST=P.has('fast'),TRY=P.get('try'),sleep=s=>new Promise(r=>setTimeout(r,FAST?30:s*1000));
 const mem={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(_){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}};
 /* ---------- 소리 ---------- */
-let AC=null,mute=false,rubT=0;const BUF={};let talking=null;
+let AC=null,mute=false,rubT=0;const BUF={},LOUD=new Set;let talking=null;
+const sound=async(k,t)=>BUF[k]=BUF[k]||await new Promise((y,n)=>AC.decodeAudioData(Uint8Array.from(atob(t),c=>c.charCodeAt(0)).buffer,y,n)),quiet=()=>{hush();LOUD.forEach(s=>s.stop())};
 addEventListener('pointerdown',()=>{try{AC=AC||new(window.AudioContext||webkitAudioContext)();AC.resume()}catch(_){}},true);
 const tone=(f,d,t='sine',v=.12,w=0,f2=f)=>{if(!AC||mute)return;const o=AC.createOscillator(),g=AC.createGain(),s=AC.currentTime+w;o.type=t;o.frequency.setValueAtTime(f,s);o.frequency.exponentialRampToValueAtTime(f2,s+d);g.gain.setValueAtTime(.0001,s);g.gain.linearRampToValueAtTime(v,s+.012);g.gain.exponentialRampToValueAtTime(.0001,s+d);o.connect(g).connect(AC.destination);o.start(s);o.stop(s+d+.02)};
 const SFX={tap(){tone(520,.09,'triangle',.1)},good(){[523,659,784,1047].forEach((f,i)=>tone(f,.28,'triangle',.12,i*.08))},bad(){tone(210,.25,'triangle',.14,0,140)},tick(){tone(880,.13,'square',.06)},beat(){tone(75,.16,'sine',.5,0,45);tone(65,.14,'sine',.3,.17,42)},
  rub(){const n=performance.now();if(n-rubT>90){rubT=n;tone(150+Math.random()*60,.07,'triangle',.04)}},stir(){const n=performance.now();if(n-rubT>200){rubT=n;tone(380+Math.random()*160,.12,'sine',.04,0,600)}},
- rumble(s){tone(48,s,'sawtooth',.16,0,70);tone(36,s,'sine',.4,0,52)},alarm(){[0,.5,1].forEach(w=>{tone(620,.22,'triangle',.12,w);tone(470,.22,'triangle',.12,w+.25)})}};
+ // 녹음된 큰 소리: launch, fall, crash, dig. 돌려주는 함수를 부르면 스르르 꺼져요
+ play(n,v=.85){let end=false,s,a;if(!AC||mute||FAST)return()=>{};sound(n,SO[n]).then(b=>{if(end||mute)return;s=AC.createBufferSource();a=AC.createGain();a.gain.value=v;s.buffer=b;s.connect(a).connect(AC.destination);s.start();LOUD.add(s);s.onended=()=>LOUD.delete(s)}).catch(()=>{});return()=>{end=true;if(s){a.gain.setTargetAtTime(0,AC.currentTime,.12);s.stop(AC.currentTime+.6)}}},alarm(){[0,.5,1].forEach(w=>{tone(620,.22,'triangle',.12,w);tone(470,.22,'triangle',.12,w+.25)})}};
 // 또리 목소리. 다 말하면 끝나는 약속을 돌려줘요. 소리를 못 내는 기기에서는 글 길이만큼 기다려요
 async function voice(id){hush();const me=talking={},read=sleep(1+SAY[id].length*.11);if(!AC||mute||AC.state!='running')return read;
- try{if(!BUF[id]){const b=Uint8Array.from(atob(VO[id]),c=>c.charCodeAt(0));BUF[id]=await new Promise((y,n)=>AC.decodeAudioData(b.buffer,y,n))}if(talking!=me)return;const s=AC.createBufferSource();s.buffer=BUF[id];s.connect(AC.destination);me.s=s;s.start();await Promise.race([new Promise(r=>s.onended=r),sleep(BUF[id].duration+1)])}catch(_){await read}}
+ try{await sound(id,VO[id]);if(talking!=me)return;const s=AC.createBufferSource();s.buffer=BUF[id];s.connect(AC.destination);me.s=s;s.start();await Promise.race([new Promise(r=>s.onended=r),sleep(BUF[id].duration+1)])}catch(_){await read}}
 function hush(){if(talking&&talking.s)try{talking.s.stop()}catch(_){}talking=null}
 /* ---------- 배경: 천천히 다가가는 사진과 떠다니는 모래 먼지 ---------- */
 let bgN='';function bg(n){if(n==bgN)return;bgN=n;const d=el('.pic');d.style.backgroundImage=`url(${IMG[n]})`;$('bg').append(d);requestAnimationFrame(()=>requestAnimationFrame(()=>d.classList.add('on')));const o=[...$('bg').children].slice(0,-1);setTimeout(()=>o.forEach(x=>x.remove()),1700)}
@@ -43,11 +45,11 @@ function tv(){
  const pop=(h,t,u)=>{$('pop').replaceChildren(el('.paper',el('h2',h),el('.qr'),el('p',t),btn('닫기',()=>$('pop').hidden=true,'go')));qr($('pop').querySelector('.qr'),u);$('pop').hidden=false};
  document.querySelectorAll('.tq').forEach(b=>b.onclick=()=>pop('선생님 폰','선생님 폰으로만 찍어 주세요. 통과와 다시 단추가 떠요.',teach));$('gq').onclick=()=>pop('모둠 태블릿','태블릿으로 찍으면 하던 곳에서 이어져요.',join);
  document.querySelectorAll('.new').forEach(b=>b.onclick=()=>{if(b.dataset.s){localStorage.removeItem(K);location.reload()}else{b.dataset.s=1;b.textContent='정말 새로 시작할까요?';setTimeout(()=>{b.dataset.s='';b.textContent='새로 시작'},3500)}});
- $('snd').onclick=()=>{mute=!mute;if(mute)hush();$('snd').textContent=mute?'소리 켜기':'소리 끄기'};
- $('go').onclick=story;$('skip').onclick=()=>{skip=true;hush();play()};
+ $('snd').onclick=()=>{mute=!mute;if(mute)quiet();$('snd').textContent=mute?'소리 켜기':'소리 끄기'};
+ $('go').onclick=story;$('skip').onclick=()=>{skip=true;quiet();play()};
  async function story(){H.phase='intro';skip=false;show('story');sync();const b=$('story');
   const line=async(id,n,pic,cls)=>{if(skip)return;bg(pic);b.className=cls||'';$('tori').src=n?IMG[n]:'';$('tori').hidden=!n;$('sline').textContent=SAY[id];await voice(id);if(!skip)await sleep(.5)};
-  SFX.alarm();await line('t1','','ship','alarm');SFX.rumble(3.5);await line('t2','','ship','alarm crash');if(!skip){b.className='boom';SFX.rumble(1.2);await sleep(1.1)}
+  SFX.alarm();await line('t1','','ship','alarm');const calm=skip?()=>{}:SFX.play('fall',.6);await line('t2','','ship','alarm crash');calm();if(!skip){b.className='boom';SFX.play('crash',1);await sleep(1.6)}
   await line('t3','hi','mars');await line('t4','think','base');await line('t5','yay','mars');if(!skip)play()}
  function play(){if(H.phase!='intro')return;H.phase='play';sync()}
  let stopF=null;
@@ -65,7 +67,7 @@ function lane(s,act,phone){
  const skip=btn('넘기기',b=>{if(b.dataset.s)act(s.g,{t:'pass',g:s.g,s:s.step});else{b.dataset.s=1;b.textContent='정말?';setTimeout(()=>{b.dataset.s='';b.textContent='넘기기'},3000)}},'mini');
  const bs=s.wait?[btn('통과!',()=>act(s.g,{t:'pass',g:s.g,s:s.step}),'go'),btn('다시!',()=>act(s.g,{t:'again',g:s.g}),'soft')]:s.step<LAST?[skip]:[el('b.in','도착!')];
  const m=MS[s.step],info=el('small',(s.on?'':'태블릿이 끊겼어요 · ')+(s.wait?`${m.t}, 준비됐어요!`:m?`${m.t} 하는 중`:'화성 기지')+` · 산소 ${s.o2}`);
- const r=el('.rk');r.innerHTML=ROCKET;r.style.left=s.step/LAST*100+'%';const way=el('.way',el('.line'),...Array.from({length:LAST+1},(_,i)=>{const d=el('i'+(i<=s.step?'.on':''));d.style.left=i/LAST*100+'%';return d}),r);
+ const r=el('.rk',img('rocket'));r.style.left=s.step/LAST*100+'%';const way=el('.way',el('.line'),...Array.from({length:LAST+1},(_,i)=>{const d=el('i'+(i<=s.step?'.on':''));d.style.left=i/LAST*100+'%';return d}),r);
  return el('.lane'+(s.wait?'.wait':'')+(s.on?'':'.off'),el('b',gname(s),info),phone?'':way,el('.acts',...bs))}
 
 /* ========== 선생님 폰 ========== */
@@ -92,7 +94,7 @@ function pad(code,key){
  const waiting=on=>{document.body.classList.toggle('waiting',on);if(on)say('wait','yay')};
  $('tip').onclick=()=>{if(!api.hints.length)return;SFX.tap();const h=api.hints[hi++%api.hints.length];if(!seen.has(h)){seen.add(h);send({t:'hint'})}say(h,'think');idle=0};
  setInterval(()=>{if(cur==null||$('play').hidden||document.body.classList.contains('waiting'))return;if(++idle==45){$('dock').classList.add('nudge');$('face').src=IMG.hi;$('bub').textContent=SAY.help}},1000);
- $('mute').onclick=()=>{mute=!mute;if(mute)hush();$('mute').textContent=mute?'소리 켜기':'소리 끄기'};
+ $('mute').onclick=()=>{mute=!mute;if(mute)quiet();$('mute').textContent=mute?'소리 켜기':'소리 끄기'};
  function state(s,ph){const first=!S,was=S;S=s;api.g={name:s.name};me.g=s.g;mem.set('mars-pad',me);$('air').style.width=s.o2+'%';$('airn').textContent=s.o2;
   if(pend&&(s.step>pend.s||s.wait))pend=null;
   if(ph!=phase){phase=ph;
