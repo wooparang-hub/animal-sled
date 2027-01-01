@@ -597,14 +597,14 @@ function startHost(V) {
       secs:[['city', 480], ['hills', 520]],
       sky:{top:'#2f7ad6', mid:'#86c1f0', hor:'#e0f0fb', sun:'#fff0c8', dir:[0.5, 0.5, -0.7], night:0}, fog:['#cfe2f2', 130, 620], hemi:['#e2f0ff', '#8fa6c6', 0.62], light:['#fff0d8', 0.72, 44, 54, 26],
       tint:'#ffffff', rA:'#545c6e', rB:'#a8a19e', band:0, tree:'#ffffff', flake:'#ffffff'},
-    {name:'노을 빙하', e:'🌅', color:'#27ae60', curve:1.1, gap:27, mix:{ball:6, crystal:4, snowman:2},
+    {name:'남극 빙하', e:'🐧', color:'#27ae60', curve:1.1, gap:27, mix:{ball:6, crystal:4, snowman:2},
       secs:[['city', 520], ['jump', 480]],
-      sky:{top:'#43439e', mid:'#d873ad', hor:'#ffbe7d', sun:'#ffb35c', dir:[-0.25, 0.13, -0.95], night:0}, fog:['#eeb0b4', 150, 640], hemi:['#ffe9f2', '#9db2ea', 0.76], light:['#ffb070', 0.7, 58, 40, 14],
-      tint:'#fff0f4', rA:'#3579c4', rB:'#a5dcf6', band:0.5, tree:'#ffffff', flake:'#ffffff'},
+      sky:{top:'#1f62c4', mid:'#7fc0f2', hor:'#f6e4ee', sun:'#ffe9d0', dir:[-0.25, 0.13, -0.95], night:0}, fog:['#cfe3f6', 150, 640], hemi:['#eaf5ff', '#a2c9f4', 0.75], light:['#fff0dc', 0.54, 58, 40, 14],
+      tint:'#e9f2fd', rA:'#4a9fe0', rB:'#c4ecfc', band:0.5, tree:'#ffffff', flake:'#ffffff'},
     {name:'얼음 동굴', e:'🧊', color:'#9b51e0', curve:0.95, gap:25, mix:{icicle:7, crystal:4, snowman:1},
       secs:[['city', 500], ['hills', 500]],
-      sky:{top:'#06264f', mid:'#0d4f8a', hor:'#49b4e6', sun:'#9fe8ff', dir:[0, 0.2, -1], night:0}, fog:['#0b2f63', 50, 330], hemi:['#bfe9ff', '#3f6cc0', 0.66], light:['#dff6ff', 0.46, 12, 64, 12],
-      tint:'#c9ecff', rA:'#2c5f96', rB:'#7fc4ea', band:0, tree:'#ffffff', flake:'#c8f6ff'},
+      sky:{top:'#06264f', mid:'#0d4f8a', hor:'#49b4e6', sun:'#9fe8ff', dir:[0, 0.2, -1], night:0}, fog:['#0d3357', 40, 300], hemi:['#bfe9ff', '#3f6cc0', 0.66], light:['#dff6ff', 0.46, 12, 64, 12],
+      tint:'#dcefff', rA:'#2c5f96', rB:'#7fc4ea', band:0, tree:'#ffffff', flake:'#c8f6ff'},
     {name:'오로라 밤마을', e:'🌌', color:'#ff5e57', curve:1.05, gap:21, mix:{ball:4, rock:4, log:3, snowman:3, tree:2},
       secs:[['jump', 420], ['final', 620]],
       sky:{top:'#050a26', mid:'#0e2150', hor:'#2b4f86', sun:'#c8dcff', dir:[0.55, 0.55, -0.6], night:1}, fog:['#23427a', 120, 560], hemi:['#8fb4ff', '#3d4f96', 0.66], light:['#cfe0ff', 0.5, 40, 56, 20],
@@ -766,8 +766,8 @@ function startHost(V) {
     m.customProgramCacheKey = () => 'snow' + rock;
     m.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, U);
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP, vNm;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vNm = normal;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D nT; uniform vec3 tint, rA, rB; uniform float band, ice, aur, t; varying vec3 vP, vNm;').replace('#include <color_fragment>', `#include <color_fragment>
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP, vNm, vV, vVn;').replace('#include <project_vertex>', '#include <project_vertex>\nvV = mvPosition.xyz; vVn = normalMatrix * normal;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vNm = normal;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D nT; uniform vec3 tint, rA, rB; uniform float band, ice, aur, t; varying vec3 vP, vNm, vV, vVn;').replace('#include <color_fragment>', `#include <color_fragment>
         float n1 = texture2D(nT, vP.xz / 31.).r, n1b = texture2D(nT, vP.xz / 31. + vec2(.012, .004)).r;
         diffuseColor.rgb *= tint;
         ${rock ? `float n2 = texture2D(nT, vP.xz / 140.).r, n2b = texture2D(nT, vP.xz / 140. + vec2(.014, .004)).r, n3 = texture2D(nT, vec2((vP.x + vP.z) / 90., vP.y / 24.)).r;
@@ -776,8 +776,9 @@ function startHost(V) {
         float bd = smoothstep(.25, .75, .5 + .5 * sin(vP.y * .62 + n2 * 7.)) * .7 + .3 * smoothstep(.3, .7, .5 + .5 * sin(vP.y * 1.9 + n1 * 3.));
         vec3 rc = mix(rA, rB, mix(n3, bd, band)) * (1. + (n2b - n2) * 5. + (n1b - n1) * 3.);
         diffuseColor.rgb = mix(diffuseColor.rgb, rc, rk);` : `diffuseColor.rgb *= 1. + (n1b - n1) * .8 + (n1 - .5) * .07;
-        // 얼음길: 속이 비치는 푸른 얼음과 하얀 금
-        float cr = texture2D(nT, vP.xz / 47. + .3).r; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * (.72 + .5 * cr) + vec3(.75, .9, 1.) * smoothstep(.009, .0, abs(cr - .5)) * .4, ice);`}
+        // 동굴 바닥: 눈 사이로 맑고 푸른 얼음이 드러나고, 비스듬히 보면 빛이 비쳐요
+        if (ice > 0.) { float cr = texture2D(nT, vP.xz / 60. + .3).r, cl = smoothstep(.47, .6, cr + (n1 - .5) * .25), gz = pow(1. - abs(dot(normalize(vV), normalize(vVn))), 3.);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.1, .36, .56) * (.7 + n1 * .8) + vec3(.55, .8, .95) * gz * smoothstep(.3, .7, n1b), cl * .8); }`}
         // 밤에는 눈 위로 오로라 빛이 일렁여요
         if (aur > 0.) { float a1 = texture2D(nT, vP.xz / 420. + t * .004).r, a2 = texture2D(nT, vP.zx / 380. - t * .005).r; diffuseColor.rgb += aur * (vec3(.05, .55, .32) * smoothstep(.48, .72, a1) + vec3(.4, .12, .6) * smoothstep(.5, .74, a2)) * .55; }`);
     };
@@ -882,7 +883,7 @@ function startHost(V) {
       });
       parent.add(im);
     }
-    if (lv === 1) buildIgloos(parent, r);
+    if (lv === 1) buildIcebergs(parent, r);
     if (lv === 2) buildCave(parent, r);
     if (lv === 3) {
       buildCity(parent, cityZ, -L - 200);
@@ -904,60 +905,89 @@ function startHost(V) {
     list.forEach(([x, y, z, w, h, ry, rz = 0], i) => { o.position.set(x, y, z); o.scale.set(w, h, w); o.rotation.set(0, ry, rz); o.updateMatrix(); im.setMatrixAt(i, o.matrix); });
     im.castShadow = !VIEW && !!shadow; parent.add(im); return im;
   }
-  // 이글루 마을: 얼음 벽돌로 쌓은 둥근 집, 안에는 따뜻한 불빛, 곁에는 구경하는 펭귄
-  const IGLOO_M = (() => { const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, 512, 256); x.strokeStyle = '#8fb9dc'; x.lineWidth = 5;
-    for (let i = 0; i < 6; i++) { const y = i * 43; x.strokeRect(-9, y, 530, 43); for (let k = 0; k < 9; k++) { x.beginPath(); x.moveTo(k * 64 + (i % 2) * 32, y); x.lineTo(k * 64 + (i % 2) * 32, y + 43); x.stroke(); } }
-    const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.repeat.set(2, 1); return new THREE.MeshLambertMaterial({map:t, side:THREE.DoubleSide}); })();
-  const DOME = new THREE.SphereGeometry(1, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2), PORCH = new THREE.CylinderGeometry(0.42, 0.42, 0.7, 16, 1, true, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2).translate(0, 0, 1.15), DOOR = new THREE.CircleGeometry(0.4, 16, 0, Math.PI).translate(0, 0, 1.2), DOOR_M = new THREE.MeshBasicMaterial({color:'#ffb347', fog:false});
-  function buildIgloos(parent, r) {
-    const list = [], glow = []; let n = 0;
-    for (const s of [-1, 1]) for (let z = 20 - r() * 30; z > -L - 90; z -= 26 + r() * 34) {
-      const lat = s * (HW + 9 + r() * 7), w = W(lat, z), g = landAt(w[0], w[1]); if (g.d < HW + 8) continue;
-      const k = 3.4 + r() * 1.8, ry = yawAt(z) - s * (0.9 + r() * 0.5); list.push([w[0], g.h - 0.4, w[1], k, k, ry]); glow.push([w[0] + Math.sin(ry) * k * 1.6, g.h + k * 0.25, w[1] + Math.cos(ry) * k * 1.6, '#ff9a3c']);
-      if (n++ % 3 === 0) for (let i = 0; i < 2; i++) { const x = s * (HW + 3.4 + i * 1.8), zz = z + 6 + i * 1.3, a = makeAnimal('penguin', '#ff5e57'); a.position.set(...P(x, zz, Hg(x, zz))); a.rotation.y = yawAt(zz) + s * 1.9; a.scale.setScalar(1.15); parent.add(a); }
+  // 진짜 얼음 재질: 둘레 풍경이 비치고, 속은 투명하고, 가장자리는 밝게 빛나요
+  const iceEnv = (() => {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 128), r = mulberry(7);
+    [[0, '#d9f2ff'], [0.3, '#6fb6e2'], [0.52, '#123e6e'], [0.66, '#3f7fb4'], [1, '#e9f5ff']].forEach(a => g.addColorStop(...a)); x.fillStyle = g; x.fillRect(0, 0, 256, 128);
+    for (let i = 0; i < 46; i++) { x.fillStyle = r() < 0.55 ? `rgba(255,255,255,${0.25 + r() * 0.6})` : `rgba(4,30,66,${0.2 + r() * 0.4})`; x.beginPath(); x.ellipse(r() * 256, r() * 80, 2 + r() * 9, 3 + r() * 18, r() - 0.5, 0, 7); x.fill(); }
+    const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; const pm = new THREE.PMREMGenerator(renderer), e = pm.fromEquirectangular(t).texture; t.dispose(); pm.dispose(); return e;
+  })();
+  const iceMat = (color, lo, flat, vc) => { const m = new THREE.MeshStandardMaterial({color, roughness:0.13, metalness:0.38, envMap:iceEnv, envMapIntensity:1.15, transparent:lo < 1, flatShading:flat, vertexColors:!!vc});
+    m.customProgramCacheKey = () => 'ice' + lo; m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
+      float fr = pow(1. - abs(dot(normalize(vViewPosition), normal)), 2.); gl_FragColor.a = mix(${lo.toFixed(2)}, 1., fr); gl_FragColor.rgb += vec3(.22, .5, .72) * fr * .4;`); }; return m; };
+  const ICE_M = iceMat('#e6f6ff', 0.7), BLOCK2_M = iceMat('#b9e2f6', 0.8), BLOCK_M = iceMat('#9fd4f0', 0.82, true), BERG_M = iceMat('#ffffff', 1, true, true);
+  // 빙산: 위에는 눈이 덮이고 아래는 푸른 얼음. 뾰족하게 갈라진 모양 세 가지
+  const BERGS = [1, 2, 3].map(k => { const g = new THREE.CylinderGeometry(0.62, 1, 1, 11, 5).toNonIndexed(), pa = g.attributes.position, col = [], c = new THREE.Color();
+    for (let i = 0; i < pa.count; i++) { const x = pa.getX(i), y = pa.getY(i) + 0.5, z = pa.getZ(i), n = hsh(Math.round(x * 90) + k * 31, Math.round(z * 90) + Math.round(y * 50)), pk = 0.55 + 0.9 * vn(x * 1.7 + k * 9 + 5, z * 1.7 + 5); const q = 1 + (n - 0.5) * 0.3; pa.setXYZ(i, x * q + y * (k - 2) * 0.2, y * pk, z * q * 0.8); }
+    g.computeVertexNormals(); const nm = g.attributes.normal;
+    for (let i = 0; i < pa.count; i++) { const y = pa.getY(i); c.set(nm.getY(i) > 0.45 ? '#ffffff' : '#4aa3dc').lerp(new THREE.Color('#dff3fc'), nm.getY(i) > 0.45 ? 0 : clamp(y * 0.8 + hsh(Math.floor(i / 3), k) * 0.35 - 0.15, 0, 1)); col.push(c.r, c.g, c.b); }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return g; });
+  // 여러 조각으로 된 동물을 한 덩어리로 굳혀서 여러 마리를 가볍게 그려요
+  const bake = o => { o.updateMatrixWorld(true); const pos = [], nor = [], col = []; o.traverse(m => { if (!m.isMesh) return; const g = m.geometry.clone().applyMatrix4(m.matrixWorld).toNonIndexed(), c = m.material.color; pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); for (let i = 0; i < g.attributes.position.count; i++) col.push(c.r, c.g, c.b); g.dispose(); });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return g; };
+  let PENG = null; const PENG_M = new THREE.MeshLambertMaterial({vertexColors:true});
+  function buildIcebergs(parent, r) {
+    const bergs = [[], [], []], pens = []; PENG = PENG || bake(makeAnimal('penguin', '#ff5e57'));
+    for (const s of [-1, 1]) {
+      for (let z = 40; z > -L - 150; z -= 13 + r() * 20) { const k = 2.6 + r() * r() * 7, w = W(s * (HW + 9 + k + r() * 12), z), g = landAt(w[0], w[1]); if (g.d < HW + 7 + k) continue; bergs[Math.floor(r() * 3)].push([w[0], g.h - 0.6, w[1], k, k * (1.1 + r() * 1.1), r() * 6]); }
+      // 길가에 모여 구경하는 펭귄 무리
+      for (let z = -18 - r() * 30; z > -L - 20; z -= 85 + r() * 50) for (let i = 0; i < 4; i++) { const x = s * (HW + 3.3 + (i % 2) * 2 + r()), zz = z + i * 1.5 + r(), k = i === 3 ? 0.7 : 1.1 + r() * 0.2; pens.push([...P(x, zz, Hg(x, zz)), k, k, yawAt(zz) + s * (2.1 + r() * 0.6)]); }
     }
-    for (const [g, m] of [[DOME, IGLOO_M], [PORCH, IGLOO_M], [DOOR, DOOR_M]]) scatter(parent, g, m, list, true);
-    glowDots(parent, glow, 7);
+    bergs.forEach((l, i) => scatter(parent, BERGS[i], BERG_M, l, true)); scatter(parent, PENG, PENG_M, pens, true);
   }
   // 얼음 동굴: 벽과 천장이 길을 완전히 덮어요. 큰 화면 카메라도 동굴 안에서 따라가요
-  const CAVE_M = new THREE.MeshLambertMaterial({vertexColors:true});
-  CAVE_M.onBeforeCompile = sh => {
-    sh.uniforms.nT = U.nT; sh.uniforms.t = U.t;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 cv; varying vec2 vC; varying vec3 vE;').replace('#include <project_vertex>', '#include <project_vertex>\nvC = cv; vE = normalize(mvPosition.xyz) * 1. ; vE.z = abs(dot(vE, normalize(normalMatrix * normal)));');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D nT; uniform float t; varying vec2 vC; varying vec3 vE;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      float a = texture2D(nT, vC / vec2(60., 34.)).r, b = texture2D(nT, vC / vec2(17., 11.)).r, b2 = texture2D(nT, vC / vec2(17., 11.) + .02).r;
-      diffuseColor.rgb *= .75 + a * .6 + (b2 - b) * 2.4;
-      vec3 ice = mix(vec3(.02, .17, .42), vec3(.16, .66, .95), smoothstep(.3, .75, a));
-      totalEmissiveRadiance += ice * .3 + vec3(.6, .95, 1.) * (smoothstep(.012, 0., abs(a - .5)) * .3 + smoothstep(.02, 0., abs(b - .52)) * .16) + vec3(.2, .6, .9) * pow(1. - vE.z, 3.) * .5;
-      totalEmissiveRadiance += vec3(.5, .9, 1.) * smoothstep(.74, .8, b) * (.3 + .3 * sin(t * 2. + vC.x));`);
-  };
-  const ICE_M = new THREE.MeshPhongMaterial({color:'#aee6ff', emissive:'#1c6fb0', specular:'#ffffff', shininess:90, transparent:true, opacity:0.9, flatShading:true});
-  const GEM_M = ['#3fd0ff', '#a77bff', '#4dffd2'].map(c => new THREE.MeshPhongMaterial({color:c, emissive:c, emissiveIntensity:0.55, specular:'#ffffff', shininess:100, flatShading:true}));
-  const ICICLE = (() => { const g = new THREE.ConeGeometry(1, 1, 7, 4), pa = g.attributes.position; for (let i = 0; i < pa.count; i++) { const y = pa.getY(i); pa.setX(i, pa.getX(i) * (1 + 0.18 * Math.sin(y * 17 + i))); } g.rotateX(Math.PI); g.computeVertexNormals(); return g; })();
-  const GEM = (() => { const g = new THREE.CylinderGeometry(0.02, 0.5, 0.45, 6), h = new THREE.CylinderGeometry(0.5, 0.36, 1, 6, 1, true); g.translate(0, 0.95, 0); h.translate(0, 0.23, 0); const a = g.toNonIndexed(), b = h.toNonIndexed(), o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute([...a.attributes.position.array, ...b.attributes.position.array], 3)); o.computeVertexNormals(); return o; })();
+  // 조개껍데기처럼 오목오목 녹은 얼음 벽 무늬 (이어 붙는 그림)
+  const scalTex = (() => { const N = 256, C = 9, d = new Uint8Array(N * N * 4), px = (i, j) => [hsh((i + C) % C + 3, (j + C) % C + 11), hsh((i + C) % C + 23, (j + C) % C + 5)];
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / N * C, v = y / N * C, iu = Math.floor(u), iv = Math.floor(v); let m = 9; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const p = px(iu + a, iv + b); m = Math.min(m, (iu + a + p[0] - u) ** 2 + (iv + b + p[1] - v) ** 2); } const i = (y * N + x) * 4; d[i] = d[i + 1] = d[i + 2] = clamp(m * 230, 0, 255); d[i + 3] = 255; }
+    const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; })();
+  const CAVE_M = new THREE.ShaderMaterial({uniforms:{nT:U.nT, sT:{value:scalTex}, fC:{value:scene.fog.color}}, extensions:{derivatives:true},
+    vertexShader:`attribute vec2 cv; varying vec2 vC; varying vec3 vW, vN; varying float vD;
+      void main(){ vC = cv; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vec4 m = viewMatrix * w; vD = -m.z; gl_Position = projectionMatrix * m; }`,
+    fragmentShader:`uniform sampler2D nT, sT; uniform vec3 fC; varying vec2 vC; varying vec3 vW, vN; varying float vD;
+      float hgt(vec2 p){ return texture2D(sT, p / vec2(58., 40.)).r * 1.5 + texture2D(sT, p / vec2(21., 15.) + .37).r * .45 + texture2D(nT, p / 9.).r * .16; }
+      void main(){
+        vec2 q = vC + (vec2(texture2D(nT, vC / 90.).r, texture2D(nT, vC / 90. + .5).r) - .5) * 9.;
+        float h = hgt(q), fade = clamp(1. - vD / 190., .15, 1.);
+        // 높낮이로 울퉁불퉁한 면 방향 만들기
+        vec3 n0 = normalize(vN), dx = dFdx(vW), dy = dFdy(vW), r1 = cross(dy, n0), r2 = cross(n0, dx); float det = dot(dx, r1);
+        vec2 sx = dFdx(q), sy = dFdy(q); vec3 gr = sign(det) * ((hgt(q + sx) - h) * r1 + (hgt(q + sy) - h) * r2); vec3 n = normalize(abs(det) * n0 - gr * 1.5 * fade);
+        vec3 v = normalize(cameraPosition - vW); float nv = max(dot(n, v), 0.), up = 1. - clamp(vC.y / 75.4, 0., 1.); up = 1. - abs(up * 2. - 1.); // 0: 바닥 쪽, 1: 천장
+        float big = texture2D(nT, vC / 210.).r, mid = texture2D(nT, q / 47.).r, fine = texture2D(nT, q / 5.).r;
+        // 얼음 색: 두꺼운 곳은 짙은 파랑, 얇은 곳은 햇빛이 비쳐 맑은 하늘빛
+        float thin = smoothstep(.42, .72, big * .75 + mid * .25 + up * .12), bowl = clamp(h / 1.5, 0., 1.);
+        vec3 c = mix(vec3(.012, .085, .2), vec3(.05, .34, .58), smoothstep(.25, .7, mid * .5 + bowl * .5)); c = mix(c, vec3(.42, .8, .95), thin * (.35 + .55 * bowl));
+        // 화산재가 섞인 검은 나이테와 작은 공기 방울
+        float st = sin(vC.y * 1.15 + mid * 9. + big * 7.); c *= 1. - .5 * smoothstep(.93, 1., st) * smoothstep(.4, .6, mid); c += vec3(.5, .7, .8) * smoothstep(.7, .8, fine) * .16;
+        // 빛: 천장에서 스며드는 빛, 굴 앞쪽의 밝은 빛, 젖은 얼음의 반짝임
+        float df = .5 + .5 * dot(n, normalize(vec3(.2, -.55, .8))); c *= .5 + .95 * df;
+        vec3 R = reflect(-v, n); float env = texture2D(nT, R.xy * .9 + .5).r, sp = pow(max(dot(R, normalize(vec3(-.15, .35, -.9))), 0.), 26.);
+        float fr = .05 + .95 * pow(1. - nv, 4.); c += vec3(.62, .86, 1.) * (fr * smoothstep(.35, .75, env) * .5 + sp * .55) * fade;
+        // 벽 아래쪽에는 서리와 눈이 쌓여요
+        float fs = smoothstep(.34, .1, up + (mid - .5) * .25 + n.y * -.08); c = mix(c, vec3(.72, .85, .95) * (.55 + .5 * df), fs * .85);
+        gl_FragColor = vec4(mix(c, fC, smoothstep(40., 300., vD)), 1.);
+      }`});
+  // 고드름: 위는 굵고 아래로 갈수록 가늘어지며, 물이 흘러 얼어붙은 마디와 골이 있어요
+  const ICICLE = (() => { const pts = []; for (let i = 0; i <= 12; i++) { const u = i / 12; pts.push(new THREE.Vector2(Math.max(0.01, 0.62 * Math.pow(1 - u, 0.85) + 0.42 * Math.pow(1 - u, 7) + 0.035 * Math.sin(u * 34) * (1 - u * 0.7)), 0.5 - u)); }
+    const g = new THREE.LatheGeometry(pts.reverse(), 9), pa = g.attributes.position; for (let i = 0; i < pa.count; i++) { const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i), a = Math.atan2(z, x), k = 1 + 0.16 * Math.sin(a * 3 + y * 5) + 0.08 * Math.sin(a * 2 - y * 11); pa.setXYZ(i, x * k + 0.07 * Math.sin(y * 7), y, z * k + 0.05 * Math.sin(y * 9 + 1)); } g.computeVertexNormals(); return g; })();
   // 천장 높이. a: 0=오른쪽 벽, π=왼쪽 벽. 44걸음마다 아치처럼 낮아져서 굴이 이어지는 게 보여요
   const CAVE_E = HW + 15, caveRoof = (a, z) => 31 * Math.pow(Math.sin(a), 0.7) * (1 + 0.22 * (vn(z / 19 + a * 2, courseSeed % 91) - 0.5)) * (1 - 0.2 * Math.exp(-Math.pow((((z % 44) + 44) % 44 - 22) / 5, 2)));
   function buildCave(parent, r) {
-    const stp = 5, N = 26, z0 = 110, rows = Math.ceil((L + 290) / stp), E = CAVE_E, pos = [], col = [], cv = [], idx = [], c = new THREE.Color();
-    const roof = caveRoof;
-    for (let i = 0; i <= rows; i++) { const z = z0 - i * stp, k = curv(z);
+    const stp = 3, N = 36, z0 = 110, rows = Math.ceil((L + 290) / stp), E = CAVE_E, pos = [], cv = [], idx = [];
+    const at = (a, z) => { const k = curv(z), rg = (vn(z / 9 + 40, a * 4) - 0.5) * 4.5 - Math.pow(Math.abs(vn(z / 5, a * 7 + 9) * 2 - 1), 0.6) * 1.1; let x = Math.cos(a) * (E + rg); if (k * x < 0) x = Math.sign(x) * Math.min(Math.abs(x), 0.92 / Math.abs(k)); return [x, D(z) + bank(x, z) + 1 + caveRoof(a, z) + rg * Math.sin(a)]; };
+    for (let i = 0; i <= rows; i++) { const z = z0 - i * stp;
       for (let j = 0; j <= N; j++) {
-        const a = j / N * Math.PI, rg = (vn(z / 7 + 40, a * 5) - 0.5) * 3.2; let x = Math.cos(a) * (E + rg); if (k * x < 0) x = Math.sign(x) * Math.min(Math.abs(x), 0.92 / Math.abs(k));
-        const w = W(x, z); pos.push(w[0], D(z) + bank(x, z) + 1 + roof(a, z) + rg * Math.sin(a), w[1]); cv.push(-z, a * 24);
-        c.setRGB(0.3, 0.6, 0.9).multiplyScalar(0.5 + 0.38 * vn(z / 9, a * 4)); col.push(c.r, c.g, c.b);
+        const a = j / N * Math.PI, [x, y] = at(a, z), w = W(x, z); pos.push(w[0], y, w[1]); cv.push(-z, a * 24);
         if (i < rows && j < N) { const p = i * (N + 1) + j; idx.push(p, p + 1, p + N + 1, p + 1, p + N + 2, p + N + 1); }
       } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('cv', new THREE.Float32BufferAttribute(cv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('cv', new THREE.Float32BufferAttribute(cv, 2)); g.setIndex(idx); g.computeVertexNormals();
     parent.add(new THREE.Mesh(g, CAVE_M));
-    // 벽가의 빛나는 수정과 천장에 빽빽한 고드름
-    const gems = [[], [], []], ics = [], glow = [];
-    for (const s of [-1, 1]) for (let z = 60; z > -L - 140; z -= 5 + r() * 12) {
-      const kind = Math.floor(r() * 3), x0 = s * (HW + 3.5 + r() * 8);
-      for (let i = 0; i < 4; i++) { const x = x0 + (r() - 0.5) * 2.4, zz = z + (r() - 0.5) * 2.6, h = 1.6 + r() * r() * 5; gems[kind].push([...P(x, zz, Hg(x, zz) - 0.3), 0.7 + h * 0.2, h, r() * 6, -s * (r() * 0.5 - 0.1)]); }
-      glow.push([...P(x0, z, Hg(x0, z) + 2), ['#3fd0ff', '#a77bff', '#4dffd2'][kind]]);
-    }
-    for (let z = 50; z > -L - 140; z -= 0.8) { const a = 0.35 + r() * 2.44, h = 2 + r() * r() * 9; ics.push([...P(Math.cos(a) * E * 0.96, z, D(z) + 2 + roof(a, z) - h / 2), 0.35 + h * 0.09, h, r() * 6]); }
-    gems.forEach((l, i) => scatter(parent, GEM, GEM_M[i], l)); scatter(parent, ICICLE, ICE_M, ics); glowDots(parent, glow, 9);
+    // 고드름은 무리 지어 자라요: 큰 것 하나 곁에 작은 것 여럿, 낮은 아치를 따라서는 커튼처럼 줄지어
+    const ics = [], hang = (a, z, h) => { if (a < 0.25 || a > 2.89) return; const [x, y] = at(a, z); ics.push([...P(x, z, y + 0.7 - h / 2), 0.2 + h * 0.105, h, r() * 6]); };
+    for (let z = 45; z > -L - 130; z -= 9 + r() * 9) { const a = 0.4 + r() * 2.34, h = 4 + r() * r() * 9; hang(a, z, h); for (let i = 0; i < 7; i++) { const d = 0.5 + r() * 3.2; hang(a + (r() - 0.5) * d * 0.07, z + (r() - 0.5) * d * 1.6, Math.max(0.9, h * (0.75 - d * 0.16) * (0.5 + r() * 0.7))); } }
+    for (let z = 22; z > -L - 130; z -= 44) for (let a = 0.3; a < 2.85; a += 0.045 + r() * 0.07) hang(a, z + (r() - 0.5) * 3, 1.2 + r() * r() * 6);
+    // 바닥에는 물방울이 떨어져 솟은 얼음 기둥
+    const ups = []; for (const s of [-1, 1]) for (let z = 60; z > -L - 130; z -= 11 + r() * 16) { const x0 = s * (HW + 3.6 + r() * 7); for (let i = 0; i < 4; i++) { const x = x0 + (r() - 0.5) * 3, zz = z + (r() - 0.5) * 3, h = 1.1 + r() * r() * 5; ups.push([...P(x, zz, Hg(x, zz) + h / 2 - 0.5), 0.5 + h * 0.16, h, r() * 6, Math.PI]); } }
+    scatter(parent, ICICLE, ICE_M, ics); scatter(parent, ICICLE, ICE_M, ups);
   }
   const ROOF = new THREE.ConeGeometry(1, 1, 4, 1).rotateY(Math.PI / 4);
   function buildCity(parent, zA = 60, zB = -L - 200) {
@@ -1081,13 +1111,13 @@ function startHost(V) {
         g = new THREE.Group(); const b = new THREE.Group(); b.position.y = 1.9; g.add(b); S(b, '#ffffff', 0, 0, 0, 1.9);
         for (const [x, y, z] of [[1, 1, 0.6], [-1.2, 0.6, 0.9], [0.3, -1.4, 0.9], [-0.6, 1.3, -0.9], [1.2, -0.6, -0.9], [-1, -1, -0.6]]) S(b, '#b9cfe6', x, y, z, 0.62); S(b, '#8b5a3c', 1.5, 0.2, 0.9, 0.28); S(b, '#8b5a3c', -0.4, -1.1, -1.4, 0.3);
         hw = hd = 1.7; top = 3.6; opt = Object.assign({ball:b, vx:(rnd() < 0.5 ? -1 : 1) * (5 + rnd() * 4)}, opt); }
-      else if (kind === 'crystal') { g = new THREE.Group(); const m = lv === 1 ? ICE_M : GEM_M[Math.floor(rnd() * 3)]; for (const [x, z, h, t] of [[0, 0, 3.4, 0.05], [0.8, 0.3, 2.2, -0.4], [-0.8, 0.2, 2.5, 0.38], [0.1, 0.8, 1.7, 0.1]]) { const c = new THREE.Mesh(GEM, m); c.position.set(x, 0, z); c.scale.set(1.3, h / 1.17, 1.3); c.rotation.z = t; c.castShadow = true; g.add(c); } hw = 1.3; hd = 1; top = 3.3; }
+      else if (kind === 'crystal') { g = new THREE.Group(); for (const [x, z, h, t] of [[0, 0, 3.4, 0.05], [0.8, 0.3, 2.2, -0.4], [-0.8, 0.2, 2.5, 0.38], [0.1, 0.8, 1.7, 0.1]]) { const c = new THREE.Mesh(ICICLE, BLOCK2_M); c.position.set(x - t * h * 0.5, h / 2 - 0.3, z); c.scale.set(0.95, h, 0.95); c.rotation.z = Math.PI + t; c.castShadow = true; g.add(c); } hw = 1.3; hd = 1; top = 3.3; }
       else if (kind === 'icicle') { // 가까이 가면 흔들리다 쿵 떨어져 박히는 고드름
         g = new THREE.Group(); const c = new THREE.Mesh(ICICLE, ICE_M); c.scale.set(1.25, 6.5, 1.25); const hy = caveRoof(Math.acos(clamp(x / CAVE_E, -1, 1)), z) + D(z) - Hg(x, z) - 1; c.position.y = hy; c.castShadow = true; g.add(c);
         const sp = part(CYL, '#1b5f9e', 0, 0.06, 0, 1.7, 0.04, 1.7, g); sp.castShadow = false; hw = hd = 1; top = 5; opt = Object.assign({hang:c, hy}, opt); }
       else if (kind === 'car') { g = makeCar('#888', false, !!opt.vx); top = 2.2;
         if (opt.side) { g.rotation.y = Math.PI / 2; hw = 2.2; hd = 1.15; } else { hw = 1.15; hd = 2.2; } }
-      else if (kind === 'bus' && (lv === 1 || lv === 2)) { g = new THREE.Group(); for (let i = 0; i < 5; i++) { const c = new THREE.Mesh(BOX, ICE_M); c.position.set((i - 2) * 1.84, 1, 0); c.scale.set(1.74, 2 + (i % 2) * 0.35, 1.7); c.castShadow = true; g.add(c); } part(BOX, '#ffffff', 0, 2.2, 0, 8.6, 0.3, 1.3, g); hw = 4.6; hd = 1.2; top = 2.6; }
+      else if (kind === 'bus' && (lv === 1 || lv === 2)) { g = new THREE.Group(); for (let i = 0; i < 5; i++) { const c = new THREE.Mesh(BOX, BLOCK_M); c.position.set((i - 2) * 1.84, 1, 0); c.scale.set(1.74, 2 + (i % 2) * 0.35, 1.7); c.castShadow = true; g.add(c); } part(BOX, '#ffffff', 0, 2.2, 0, 8.6, 0.3, 1.3, g); hw = 4.6; hd = 1.2; top = 2.6; }
       else if (kind === 'bus') { g = makeCar(pick(['#2e9e5b', '#f2994a', '#2f80ed']), true); g.rotation.y = Math.PI / 2; hw = 4.6; hd = 1.4; top = 3.6; }
       else if (kind === 'snowman') { g = new THREE.Group(); S(g, '#fff', 0, 0.9, 0, 0.95); S(g, '#fff', 0, 2.2, 0, 0.62); S(g, '#222', -0.2, 2.35, -0.55, 0.07); S(g, '#222', 0.2, 2.35, -0.55, 0.07);
         part(CONE, '#ff8a1f', 0, 2.2, -0.75, 0.1, 0.4, 0.1, g).rotation.x = -Math.PI / 2; part(CYL, '#333', 0, 2.85, 0, 0.45, 0.5, 0.45, g); hw = hd = 0.95; top = 3.1; }
