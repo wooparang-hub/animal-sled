@@ -787,7 +787,7 @@ function startHost(V) {
   if (!VIEW) $('#host').hidden = false; else document.body.classList.add('view');
   const HW = 22, YMIN = 3.2, YMAX = 27, VF = 19, CY = 36, WD = 12;
   let L = 1300, code, net = null, phase = 'lobby', players = new Map(), raceT = 0, kb = {l:0, r:0, f:0};
-  let words = [], gates = [], wires = [], flocks = [], dolphins = [], waterTex = [], mode = 1, flyT = 120, firstFin = 0, allFinT = 0, wT = -1, celT = -1;
+  let words = [], gates = [], wires = [], flocks = [], dolphins = [], seaBoats = [], seaShore = 0, waterTex = [], mode = 1, flyT = 120, firstFin = 0, allFinT = 0, wT = -1, celT = -1;
   let ZW = -L - 70;
   let SET = {cls:2, l1:CLASSES[1].l1, l2:CLASSES[1].l2, school:'', gen:'', teacher:true};
   if (!VIEW) try { Object.assign(SET, JSON.parse(localStorage.getItem('planeSet') || '{}')); } catch (_) {}
@@ -1834,20 +1834,50 @@ function startHost(V) {
 
   // 물: 물결 + 하늘 반사 + 햇빛(밤엔 달빛) 반짝임 + 강가 물거품
   const waterU = {uT:{value:0}, uSky:{value:new THREE.Color(0x4aa3f0)}, uHor:{value:new THREE.Color(0xd3ecff)}, uSunC:{value:new THREE.Color(0xffffff)}, uSunD:{value:new THREE.Vector3(0, 0.3, -1)}};
-  function waterMat(deep, shallow, amp, flow, foam) {
-    return new THREE.ShaderMaterial({fog:true, uniforms:Object.assign(THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {uDeep:{value:new THREE.Color(deep)}, uShal:{value:new THREE.Color(shallow)}, uAmp:{value:amp}, uFlow:{value:flow}, uFoam:{value:foam}}]), waterU),
-      vertexShader:`varying vec3 vW; varying vec2 vUv;
+  // 거스트너 파도: [방향 x, 방향 z, 물결 길이, 높이]. 셰이더와 배 흔들림(seaH)이 같은 표를 써요. 높이 합은 YMIN보다 낮게
+  const GW = [[0.35, 1, 60, 1.0], [-0.6, 0.8, 34, 0.6], [-0.9, 0.5, 24, 0.3], [0.9, 0.45, 19, 0.36], [-0.15, 1, 11, 0.17]].map(([x, z, len, a]) => { const d = Math.hypot(x, z), k = Math.PI * 2 / len; return {x:x / d, z:z / d, k, a, w:Math.sqrt(9.8 * k), f:0.3 / len}; });
+  const seaFade = (z, shore) => { const u = clamp((shore - 9 - z) / 45, 0, 1); return u * u * (3 - 2 * u); };
+  const seaH = (x, z, t, shore) => { const d = Math.hypot(x - camera.position.x, z - camera.position.z); return seaFade(z, shore) * GW.reduce((h, w) => h + w.a * Math.exp(-d * w.f) * Math.sin((x * w.x + z * w.z) * w.k - t * w.w), 0); };
+  const gl1 = n => n.toFixed(5), gwCall = GW.map(w => `G(vec2(${gl1(w.x)}, ${gl1(w.z)}), ${gl1(w.k)}, ${gl1(w.a)}, ${gl1(w.w)}, ${gl1(w.f)});`).join(' ');
+  // 카메라를 따라다니는 바다 그물: 가까이는 촘촘하게, 멀리는 성기게
+  function seaGeo() {
+    const g = new THREE.PlaneGeometry(2, 2, VIEW ? 90 : 150, VIEW ? 90 : 150), P = g.attributes.position, far = u => 1600 * (0.06 * u + 0.94 * Math.pow(u, 5));
+    for (let i = 0; i < P.count; i++) P.setXYZ(i, far(P.getX(i)), 0, -far(P.getY(i)));
+    return g;
+  }
+  function waterMat(deep, shallow, amp, flow, foam, shore) {
+    const sea = shore != null;
+    return new THREE.ShaderMaterial({fog:true, uniforms:Object.assign(THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {uDeep:{value:new THREE.Color(deep)}, uShal:{value:new THREE.Color(shallow)}, uAmp:{value:amp}, uFlow:{value:flow}, uFoam:{value:foam}, uShore:{value:shore || 0}}]), waterU), defines:sea ? {SEA:1} : {},
+      vertexShader:`varying vec3 vW; varying vec2 vUv; uniform float uT; uniform float uShore; varying vec3 vP;
         #include <fog_pars_vertex>
-        void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0); vW = wp.xyz; vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;
+        void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0);
+        #ifdef SEA
+          wp.xz += cameraPosition.xz; wp.z = min(wp.z, uShore); vec2 q = wp.xz; float d = distance(q, cameraPosition.xz), sf = smoothstep(9.0, 54.0, uShore - q.y); vP = vec3(q, sf);
+          #define G(D, K, A, S, F) { float a = A * sf * exp(-d * F), h = dot(D, q) * K - uT * S; wp.xz += D * (1.8 * a * cos(h)); wp.y += a * sin(h); }
+          ${gwCall}
+        #endif
+        vW = wp.xyz; vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
         }`,
-      fragmentShader:`uniform float uT; uniform vec3 uSky; uniform vec3 uHor; uniform vec3 uSunC; uniform vec3 uSunD; uniform vec3 uDeep; uniform vec3 uShal; uniform float uAmp; uniform float uFlow; uniform float uFoam; varying vec3 vW; varying vec2 vUv;
+      fragmentShader:`varying vec3 vP; uniform float uT; uniform vec3 uSky; uniform vec3 uHor; uniform vec3 uSunC; uniform vec3 uSunD; uniform vec3 uDeep; uniform vec3 uShal; uniform float uAmp; uniform float uFlow; uniform float uFoam; varying vec3 vW; varying vec2 vUv;
         #include <fog_pars_fragment>
+        ${sea ? NOISE : ''}
         void W(inout vec2 g, vec2 p, vec2 d, float f, float a, float s, float t){ d = normalize(d); g += d * cos(dot(d, p) * f + t * s) * a * f; }
         void main(){
           vec2 p = vW.xz + vec2(0.0, uT * uFlow); float t = uT; vec2 g = vec2(0.0);
-          W(g, p, vec2(1.0, 0.3), 0.07, 0.9, 1.1, t); W(g, p, vec2(-0.4, 1.0), 0.13, 0.55, 1.5, t); W(g, p, vec2(0.7, -0.8), 0.29, 0.25, 2.3, t);
+          #ifdef SEA
+            p += vec2(sin(p.y * 0.11 + t * 0.3), sin(p.x * 0.09 - t * 0.25)) * 3.0; // 잔물결이 줄무늬처럼 가지런하지 않게
+          #endif
           W(g, p, vec2(-0.9, -0.2), 0.61, 0.11, 3.2, t); W(g, p, vec2(0.25, 0.95), 1.27, 0.05, 4.3, t); W(g, p, vec2(-0.6, 0.7), 2.3, 0.025, 5.1, t);
+          float crest = 0.0;
+          #ifdef SEA
+            vec2 q = vP.xy; float d = distance(q, cameraPosition.xz); vec2 gs = vec2(0.0);
+            #define G(D, K, A, S, F) { float a = A * K * vP.z * exp(-d * F), h = dot(D, q) * K - t * S; gs += D * (a * cos(h)); crest += 1.8 * a * sin(h); }
+            ${gwCall}
+            g = g * exp(-d * 0.012) + gs / (1.0 - min(crest, 0.7)) * (1.0 + d * 0.006) / uAmp;
+          #else
+          W(g, p, vec2(1.0, 0.3), 0.07, 0.9, 1.1, t); W(g, p, vec2(-0.4, 1.0), 0.13, 0.55, 1.5, t); W(g, p, vec2(0.7, -0.8), 0.29, 0.25, 2.3, t);
+          #endif
           g *= 1.0 / (1.0 + length(cameraPosition - vW) * 0.006); vec3 n = normalize(vec3(-g.x * uAmp, 1.0, -g.y * uAmp));
           vec3 V = normalize(cameraPosition - vW);
           float fr = 0.04 + 0.96 * pow(1.0 - max(dot(n, V), 0.0), 4.0);
@@ -1857,6 +1887,13 @@ function startHost(V) {
           vec3 col = mix(base, sky, clamp(fr * 1.3, 0.0, 0.85));
           float sd = max(dot(Rf, normalize(uSunD)), 0.0);
           col += uSunC * (pow(sd, 500.0) * 3.5 + pow(sd, 90.0) * 0.32 + pow(sd, 8.0) * 0.05);
+          // 솟은 물마루는 빛이 비쳐 옥빛, 꼭대기는 하얀 거품
+          col += uShal * 0.35 * smoothstep(0.05, 0.5, crest);
+          #ifdef SEA
+            // 물거품: 물마루를 따라 늘어진 잘게 부서진 거품
+            float fn = fbm(vec2(p.x * 0.55, p.y * 1.3 - t * 0.5));
+            col = mix(col, mix(uHor, vec3(1.0), 0.5), smoothstep(0.25, 0.65, crest) * smoothstep(0.42, 0.68, fn) * 0.75);
+          #endif
           float e = min(vUv.x, 1.0 - vUv.x);
           col = mix(col, vec3(1.0), uFoam * smoothstep(0.09, 0.0, e) * (0.55 + 0.45 * sin(p.y * 0.9 + t * 3.0)));
           gl_FragColor = vec4(col, 1.0);
@@ -2069,7 +2106,7 @@ function startHost(V) {
     for (const s of STAGES) { const len = Math.round(s.len || s.fr * rest); stages.push(Object.assign({}, s, {z0:z, z1:z - len})); z -= len; }
     L = -z; ZW = -L - 70;
     CV = {z0:stages[2].z0 + 40, z1:-L + 40, a1:62 + rnd() * 16, w1:0.0052 + rnd() * 0.0008, p1:rnd() * 6, a2:20 + rnd() * 8, w2:0.0115 + rnd() * 0.002, p2:rnd() * 6};
-    words = []; gates = []; wires = []; flocks = []; dolphins = []; waterTex = [];
+    words = []; gates = []; wires = []; flocks = []; dolphins = []; seaBoats = []; waterTex = [];
     let wid = 0;
     const addWord = (x, y, z, good) => {
       const w = {id:wid++, x, y0:y, y, z, good, ph:rnd() * 6, conv:false};
@@ -2119,6 +2156,7 @@ function startHost(V) {
       }
     });
     const sRiv = stages[2], sMtn = stages[3], sSea = stages[4], sSky = stages[5], seaZ = sSea.z0 - 10;
+    seaShore = seaZ;
     const landEnd = seaZ - 6, landLen = 80 - landEnd;
     ground.scale.y = landLen; ground.position.set(0, 0, (80 + landEnd) / 2);
     grassTex.repeat.set(70, landLen / 20);
@@ -2172,14 +2210,13 @@ function startHost(V) {
     for (let z2 = sRiv.z0 - 60; z2 > seaZ + 30; z2 -= 110 + rnd() * 90) boat(rivAt(z2) + (rnd() - 0.5) * 14, z2, false, pick(['#ff8a8a', '#ffd166', '#ffffff', '#8ad1ff']));
     // 바닷가: 모래사장, 등대, 넓은 바다
     const sand = new THREE.Mesh(new THREE.PlaneGeometry(1400, 34), new THREE.MeshLambertMaterial({map:sandTex})); sand.rotation.x = -Math.PI / 2; sand.position.set(0, 0.03, seaZ + 8); courseGroup.add(sand);
-    const seaEnd = ZW - 900, sTex = waterTexOf('#2f6fb0', '#6fb0e0'); sTex.repeat.set(40, (seaZ - seaEnd) / 40); waterTex.push(sTex);
-    const seaM = new THREE.Mesh(new THREE.PlaneGeometry(3000, seaZ - seaEnd), waterMat(0x0d3f6e, 0x2b7aa8, 1.1, 0, 0)); seaM.rotation.x = -Math.PI / 2; seaM.position.set(0, -0.05, (seaZ + seaEnd) / 2); courseGroup.add(seaM);
+    const seaM = new THREE.Mesh(seaGeo(), waterMat(0x0d3f6e, 0x2b7aa8, 1.1, 0, 0, seaZ)); seaM.position.y = -0.05; seaM.frustumCulled = false; courseGroup.add(seaM);
     { const side = rnd() < 0.5 ? -1 : 1, lh = new THREE.Group(); lh.position.set(cxAt(seaZ) + side * 58, 0, seaZ + 4); courseGroup.add(lh);
       for (let i = 0; i < 6; i++) part(CYL, i % 2 ? '#ffffff' : '#d94a4a', 0, 2 + i * 4, 0, 3.2 - i * 0.22, 4, 3.2 - i * 0.22, lh);
       part(CYL, '#fff7c0', 0, 26.5, 0, 1.8, 3, 1.8, lh); part(CONE, '#d94a4a', 0, 29.5, 0, 2.6, 3, 2.6, lh);
       const lg = new THREE.Sprite(glowMat(0xfff2a0)); lg.scale.set(22, 22, 1); lg.position.y = 26.5; lh.add(lg); }
     for (let i = 0; i < 6; i++) { const side = i % 2 ? 1 : -1, ux = cxAt(seaZ) + side * (24 + rnd() * 90), uz = seaZ + 2 + rnd() * 12, g = new THREE.Group(); g.position.set(ux, 0, uz); courseGroup.add(g); part(CYL, '#ffffff', 0, 2, 0, 0.12, 4, 0.12, g); part(CONE, pick(['#ff6b6b', '#ffd166', '#4fb0ff', '#6ee7a0']), 0, 4.3, 0, 2.6, 1.2, 2.6, g); }
-    for (let z2 = sSea.z0 - 40; z2 > sSea.z1; z2 -= 45 + rnd() * 40) { const side = rnd() < 0.5 ? -1 : 1; boat(cxAt(z2) + side * (30 + rnd() * 240), z2, rnd() < 0.4, pick(['#ffffff', '#ffd6a0', '#ff9a8a'])); }
+    for (let z2 = sSea.z0 - 40; z2 > sSea.z1; z2 -= 45 + rnd() * 40) { const side = rnd() < 0.5 ? -1 : 1; seaBoats.push(boat(cxAt(z2) + side * (30 + rnd() * 240), z2, rnd() < 0.4, pick(['#ffffff', '#ffd6a0', '#ff9a8a']))); }
     for (let i = 0; i < 7; i++) {
       const z2 = sSea.z0 - 80 - rnd() * (sSea.z0 - sSea.z1 - 60), side = rnd() < 0.5 ? -1 : 1, r = 14 + rnd() * 22, ix = cxAt(z2) + side * (70 + r + rnd() * 160);
       S(courseGroup, '#e6d39c', ix, -r * 0.08, z2, r, 1, 0.22, 1); S(courseGroup, '#5aa64e', ix, r * 0.05, z2, r * 0.72, 1, 0.3, 1);
@@ -2736,6 +2773,23 @@ function startHost(V) {
   function flyTime() { const m = MODES[mode] || MODES[1]; return m.song ? clamp(SND.songDur() - 31, 50, 330) : m.t; }
   let camZoom = 1, focusZ = 0;
   const camPos = new THREE.Vector3(0, 13, 40), camLook = new THREE.Vector3(0, 9, 0);
+  // 나는 느낌: 카메라가 한 박자 늦게 따라오고, 꺾으면 같이 기울고, 빨라지면 넓어지며 바람 줄이 지나가요 (어지럽지 않게 약하게)
+  let camBank = 0, camFast = 0;
+  const WIND = (() => {
+    const N = VIEW ? 36 : 70, pos = [], end = [], idx = [];
+    for (let i = 0; i < N; i++) {
+      const a = Math.random() * Math.PI * 2, rad = 6 + Math.random() * 9, z = Math.random(), w = 0.035 / rad;
+      for (const [s, e] of [[-1, 0], [1, 0], [-1, 1], [1, 1]]) { pos.push(Math.cos(a + s * w) * rad * 1.3, Math.sin(a + s * w) * rad, z); end.push(e); }
+      idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('end', new THREE.Float32BufferAttribute(end, 1)); g.setIndex(idx);
+    const u = {uM:{value:0}, uA:{value:0}};
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({uniforms:u, transparent:true, depthWrite:false, side:THREE.DoubleSide,
+      vertexShader:`attribute float end; uniform float uM; varying float vA; void main(){ float z = fract(position.z + uM) * 60.0 - 62.0; vA = sin(end * 3.1416 * 0.5) * smoothstep(-62.0, -35.0, z) * (1.0 - smoothstep(-14.0, -6.0, z)); gl_Position = projectionMatrix * modelViewMatrix * vec4(position.xy, z - (1.0 - end) * 9.0, 1.0); }`,
+      fragmentShader:`uniform float uA; varying float vA; void main(){ gl_FragColor = vec4(1.0, 1.0, 1.0, vA * uA); }`}));
+    m.frustumCulled = false; scene.add(m);
+    return {frame(dt) { m.visible = camFast > 0.03; u.uM.value = (u.uM.value + dt * 1.3) % 1; u.uA.value = camFast * 0.5; m.position.copy(camera.position); m.quaternion.copy(camera.quaternion); }};
+  })();
   const cA = new THREE.Color(), cB = new THREE.Color();
   function palAt(z) {
     // 구간에 따라 하늘이 바뀌어요 (아침 → 한낮 → 노을 → 황금빛 → 엔딩)
@@ -2898,6 +2952,10 @@ function startHost(V) {
     }
     for (const tx of waterTex) tx.offset.y -= dt * 0.03;
     waterU.uT.value = t;
+    for (const b of seaBoats) { // 배가 파도를 타고 오르내리며 기우뚱
+      const {x, z} = b.position, h = seaH(x, z, t, seaShore);
+      b.position.y = 0.4 + h; b.rotation.x = (seaH(x, z + 3, t, seaShore) - h) / -3; b.rotation.z = (seaH(x + 3, z, t, seaShore) - h) / 3;
+    }
     for (const d of dolphins) {
       const u = ((t * 0.55 + d.ph) % 2.4);
       if (u < 1) { const a = u * Math.PI; d.m.visible = true; d.m.position.set(d.x, Math.sin(a) * 5 - 0.6, d.z - u * 9); d.m.rotation.set(-Math.cos(a) * 0.9, 0, 0); }
@@ -2977,8 +3035,15 @@ function startHost(V) {
       focusZ = (lead + tail) / 2;
       pos = new THREE.Vector3(ax * 0.4, ay + 5 + 3 * camZoom, Math.min(46, tail + 13 * camZoom)); look = new THREE.Vector3(ax * 0.5, ay + 1, lead - 22);
     }
-    if (pos) { pos.x += cxAt(pos.z); look.x += cxAt(look.z); const k = Math.min(1, dt * (VIEW ? 4.5 : (ending ? 1.2 : 2.2))); camPos.lerp(pos, k); camLook.lerp(look, k); }
-    camera.position.copy(camPos); camera.lookAt(camLook);
+    if (pos) { pos.x += cxAt(pos.z); look.x += cxAt(look.z); const k = Math.min(1, dt * (VIEW ? 4.5 : (ending ? 1.2 : 2.2))); camPos.z += (pos.z - camPos.z) * k; camLook.lerp(look, k);
+      const kl = VIEW && m0 && !m0.fin ? Math.min(1, dt * 2.8) : k; camPos.x += (pos.x - camPos.x) * kl; camPos.y += (pos.y - camPos.y) * kl;
+      // 세로 폰은 화면이 좁아서, 늦게 따라와도 내 비행기가 화면 밖으로 밀리지 않게 잡아 줘요
+      if (VIEW && m0 && !m0.fin && celT < 0 && wT < WD) { const cx = m0.x + cxAt(pos.z), lx = m0.x + cxAt(look.z); camPos.x = clamp(camPos.x, cx - 3.2 * asp, cx + 3.2 * asp); camLook.x = clamp(camLook.x, lx - 2.2 * asp, lx + 2.2 * asp); } }
+    const fl = phase === 'fly' ? (VIEW ? (m0 ? [m0] : []) : list).filter(p => !p.fin) : [], avg = f => fl.length ? fl.reduce((s, p) => s + f(p), 0) / fl.length : 0;
+    camBank += (avg(p => clamp((p.vis || {}).steer || 0, -1, 1)) - camBank) * Math.min(1, dt * 2.5);
+    camFast += (avg(p => p.boostT > 0 ? 1 : 0) - camFast) * Math.min(1, dt * 2.5);
+    camera.position.copy(camPos); camera.lookAt(camLook); camera.rotateZ(-camBank * (VIEW ? 0.13 : 0.07));
+    camera.fov = 55 + camFast * (VIEW ? 9 : 6); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); WIND.frame(dt);
     skyDome.position.copy(camera.position);
     // 하늘색, 빛, 구름 속 안개
     const pal = palAt(phase === 'lobby' ? 10 : focusZ);
@@ -3226,7 +3291,7 @@ function startHost(V) {
     draw(); requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
-  if (Q.has('debug')) window.__dbg = {get:() => ({phase, raceT, wT, celT, L, ZW, firstFin, allFinT, n:rosterList.length, words:words.length}), start, skipToSky, bots:() => $('#botBtn').click(), players};
+  if (Q.has('debug')) window.__dbg = {get:() => ({phase, raceT, wT, celT, L, ZW, firstFin, allFinT, n:rosterList.length, words:words.length}), start, skipToSky, cam:() => ({x:camera.position.x, y:camera.position.y, z:camera.position.z, fov:camera.fov, bank:camBank, fast:camFast, me, v:me && me.mesh.position.clone().project(camera)}), bots:() => $('#botBtn').click(), players};
   if (!VIEW) { applySet(); flyT = flyTime(); buildCourse(); openRoom(); drawLobby(); return; }
   return {
     course(m, myCid) {
