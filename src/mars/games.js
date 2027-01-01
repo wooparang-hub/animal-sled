@@ -1,0 +1,206 @@
+// 미션 일곱 개. G[이름](칸, api) 이 화면을 그리고, 끝나면 api.done()(저절로 통과) 또는 api.ready()(선생님 부르기)를 불러요.
+// 돌려주는 함수는 미션을 떠날 때 치우는 일을 해요.
+const G={};
+const el=(s,...k)=>{const[t,...c]=s.split('.'),e=document.createElement(t||'div');e.className=c.join(' ');for(const x of k)if(typeof x=='function')e.onclick=x;else e.append(x);return e};
+const btn=(t,f,c='')=>{const b=el('button.btn'+(c&&'.'+c),t);b.onclick=()=>{SFX.tap();f(b)};return b};
+const img=(n,c='')=>{const i=new Image;i.src=IMG[n];i.alt='';i.className=c;i.draggable=false;return i};
+const mixUp=a=>{a=[...a];for(let i=a.length;i>1;){const j=Math.random()*i--|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+// 부모 크기에 맞춰 또렷하게 그리는 그림판. draw(ctx,w,h,지난 시간)를 계속 불러요
+function stage(box,draw,most=2){
+ const c=el('canvas.cv');box.append(c);const x=c.getContext('2d');let on=true,t=performance.now(),w=0,h=0;
+ const fit=()=>{const r=box.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,most);if(Math.abs(r.width-w)>1||Math.abs(r.height-h)>1){w=r.width;h=r.height;c.width=w*d;c.height=h*d;x.setTransform(d,0,0,d,0,0);c.onfit&&c.onfit(w,h)}};
+ const go=n=>{if(!on)return;fit();if(w&&h)draw(x,w,h,Math.min(.05,(n-t)/1000));t=n;requestAnimationFrame(go)};requestAnimationFrame(go);
+ c.at=e=>{const r=c.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+ return[c,()=>on=false]}
+// 문제 하나: 틀리면 까닭을 보여 주고 다시 골라요. end(처음에 맞혔는지)
+function ask(box,q,api,end){
+ let first=true;const why=el('p.why'),os=el('.opts',...mixUp([q.a,...q.x]).map(t=>{const b=btn(t,()=>{
+  if(t==q.a){os.querySelectorAll('button').forEach(z=>z.disabled=true);b.classList.add('good');SFX.good();why.textContent='맞아요! '+q.w;why.className='why yes';setTimeout(()=>end(first),api.fast?50:2200)}
+  else{first=false;b.disabled=true;b.classList.add('bad');SFX.bad();why.textContent='다시 생각해 봐요. 모둠 친구들과 이야기해 보세요.';api.say('no','think')}},'opt');return b}));
+ box.replaceChildren(el('h2',q.q),os,why)}
+
+/* 1. 출발 구호 */
+G.chant=(R,api)=>{
+ const name=()=>{const i=el('input');i.maxLength=8;i.placeholder='이름을 써요';i.value=api.g.name;i.setAttribute('aria-label','탐사대 이름');
+  const ok=btn('이 이름으로!',()=>{if(!i.value.trim())return i.focus();api.name(i.value.trim());learn(0,i.value.trim())},'go');
+  R.replaceChildren(el('.paper',el('h2','우리 탐사대 이름은?'),el('.row.name',i,el('b','탐사대')),el('.row',...['불꽃','은하수','붉은별','번개','북극성'].map(n=>btn(n,()=>i.value=n,'soft'))),ok))};
+ const learn=(lv,n)=>{
+  const ord=[.62,.3,.85,.1,.5,.75,.2,.95,.4,.05,.68];let k=0;const all=lv==3;
+  const ls=CHANT(n).map(l=>el('p',...l.split(' ').flatMap(w=>{const s=el('span',w),hide=all||ord[k++%ord.length]<lv*.3;if(hide){s.className='hid';s.onpointerdown=()=>{s.classList.add('peek');setTimeout(()=>s.classList.remove('peek'),1300)}}return[s,' ']})));
+  const b=all?btn('다 외웠어요! 선생님 부르기',api.ready,'go'):btn(lv?'또 가려 주세요':'다 같이 읽었어요',()=>learn(lv+1,n),'go');
+  R.replaceChildren(el('.paper.chant',el('.dots',...[0,1,2,3].map(i=>el('i'+(i<=lv?'.on':'')))),el('h2',['다 같이 큰 소리로 읽어요','가려진 낱말까지 읽어요','더 많이 사라졌어요!','안 보고 외칠 수 있나요?'][lv]),...ls,el('.row',lv?btn('처음부터',()=>learn(0,n),'soft'):'',b)))};
+ api.hints=['ah1','ah2'];api.g.name?learn(0,api.g.name):name()};
+
+/* 2. 물을 찾아라 */
+G.dig=(R,api)=>{
+ const tip=el('p.tip','다 같이 문질러 먼지를 털어요'),bar=el('i'),box=el('.fill');R.replaceChildren(el('.game',tip,el('.meter',bar),box));
+ const rock=img('rock'),pics={};LAYERS.forEach(l=>l.f.forEach(f=>pics[f]=pics[f]||img(f)));
+ let wall=null,dust=null,W=0,H=0,step=0,order=[],bits=[],shake=0,sh=-1,water=0,drops=[],grid=new Set(),ending=false;const N=LAYERS.length,GX=16,GY=12,fin=new Map();
+ const edge=(i,x)=>i<=0?0:i>=N?H:H*i/N+Math.sin(x/W*7+i*2.3)*H*.014+Math.sin(x/W*23+i)*H*.005;
+ const rnd=s=>()=>(s=Math.imul(s^s>>>15,2246822519)+0x9e3779b9|0,(s>>>0)/2**32);
+ function paint(){
+  const d=Math.min(devicePixelRatio||1,2);wall=document.createElement('canvas');dust=document.createElement('canvas');for(const c of[wall,dust]){c.width=W*d;c.height=H*d}
+  const x=wall.getContext('2d'),r=rnd(7);x.scale(d,d);
+  LAYERS.forEach((l,i)=>{
+   x.save();x.beginPath();x.moveTo(0,edge(i,0));for(let a=0;a<=W;a+=8)x.lineTo(a,edge(i,a));for(let a=W;a>=0;a-=8)x.lineTo(a,edge(i+1,a));x.closePath();x.clip();
+   const t=H*i/N,h=H/N;x.fillStyle=l.c;x.fillRect(0,t-20,W,h+40);x.globalCompositeOperation='multiply';for(let a=0;a<W;a+=420)x.drawImage(rock,a,t-20,420,h+40);
+   // 얇은 켜와 알갱이
+   for(let k=0;k<9;k++){x.strokeStyle=`rgba(70,30,15,${.06+r()*.16})`;x.lineWidth=1+r()*3;x.beginPath();const y=t+r()*h;for(let a=0;a<=W;a+=14)x.lineTo(a,y+Math.sin(a/W*7+i*2.3)*H*.012+Math.sin(a*.05+k)*1.6);x.stroke()}
+   x.globalCompositeOperation='source-over';
+   const big=i==1;for(let k=0;k<(big?W*h/900:W*h/260);k++){const a=r()*W,y=t+r()*h,z=big?4+r()*r()*17:.6+r()*1.6,v=r();
+    if(big){const g=x.createRadialGradient(a-z*.3,y-z*.4,z*.1,a,y,z),b=90+v*90|0;g.addColorStop(0,`rgb(${b+60},${b+40},${b+25})`);g.addColorStop(1,`rgb(${b-30},${b-48},${b-55})`);x.fillStyle='rgba(50,20,10,.35)';x.beginPath();x.ellipse(a+1.5,y+2.5,z,z*.75,v*3,0,7);x.fill();x.fillStyle=g}else x.fillStyle=v>.5?'rgba(255,225,190,.22)':'rgba(60,25,10,.3)';
+    x.beginPath();x.ellipse(a,y,z,z*.75,v*3,0,7);x.fill()}
+   // 화석: 돌 색에 스며들게 곱하기로, 가장자리는 부드럽게
+   l.f.forEach((f,j)=>{const z=h*.86,cx=W*(l.f.length>1?[.3,.7][j]:.5)+W*[.04,-.05,0,.06,-.03][i],o=document.createElement('canvas');o.width=o.height=300;const q=o.getContext('2d');q.drawImage(pics[f],0,0,300,300);q.globalCompositeOperation='destination-in';const g=q.createRadialGradient(150,150,95,150,150,150);g.addColorStop(0,'#000');g.addColorStop(1,'transparent');q.fillStyle=g;q.fillRect(0,0,300,300);
+    x.save();x.translate(cx,t+h/2);x.rotate([.15,-.2,.1,-.3,.25][(i+j)%5]);x.globalAlpha=.95;x.globalCompositeOperation='multiply';x.drawImage(o,-z/2,-z/2,z,z);x.restore()});
+   const s=x.createLinearGradient(0,t,0,t+h);s.addColorStop(0,'rgba(255,230,200,.16)');s.addColorStop(.25,'transparent');s.addColorStop(1,'rgba(40,12,5,.34)');x.fillStyle=s;x.fillRect(0,t-20,W,h+40);x.restore()});
+  const y=dust.getContext('2d'),g=y.createLinearGradient(0,0,0,H);g.addColorStop(0,'#c4683c');g.addColorStop(1,'#8c3f22');y.scale(d,d);y.fillStyle=g;y.fillRect(0,0,W,H);
+  for(let k=0;k<W*H/70;k++){y.fillStyle=r()>.5?'rgba(255,190,140,.16)':'rgba(70,20,8,.18)';y.beginPath();y.arc(r()*W,r()*H,r()*r()*7,0,7);y.fill()}
+  y.globalCompositeOperation='destination-out';
+  for(const k of grid){const[a,b]=k.split(',');hole((+a+.5)*W/GX,(+b+.5)*H/GY)}}
+ function hole(a,b){const y=dust.getContext('2d'),z=Math.max(34,W*.055),g=y.createRadialGradient(a,b,z*.35,a,b,z);g.addColorStop(0,'#000');g.addColorStop(1,'transparent');y.fillStyle=g;y.fillRect(a-z,b-z,z*2,z*2)}
+ function rub(a,b,a0,b0){
+  const n=Math.ceil(Math.hypot(a-a0,b-b0)/12)||1,z=Math.max(34,W*.055)*.8;
+  for(let i=1;i<=n;i++){const p=a0+(a-a0)*i/n,q=b0+(b-b0)*i/n;hole(p,q);for(let u=0;u<GX;u++)for(let v=0;v<GY;v++)if(Math.hypot((u+.5)*W/GX-p,(v+.5)*H/GY-q)<z)grid.add(u+','+v)}
+  for(let i=0;i<3;i++)bits.push({x:a,y:b,u:(Math.random()-.5)*160,v:-Math.random()*130,z:2+Math.random()*6,l:1});
+  SFX.rub();api.busy();const k=grid.size/GX/GY;bar.style.width=Math.min(100,k/.9*100)+'%';
+  if(k>.9){step=1;bar.parentNode.hidden=true;tip.textContent='오래된 지층부터 차례로 눌러요';api.hints=['bh1'];SFX.good();api.say('bq1','hi')}}
+ const[c,stop]=stage(box,(x,w,h,dt)=>{
+  if(!wall)return;x.save();shake=Math.max(0,shake-dt*3);if(shake)x.translate(Math.sin(shake*40)*shake*10,0);x.drawImage(wall,0,0,W,H);
+  if(step==0)x.drawImage(dust,0,0,W,H);
+  order.forEach((i,k)=>{const y=H*(i+.5)/N;x.fillStyle='rgba(255,246,230,.2)';x.fillRect(0,H*i/N,W,H/N);x.beginPath();x.arc(40,y,23,0,7);x.fillStyle='#fff4e3';x.fill();x.fillStyle='#4a2012';x.font='26px Jua,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(k+1,40,y+1)});
+  if(sh>=0&&shake>0){x.fillStyle='rgba(150,20,10,.3)';x.fillRect(0,H*sh/N,W,H/N)}
+  if(water){water+=dt;const y=H*2.5/N,q=Math.min(1,water/1.3),z=H*.085;
+   x.fillStyle='#2a0f08';x.beginPath();x.ellipse(W*.5,y,z*1.5*q,z*q,0,0,7);x.fill();
+   if(water>1){const a=Math.min(1,(water-1)/.8),g=x.createRadialGradient(W*.47,y-z*.4,2,W*.5,y,z*1.5);g.addColorStop(0,'#ffffff');g.addColorStop(.45,'#bfe9fb');g.addColorStop(1,'#4f9cc4');x.globalAlpha=a;x.fillStyle=g;x.beginPath();x.moveTo(W*.5-z*1.25,y+z*.3);for(const[u,v]of[[-.8,-.5],[-.3,-.85],[.3,-.7],[.9,-.45],[1.25,.2],[.7,.75],[-.5,.8]])x.lineTo(W*.5+z*u,y+z*v);x.closePath();x.fill();x.strokeStyle='rgba(255,255,255,.8)';x.lineWidth=2;x.beginPath();x.moveTo(W*.5-z*.3,y-z*.85);x.lineTo(W*.5,y+z*.1);x.lineTo(W*.5+z*.9,y-z*.45);x.moveTo(W*.5,y+z*.1);x.lineTo(W*.5-z*.5,y+z*.8);x.stroke();x.globalAlpha=1}
+   if(water<1.3)for(let i=0;i<2;i++)bits.push({x:W*.5,y,u:(Math.random()-.5)*420,v:-Math.random()*330,z:3+Math.random()*8,l:1})}
+  bits=bits.filter(b=>(b.l-=dt*1.4)>0);for(const b of bits){b.x+=b.u*dt;b.y+=b.v*dt;b.v+=500*dt;x.fillStyle=`rgba(190,100,58,${b.l*.8})`;x.beginPath();x.arc(b.x,b.y,b.z,0,7);x.fill()}
+  x.restore()});
+ const ready=()=>{if(W&&H)paint()};c.onfit=(w,h)=>{W=w;H=h;ready()};[rock,...Object.values(pics)].forEach(i=>i.onload=ready);
+ c.onpointerdown=e=>{const[a,b]=c.at(e);if(step==0){fin.set(e.pointerId,[a,b]);c.setPointerCapture(e.pointerId);return rub(a,b,a,b)}
+  if(ending)return;let i=0;while(i<N-1&&b>edge(i+1,a))i++;const l=LAYERS[i];api.busy();
+  if(step==1){if(order.includes(i))return;if(i==N-1-order.length){order.push(i);SFX.good();tip.textContent=order.length<N?`${l.n}! 그다음은?`:'다 찾았어요!';if(order.length==N){step=2;setTimeout(()=>{order=[];tip.textContent='옛날에 물속이었던 층을 눌러서 파요';api.hints=['bh2'];api.say('bq2','think')},api.fast?50:1100);ending=true;setTimeout(()=>ending=false,api.fast?60:1200)}}
+   else{shake=1;sh=i;SFX.bad();tip.textContent='그보다 먼저 쌓인 층이 있어요';api.say('no','think')}}
+  else if(l.w){ending=true;water=.01;tip.textContent='물속에 살던 조개와 물고기! 여기를 파요';SFX.rumble(1.3);setTimeout(api.done,api.fast?300:3600)}
+  else{shake=1;sh=i;SFX.bad();tip.textContent=l.no;api.say('no','think')}};
+ c.onpointermove=e=>{const p=fin.get(e.pointerId);if(!p||step)return;const q=c.at(e);rub(...q,...p);fin.set(e.pointerId,q)};c.onpointerup=c.onpointercancel=e=>fin.delete(e.pointerId);
+ api.hints=['bh0'];return stop};
+
+/* 3. 빛 배달 */
+G.light=(R,api)=>{
+ let lv=0,stop=()=>{};const NS='http://www.w3.org/2000/svg',Z=100;
+ function board(){
+  const L=MIRRORS[lv],W=L.map[0].length,H=L.map.length,mir={...L.init},tip=el('p.tip',`거울을 눌러 돌려요 (${lv+1} / ${MIRRORS.length})`),box=el('.fill.svgbox');let won=false;R.replaceChildren(el('.game',tip,box));api.hints=['ch1'];
+  const s=document.createElementNS(NS,'svg');s.setAttribute('viewBox',`0 0 ${W*Z} ${H*Z}`);box.append(s);
+  const draw=()=>{const t=trace(L.map,mir),P=t.pts.map(([x,y])=>(x+.5)*Z+','+(y+.5)*Z).join(' '),lit=t.end=='target';let o=`<defs><pattern id="rk" width="250" height="220" patternUnits="userSpaceOnUse"><image href="${IMG.rock}" width="250" height="220" preserveAspectRatio="none"/></pattern><linearGradient id="sh" x2="0" y2="1"><stop stop-color="#a8502e"/><stop offset="1" stop-color="#571f10"/></linearGradient><linearGradient id="mr"><stop stop-color="#fdfdfd"/><stop offset=".45" stop-color="#8fb9cf"/><stop offset="1" stop-color="#eef8ff"/></linearGradient><radialGradient id="sn"><stop stop-color="#fff"/><stop offset=".35" stop-color="#ffe9a0"/><stop offset="1" stop-color="#ffb02e" stop-opacity="0"/></radialGradient><filter id="gl" x="-20%" y="-20%" width="140%" height="140%" filterUnits="userSpaceOnUse"><feGaussianBlur stdDeviation="9"/></filter></defs><rect width="${W*Z}" height="${H*Z}" rx="18" fill="#2b130c"/>`;
+   L.map.forEach((r,y)=>[...r].forEach((c,x)=>{const X=x*Z,Y=y*Z;if(c=='#')o+=`<g><rect x="${X+1}" y="${Y+1}" width="98" height="98" rx="13" fill="url(#rk)"/><rect x="${X+1}" y="${Y+1}" width="98" height="98" rx="13" fill="url(#sh)" style="mix-blend-mode:multiply"/><path d="M${X+12} ${Y+5}H${X+88}" stroke="#ffc9a0" stroke-opacity=".5" stroke-width="3" stroke-linecap="round"/></g>`;
+    if(c=='T')o+=`<g><path d="M${X+10} ${Y+92}V${Y+52}a40 40 0 0 1 80 0V${Y+92}Z" fill="${lit?'#fff2b8':'#26343a'}" stroke="#d6e6e4" stroke-width="4"/><path d="M${X+50} ${Y+12}V${Y+92}M${X+10} ${Y+54}H${X+90}" stroke="#d6e6e4" stroke-width="2.5"/><path d="M${X+30} ${Y+90}q-14-18 0-30q14 12 0 30M${X+50} ${Y+90}q-18-24 0-42q18 18 0 42M${X+70} ${Y+90}q-14-18 0-30q14 12 0 30" fill="${lit?'#4f9a3a':'#4a5a3c'}"/></g>`}));
+   o+=`<polyline points="${P}" fill="none" stroke="#ffb83d" stroke-width="30" stroke-linejoin="round" stroke-linecap="round" opacity=".6" filter="url(#gl)"/><polyline points="${P}" fill="none" stroke="#fff6cf" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>`;
+   const y0=L.map.findIndex(r=>r.includes('S')),x0=L.map[y0].indexOf('S');o+=`<circle cx="${x0*Z+50}" cy="${y0*Z+50}" r="70" fill="url(#sn)"/><circle cx="${x0*Z+50}" cy="${y0*Z+50}" r="25" fill="#fffbe8"/>`;
+   for(const k in mir){const[x,y]=k.split(',').map(Number),a=mir[k]=='/'?-45:45;o+=`<g class="mir" data-k="${k}" role="button" tabindex="0" aria-label="거울 돌리기"><circle cx="${x*Z+50}" cy="${y*Z+50}" r="45" fill="#3d1c11" fill-opacity=".7" stroke="#e9c39f" stroke-width="3"/><g transform="rotate(${a} ${x*Z+50} ${y*Z+50})"><rect x="${x*Z+10}" y="${y*Z+43}" width="80" height="13" rx="5" fill="url(#mr)" stroke="#41525c" stroke-width="2"/></g><rect x="${x*Z}" y="${y*Z}" width="100" height="100" fill="transparent"/></g>`}
+   s.innerHTML=o;
+   if(lit&&!won){won=true;SFX.good();tip.textContent='온실에 빛이 도착했어요!';setTimeout(()=>{if(++lv<MIRRORS.length)board();else lens()},api.fast?50:1800)}
+   else if(!lit&&t.end!='target')tip.dataset.e=t.end};
+  const turn=e=>{const g=e.target.closest('.mir');if(!g||won)return;const k=g.dataset.k;mir[k]=mir[k]=='/'?'\\':'/';SFX.tap();api.busy();draw()};
+  s.onpointerdown=turn;s.onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();turn(e)}};draw()}
+ function lens(){
+  let k=-1,d=.8,heat=0,end=false;const names=['평평한 유리','볼록 렌즈','오목 렌즈'],tip=el('p.tip','빛을 한곳으로 모으는 것을 골라요'),box=el('.fill'),r=el('input');r.type='range';r.min=.15;r.max=.95;r.step=.01;r.value=d;r.setAttribute('aria-label','얼음 위치');
+  const sl=el('label.sl','얼음 옮기기',r);sl.hidden=true;r.oninput=()=>{d=+r.value;api.busy()};
+  const shape=i=>{const s=el('span');s.innerHTML=`<svg viewBox="0 0 40 60" width="34" height="50"><path d="${['M14 4H26V56H14Z','M20 3Q36 30 20 57Q4 30 20 3Z','M8 4H32Q20 30 32 56H8Q20 30 8 4Z'][i]}" fill="#d9f0f7" stroke="#48707f" stroke-width="2.5"/></svg>`;return s};
+  const bs=names.map((n,i)=>{const b=btn(shape(i),()=>{k=i;heat=0;bs.forEach((z,j)=>z.classList.toggle('on',j==i));sl.hidden=i!=1;api.hints=[i==1?'ch3':'ch2'];tip.textContent=['평평한 유리를 지난 빛은 그대로 나아가요','빛이 모여요! 가장 작게 모이는 곳에 얼음을 놓아요','오목 렌즈를 지난 빛은 퍼져요'][i]},'soft');b.append(n);return b});
+  R.replaceChildren(el('.game',tip,box,sl,el('.row.lens',...bs)));api.hints=['ch2'];api.say('cq','yay');
+  const F=.5;
+  [,stop]=stage(box,(x,w,h,dt)=>{
+   const lx=w*.27,cy=h*.5,A=h*.34,len=w*.66,ix=lx+len*d;x.clearRect(0,0,w,h);
+   const bg=x.createLinearGradient(0,0,0,h);bg.addColorStop(0,'rgba(30,14,10,.82)');bg.addColorStop(1,'rgba(64,27,16,.86)');x.fillStyle=bg;x.fillRect(0,0,w,h);
+   // 빛: 렌즈까지는 나란히, 그다음은 렌즈에 따라
+   const at=(u,f)=>k==1?u*(1-f/F):k==2?u*(1+f*1.1):u,far=Math.min(d,1);
+   x.globalCompositeOperation='lighter';for(let i=-5;i<=5;i++){const u=i/5*A*.86;x.strokeStyle='rgba(255,205,110,.5)';x.lineWidth=3.5;x.beginPath();x.moveTo(0,cy+u);x.lineTo(lx,cy+u);if(k>=0)x.lineTo(ix,cy+at(u,far));else x.lineTo(ix,cy+u);x.stroke()}
+   const sp=k==1?Math.abs(1-d/F):1;if(k==1){const z=10+sp*A*.8,g=x.createRadialGradient(ix,cy,0,ix,cy,z*1.6);g.addColorStop(0,`rgba(255,250,215,${1-sp*.7})`);g.addColorStop(1,'rgba(255,170,60,0)');x.fillStyle=g;x.beginPath();x.arc(ix,cy,z*1.6,0,7);x.fill()}x.globalCompositeOperation='source-over';
+   // 렌즈
+   if(k>=0){const t=[10,0,0][k],g=x.createLinearGradient(lx-30,0,lx+30,0);g.addColorStop(0,'rgba(235,250,255,.75)');g.addColorStop(.5,'rgba(150,205,225,.35)');g.addColorStop(1,'rgba(240,252,255,.7)');x.fillStyle=g;x.strokeStyle='#e7f8ff';x.lineWidth=2.5;x.beginPath();if(k==0)x.rect(lx-t,cy-A,t*2,A*2);else if(k==1){x.moveTo(lx,cy-A);x.quadraticCurveTo(lx+A*.5,cy,lx,cy+A);x.quadraticCurveTo(lx-A*.5,cy,lx,cy-A)}else{x.moveTo(lx-20,cy-A);x.lineTo(lx+20,cy-A);x.quadraticCurveTo(lx-10,cy,lx+20,cy+A);x.lineTo(lx-20,cy+A);x.quadraticCurveTo(lx+10,cy,lx-20,cy-A)}x.fill();x.stroke()}
+   // 얼음
+   if(!end){heat=Math.max(0,heat+(k==1&&sp<.12?dt/(api.fast?.3:3):-dt*.3))}const m=Math.min(1,heat),z=h*.13*(1-m*.75),y=cy+h*.02;
+   x.fillStyle=`rgba(90,175,215,${m*.85})`;x.beginPath();x.ellipse(ix+h*.05,cy+h*.19,h*.24*m+1,h*.05*m+1,0,0,7);x.fill();
+   x.fillStyle='#5f4638';x.fillRect(ix-h*.16,cy+h*.2,h*.42,h*.035);x.fillRect(ix+h*.03,cy+h*.23,h*.04,h);
+   if(m<1){const g=x.createLinearGradient(ix,y-z,ix+z*2,y+z);g.addColorStop(0,'#f6fdff');g.addColorStop(.5,'#a9dcf0');g.addColorStop(1,'#5fa9ca');x.fillStyle=g;const b=cy+h*.2;x.beginPath();x.moveTo(ix,b);x.lineTo(ix-z*.1,b-z*1.9);x.lineTo(ix+z*.7,b-z*2.5);x.lineTo(ix+z*1.7,b-z*2.1);x.lineTo(ix+z*1.9,b);x.closePath();x.fill();x.strokeStyle='rgba(255,255,255,.85)';x.lineWidth=2;x.beginPath();x.moveTo(ix-z*.1,b-z*1.9);x.lineTo(ix+z*.8,b-z*1.5);x.lineTo(ix+z*1.7,b-z*2.1);x.moveTo(ix+z*.8,b-z*1.5);x.lineTo(ix+z*.9,b);x.stroke()}
+   if(m>.05&&!end){x.fillStyle='#fff4e3';x.font='22px Jua,sans-serif';x.textAlign='center';x.fillText('녹고 있어요!',Math.min(w-80,ix+h*.08),cy-h*.36);api.busy()}
+   if(m>=1&&!end){end=true;SFX.good();tip.textContent='얼음이 녹아 물이 되었어요!';sl.hidden=true;setTimeout(api.done,api.fast?50:1700)}})}
+ board();return()=>stop()};
+
+/* 4. 설명 릴레이 */
+G.relay=(R,api)=>{
+ let i=0;api.hints=['dh1','dh2'];
+ const one=()=>{const[a,b,c]=RELAY[i],s=el('button.blank','눌러서 확인');let seen=false;const nx=btn(i<RELAY.length-1?'말했어요! 옆 친구에게 넘기기':'모두 말했어요!',()=>{i++;i<RELAY.length?one():last()},'go');nx.disabled=true;
+  s.onclick=()=>{if(seen)return;seen=true;s.textContent=b;s.classList.add('on');nx.disabled=false;SFX.good()};
+  R.replaceChildren(el('.paper.relay',el('.dots',...RELAY.map((_,k)=>el('i'+(k<=i?'.on':'')))),el('h2',`${i+1}번째 대원이 말해요`),el('p.big',a+' ',s,' '+c),nx))};
+ const last=()=>R.replaceChildren(el('.paper.relay',el('h2','이제 선생님 앞에서 이어 말해요'),el('ol',...RELAY.map(([a,b,c])=>el('li',a+' ',el('u'),' '+c))),el('.row',btn('한 번 더 연습',()=>{i=0;one()},'soft'),btn('준비됐어요! 선생님 부르기',api.ready,'go'))));
+ one()};
+
+/* 5. 식물 영양액 */
+G.mix=(R,api)=>{
+ let T=10,left=10,stir=0,ang=0,end=false,part=1,sp=2,wa=4,rd=0,ty=null,ok=0;const fin=new Map(),grains=Array.from({length:150},()=>({a:Math.random()*6.28,r:Math.sqrt(Math.random()),z:1.5+Math.random()*2.6,h:Math.random(),s:.6+Math.random()*.8}));
+ const tip=el('p.tip','비커 속을 손가락으로 저어요'),box=el('.fill'),r=el('input'),tv=el('b','10 ℃');r.type='range';r.min=10;r.max=60;r.value=10;r.setAttribute('aria-label','물의 온도');r.oninput=()=>{T=+r.value;tv.textContent=T+' ℃';api.busy()};
+ const ctl=el('.ctl',el('label.sl','물의 온도',r,tv));R.replaceChildren(el('.game',tip,box,ctl));api.hints=['eh1','eh2'];
+ const say=()=>tip.textContent=rd?'이번에는 너무 진해요. 토마토를 가운데 선에 맞춰요':'너무 묽어요. 토마토를 가운데 선에 맞춰요';
+ function two(){part=2;say();api.hints=['eh3'];api.say('eq','yay');ctl.replaceChildren(el('.row',btn('가루 한 숟가락 넣기',()=>{if(sp<12&&!end){sp++;api.busy()}},'go'),btn('물 한 컵 넣기',()=>{if(wa<8&&!end){wa++;api.busy()}},'go'),btn('처음으로',()=>{if(!end)[sp,wa]=rd?[6,3]:[2,4]},'soft')))}
+ const[c,stop]=stage(box,(x,w,h,dt)=>{
+  x.clearRect(0,0,w,h);const bh=h*.83,bw=Math.min(w*.62,bh*.95),bx=(w-bw)/2,by=h*.11,lvl=part==1?.62:.25+wa*.082,top=by+bh*(1-lvl),bot=by+bh*.97,con=part==1?(10-left)/10:sp/wa;
+  stir*=Math.pow(.12,dt);ang+=stir*dt*6;
+  if(part==1&&!end){const can=Math.max(0,left-(10-melts(T)));if(can>0)left-=Math.min(can,stir*dt*(api.fast?30:1.7));if(left<.05){left=0;end=true;SFX.good();tip.textContent='가루가 모두 녹아 안 보여요! 사라진 게 아니라 물속에 골고루 섞였어요';setTimeout(()=>{end=false;two()},api.fast?50:3600)}
+   else if(stir>.5)tip.textContent=can<.04?'저어도 더 안 녹아요. 어떻게 하면 좋을까요?':'빙글빙글! 가루가 녹고 있어요'}
+  // 물
+  const g=x.createLinearGradient(bx,0,bx+bw,0),al=.5+Math.min(.35,con*.25);g.addColorStop(0,`rgba(95,165,120,${al})`);g.addColorStop(.35,`rgba(190,232,178,${al-.12})`);g.addColorStop(1,`rgba(70,135,100,${al})`);x.fillStyle=g;x.beginPath();x.moveTo(bx+6,top);x.lineTo(bx+6,bot-16);x.quadraticCurveTo(bx+6,bot,bx+24,bot);x.lineTo(bx+bw-24,bot);x.quadraticCurveTo(bx+bw-6,bot,bx+bw-6,bot-16);x.lineTo(bx+bw-6,top);x.fill();
+  const dip=Math.min(.05*h,stir*h*.02);x.fillStyle='rgba(225,250,220,.65)';x.beginPath();x.ellipse(bx+bw/2,top,bw/2-6,h*.028+dip*.4,0,0,7);x.fill();if(dip>2){x.fillStyle='rgba(60,120,90,.45)';x.beginPath();x.ellipse(bx+bw/2,top+dip*.3,bw*.16,dip*.5,0,0,7);x.fill()}
+  // 안 녹은 가루: 저으면 떠올라 돌고, 가만두면 가라앉아요
+  const n=Math.ceil(left/10*grains.length),lift=Math.min(1,stir*.7);if(part==1)for(let i=0;i<n;i++){const p=grains[i],a=p.a+ang*p.s,px=bx+bw/2+Math.cos(a)*p.r*(bw/2-22),py=bot-7-(1-p.r)*h*.05-lift*p.h*(bot-top)*.85+Math.sin(a)*6;x.fillStyle=Math.sin(a)>0?'#fffaf0':'#d8ccb4';x.beginPath();x.arc(px,py,p.z,0,7);x.fill()}
+  // 방울토마토
+  if(part==2){const mid=(top+bot)/2,z=h*.062,want=mid-Math.max(-1,Math.min(1,(con-1)*1.6))*((bot-top)/2-z-4);if(ty==null)ty=bot-z;ty+=(want-ty)*Math.min(1,dt*2.2);const y=ty+Math.sin(performance.now()/600)*1.5,cx=bx+bw/2;
+   x.setLineDash([12,9]);x.strokeStyle='#fff4e3';x.lineWidth=4;x.beginPath();x.moveTo(bx+14,mid);x.lineTo(bx+bw-14,mid);x.stroke();x.setLineDash([]);
+   const t=x.createRadialGradient(cx-z*.35,y-z*.4,z*.1,cx,y,z*1.1);t.addColorStop(0,'#ffb59c');t.addColorStop(.3,'#e8402a');t.addColorStop(1,'#8f1410');x.fillStyle=t;x.beginPath();x.arc(cx,y,z,0,7);x.fill();x.strokeStyle='#3f7a2e';x.lineWidth=3.5;for(let i=0;i<5;i++){const a=-1.57+(i-2)*.55;x.beginPath();x.moveTo(cx,y-z*.9);x.lineTo(cx+Math.cos(a)*z*.55,y-z*.85+Math.sin(a)*z*.3+6);x.stroke()}
+   ok=Math.abs(con-1)<.06&&Math.abs(want-ty)<5?ok+dt:0;if(ok>(api.fast?.1:.8)&&!end){end=true;SFX.good();if(rd){tip.textContent='딱 알맞은 진하기예요!';setTimeout(api.done,api.fast?50:1700)}else{tip.textContent='성공! 진할수록 토마토가 높이 떠요. 한 번 더!';setTimeout(()=>{rd=1;[sp,wa]=[6,3];end=false;ok=0;say()},api.fast?50:2800)}}
+   x.fillStyle='#fff4e3';x.font=`${Math.max(17,h*.045)}px Jua,sans-serif`;x.textAlign='center';x.fillText(`가루 ${sp}숟가락, 물 ${wa}컵`,w/2,h*.055)}
+  // 유리
+  x.strokeStyle='rgba(235,248,255,.85)';x.lineWidth=4;x.beginPath();x.moveTo(bx-8,by);x.quadraticCurveTo(bx,by+4,bx,by+18);x.lineTo(bx,bot-10);x.quadraticCurveTo(bx,bot+6,bx+22,bot+6);x.lineTo(bx+bw-22,bot+6);x.quadraticCurveTo(bx+bw,bot+6,bx+bw,bot-10);x.lineTo(bx+bw,by+18);x.quadraticCurveTo(bx+bw,by+4,bx+bw+8,by);x.stroke();x.beginPath();x.ellipse(bx+bw/2,by+3,bw/2+6,h*.022,0,0,7);x.lineWidth=2;x.stroke();
+  const s=x.createLinearGradient(bx,0,bx+bw*.2,0);s.addColorStop(0,'rgba(255,255,255,0)');s.addColorStop(.5,'rgba(255,255,255,.4)');s.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=s;x.fillRect(bx+bw*.04,by+22,bw*.1,bh*.84);
+  x.strokeStyle='rgba(245,252,255,.75)';x.lineWidth=2;for(let i=1;i<6;i++){x.beginPath();x.moveTo(bx+bw-12-(i%2?14:26),by+bh*(1-i*.15));x.lineTo(bx+bw-8,by+bh*(1-i*.15));x.stroke()}
+  // 따뜻하면 김이 나요
+  if(part==1&&T>35){const q=performance.now()/1000;for(let i=0;i<6;i++){const u=(q*.35+i/6)%1;x.fillStyle=`rgba(255,255,255,${(1-u)*.16*(T-35)/25})`;x.beginPath();x.arc(bx+bw*(.25+.1*i)+Math.sin(q*2+i)*9,top-u*h*.3,10+u*24,0,7);x.fill()}}});
+ c.onpointerdown=e=>{fin.set(e.pointerId,c.at(e));c.setPointerCapture(e.pointerId)};c.onpointermove=e=>{const p=fin.get(e.pointerId);if(!p||part==2)return;const q=c.at(e);stir=Math.min(2.4,stir+Math.hypot(q[0]-p[0],q[1]-p[1])/260);fin.set(e.pointerId,q);api.busy();SFX.stir()};c.onpointerup=c.onpointercancel=e=>fin.delete(e.pointerId);
+ return stop};
+
+/* 6. 심장을 깨워라 */
+G.heart=(R,api)=>{
+ const n=[0,0];let tm=0,off=false;const wait=(s,tick,end)=>{let k=s;clearInterval(tm);tick(k);tm=setInterval(()=>{if(off)return clearInterval(tm);tick(--k);api.busy();if(k<=0){clearInterval(tm);end()}},api.fast?40:1000)};
+ function pulse(i){
+  api.hints=['fh1'];const c=el('b.count','0'),t=el('p.tip',i?'한 번 더! 맥박을 찾은 다음 시작해요':'손목이나 목에서 맥박을 찾아요'),h=el('button.heart',img('heart'),c);h.setAttribute('aria-label','맥박이 뛸 때마다 누르기');let on=false;
+  h.onpointerdown=()=>{if(!on)return;n[i]++;c.textContent=n[i];SFX.beat();api.busy();h.classList.remove('b');void h.offsetWidth;h.classList.add('b')};
+  const b=btn('찾았어요! 15초 시작',()=>{b.hidden=true;on=true;wait(15,k=>t.textContent=`맥박이 콩 뛸 때마다 심장을 눌러요 · ${k}초`,()=>{on=false;SFX.good();
+   if(n[i]<(api.fast?1:8)||n[i]>60){t.textContent=`${n[i]}번이 나왔어요. 잘 안 세어진 것 같아요. 다시 재 볼까요?`;n[i]=0;c.textContent=0;b.hidden=false}else if(i)chart();else jump()})},'go');
+  R.replaceChildren(el('.paper',el('h2',i?'뛴 다음의 맥박':'가만히 있을 때의 맥박'),t,h,b))}
+ function jump(){const c=el('b.sec','30'),r=img('yay','hop'),b=btn('모두 일어났어요! 시작',()=>{b.hidden=true;r.classList.add('on');api.say('fj','yay');wait(30,k=>{c.textContent=k;SFX.beat()},()=>{SFX.good();pulse(1)})},'go');api.hints=['fh2'];R.replaceChildren(el('.paper.jump',el('h2','다 같이 제자리 뛰기!'),el('.row',r,c),el('p','힘든 친구는 앉아서 숫자를 거꾸로 세 주세요'),b))}
+ function chart(){const a=n.map(x=>x*4),m=Math.max(...a),up=a[1]>a[0];api.hints=['fh2'];
+  R.replaceChildren(el('.paper',el('h2','1분 동안 뛰는 수로 바꿔 봤어요'),el('.chart',...a.map((v,i)=>{const b=el('i');b.style.height=v/m*100+'%';return el('div'+(i?'.hot':''),el('b',v+'번'),el('span',b),el('em',i?'뛴 다음':'쉴 때'))})),el('p',up?`뛰고 나니 ${a[1]-a[0]}번 더 뛰어요!`:'이번에는 별로 안 빨라졌네요. 세다가 놓치면 그럴 수 있어요. 보통은 뛴 다음이 더 빨라요.'),el('.row',btn('다시 재기',()=>{n[1]=0;jump()},'soft'),btn('왜 그럴까?',()=>{api.say('fq','think');quiz(0)},'go'))))}
+ function quiz(i){const b=el('.paper');R.replaceChildren(b);ask(b,HQ[i],api,()=>off||(i<HQ.length-1?quiz(i+1):path()))}
+ function path(){api.hints=['fh3'];api.say('fp','hi');let k=0;const way=el('.way',el('b','공기'),...PATH.map(()=>el('span.slot')),el('b','온몸')),msg=el('p.tip','공기가 지나가는 차례대로 눌러요');
+  const os=el('.row.organ',...mixUp(PATH).map(p=>{const b=btn(img(p[0]),()=>{api.busy();if(PATH[k][0]==p[0]){const s=way.children[k+1];s.append(img(p[0]),el('small',p[1]));s.classList.add('on');b.disabled=true;k++;SFX.good();if(k==PATH.length){msg.textContent='폐에서 받은 산소를 피가 온몸으로 날라요!';way.classList.add('flow');setTimeout(api.done,api.fast?50:3000)}}else{SFX.bad();msg.textContent='그곳은 조금 더 가야 나와요';api.say('no','think')}},'soft');b.append(p[1]);return b}));
+  R.replaceChildren(el('.paper',el('h2','산소가 들어오는 길'),msg,way,os))}
+ pulse(0);return()=>{off=true;clearInterval(tm)}};
+
+/* 7. 로켓 시동 */
+G.rocket=(R,api)=>{
+ let off=false,tm=0;const q=mixUp(QZ.flatMap(u=>mixUp(u).slice(0,2)));let got=0;const all=q.length;api.hints=['gh1'];
+ function next(){if(off)return;if(!q.length)return start();const b=el('.qz'),x=q.shift();R.replaceChildren(el('.paper',el('.parts',...Array.from({length:all},(_,i)=>el('i'+(i<got?'.on':'')))),b));ask(b,x,api,f=>{if(f)got++;else q.push(x);next()})}   // 틀린 문제는 맨 뒤에서 다시 나와요
+ function start(){api.hints=['gh2'];api.say('gq','yay');R.replaceChildren(el('.paper',el('h2','부품을 모두 끼웠어요!'),el('p','지금 손가락을 댈 친구는 몇 명인가요?'),el('.row',...[2,3,4,5].map(n=>btn(n+'명',()=>pads(n),'go')))))}
+ function pads(n){
+  const held=new Map(),c=el('b.sec','5'),t=el('p.tip','모두 동그라미를 꾹 누르고, 함께 거꾸로 세요!');let k=5,run=false,end=false;
+  const ps=Array.from({length:n},(_,i)=>{const p=el('button.pad',String(i+1));p.setAttribute('aria-label',`${i+1}번 손가락`);
+   const down=e=>{if(end)return;if(e.pointerType=='mouse'&&held.has(i)){held.delete(i);return look()}held.set(i,e.pointerId);if(e.pointerType!='mouse')p.setPointerCapture(e.pointerId);look()},up=e=>{if(e.pointerType!='mouse'&&held.get(i)==e.pointerId){held.delete(i);look()}};   // 마우스로 혼자 해 볼 때는 누른 채로 남아요
+   p.onpointerdown=down;p.onpointerup=p.onpointercancel=up;p.oncontextmenu=e=>e.preventDefault();return p});
+  function look(){ps.forEach((p,i)=>p.classList.toggle('on',held.has(i)));if(end)return;const full=held.size==n;
+   if(full&&!run){run=true;k=5;c.textContent=k;SFX.tick();tm=setInterval(()=>{k--;api.busy();c.textContent=k||'발사!';SFX.tick();if(!k){clearInterval(tm);end=true;fly()}},api.fast?60:1000)}
+   if(!full&&run){run=false;clearInterval(tm);c.textContent=5;t.textContent='누가 손을 뗐어요! 다 같이 다시!';SFX.bad();api.say('gr','oh')}}
+  R.replaceChildren(el('.game.pads.n'+n,t,c,el('.padbox',...ps)))}
+ function fly(){api.say('go','yay');SFX.rumble(4.5);const f=el('.fly',el('.sky'),el('.ship'));f.firstChild.style.backgroundImage=`url(${IMG.base})`;f.lastChild.innerHTML=ROCKET;R.replaceChildren(f);setTimeout(()=>off||api.done(),api.fast?100:5200)}
+ next();return()=>{off=true;clearInterval(tm)}};
+const ROCKET=`<svg viewBox="0 0 100 230"><defs><linearGradient id="rb"><stop stop-color="#8f9aa3"/><stop offset=".3" stop-color="#fff"/><stop offset=".65" stop-color="#e4e8ea"/><stop offset="1" stop-color="#7b858d"/></linearGradient><linearGradient id="fl" x2="0" y2="1"><stop stop-color="#fffbe0"/><stop offset=".35" stop-color="#ffc247"/><stop offset="1" stop-color="#ff5a1f" stop-opacity="0"/></linearGradient></defs><path class="fire" d="M36 150Q50 240 64 150Z" fill="url(#fl)"/><path d="M30 108L8 150V158L32 146ZM70 108L92 150V158L68 146Z" fill="#c2491d"/><path d="M50 4Q76 40 72 110L68 150H32L28 110Q24 40 50 4Z" fill="url(#rb)"/><path d="M50 4Q63 22 68 46H32Q37 22 50 4Z" fill="#d9571f"/><circle cx="50" cy="70" r="12" fill="#2c4250" stroke="#5f6b73" stroke-width="4"/><path d="M43 66q5-6 11-3" stroke="#bfe3f2" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M36 150H64L60 158H40Z" fill="#454d53"/></svg>`;
