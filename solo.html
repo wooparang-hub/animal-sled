@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>혼자 해 보기</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
-<link rel="stylesheet" href="fossil/style.css">
+<link rel="stylesheet" id="css" href="fossil/style.css">
 <style>
 /* 진짜 TV 화면과 태블릿 화면을 한 화면에 같이 띄워요 */
 body{height:100vh;height:100dvh;overflow:hidden;display:grid;gap:6px;padding:6px;grid-template:auto auto minmax(0,1fr)/minmax(0,1fr)}
@@ -27,9 +27,10 @@ iframe{border:0;display:block}
 <div id="pad"></div>
 <script>
 {
-const $=id=>document.getElementById(id),game=location.search.includes('fossil')?'fossil':'dig',room='solo'+Math.random().toString(36).slice(2,8);
+const $=id=>document.getElementById(id),game=['fossil','solution'].find(k=>location.search.includes(k))||'dig',room='solo'+Math.random().toString(36).slice(2,8);
 if(matchMedia('(orientation:landscape)').matches)$('msg').textContent='왼쪽은 TV, 오른쪽은 태블릿이에요';
 for(const k of ['tv','room'])sessionStorage.removeItem(game+'-'+k);sessionStorage.setItem(game+'-room',room);
+if(game==='solution')$('css').href='solution/style.css';
 if(game==='dig')document.body.style.cssText='background:#3a2718;color:#fff3d8';
 const frame=(id,src)=>{const f=document.createElement('iframe');f.src=game+'/'+src;f.title=id==='tv'?'TV 화면':'태블릿 화면';$(id).append(f);return f};
 const tv=frame('tv','index.html?local'),pad=frame('pad',`tablet.html?room=${room}&local`);
