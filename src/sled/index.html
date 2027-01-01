@@ -438,7 +438,7 @@ function startHost(V) {
   $('#stage').appendChild(renderer.domElement);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xcfe6f5);
-  scene.fog = new THREE.Fog(0xd8ebf7, 120, 360);
+  scene.fog = new THREE.Fog(0xcfe2f2, 130, 620);
   const skyDome = (() => {
     const g = new THREE.SphereGeometry(650, 24, 16), c = [], top = new THREE.Color('#3f86d6'), mid = new THREE.Color('#8fc4ee'), hor = new THREE.Color('#e4f2fb'), t = new THREE.Color();
     const pa = g.attributes.position;
@@ -449,8 +449,8 @@ function startHost(V) {
   })();
   const camera = new THREE.PerspectiveCamera(50, 1, 0.5, 750);
   const world = new THREE.Group(); world.rotation.x = -0.16; scene.add(world);
-  scene.add(new THREE.HemisphereLight(0xe2f0ff, 0x7f9bbd, 0.66));
-  const sun = new THREE.DirectionalLight(0xfff6e8, 0.82);
+  scene.add(new THREE.HemisphereLight(0xe2f0ff, 0x8fa6c6, 0.62));
+  const sun = new THREE.DirectionalLight(0xfff0d8, 0.72);
   sun.castShadow = !VIEW; sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, {left:-70, right:70, top:70, bottom:-70, near:1, far:200});
   world.add(sun); world.add(sun.target);
@@ -607,12 +607,12 @@ function startHost(V) {
     for (const r of ramps) if (Math.abs(x - r.x) < r.hw && z >= r.z && z <= r.z + r.len) h += r.h * (r.z + r.len - z) / r.len;
     return h;
   }
-  // 구불구불한 길: 길이 진짜로 왼쪽 오른쪽으로 방향을 틀어요 (최대 약 60도, 출발선 근처는 곧게)
+  // 구불구불한 길: 길이 진짜로 왼쪽 오른쪽으로 방향을 틀어요 (최대 약 75도, 출발선 근처는 곧게)
   // z는 '길을 따라 온 거리', x는 '길 가운데에서 옆으로 떨어진 거리'. W(x, z)가 실제 화면 위치를 알려 줘요
   let curveP = [0, 0], TK = null; const TK0 = 100;
   function psiAt(z) {
     const e = clamp((-z - 20) / 80, 0, 1);
-    return e ? e * (0.82 * Math.sin(z / 56 + curveP[0]) + 0.2 * Math.sin(z / 24 + curveP[1])) : 0;
+    return e ? e * (1.05 * Math.sin(z / 46 + curveP[0]) + 0.27 * Math.sin(z / 21 + curveP[1])) : 0;
   }
   const yawAt = psiAt;
   const curv = z => (psiAt(z + 1) - psiAt(z - 1)) / 2;
@@ -643,8 +643,7 @@ function startHost(V) {
     const B = TK.B, gx = Math.floor(wx / B), gz = Math.floor(wz / B);
     let best = -1, bd = 1e9;
     for (let r = 0; r < 40; r++) {
-      for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) {
-        if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue;
+      for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b += Math.abs(a) === r ? 1 : 2 * r) {
         const arr = TK.grid.get((gx + a) + ',' + (gz + b)); if (!arr) continue;
         for (const i of arr) { const d = (TK.X[i] - wx) ** 2 + (TK.Z[i] - wz) ** 2; if (d < bd) { bd = d; best = i; } }
       }
@@ -659,7 +658,6 @@ function startHost(V) {
     const a = Math.abs(lat), edge = HW + 24, base = Hg(Math.sign(lat) * Math.min(a, edge), z);
     return a <= edge ? base : base + (a - edge) * 0.1 * (0.75 + 0.25 * Math.sin(z / 40 + lat / 30));
   }
-  const groundAt = (wx, wz) => { const n = nearTrack(wx, wz); return {h:farH(n.lat, n.z), d:n.d, n}; };
   buildTrack();
   function buildGround() {
     if (groundMesh) { world.remove(groundMesh); groundMesh.geometry.dispose(); }
@@ -669,11 +667,11 @@ function startHost(V) {
     for (const v of outer.slice().reverse()) xs.push(v);
     const z0 = 90, z1 = -(L + 260), stp = 2, rows = Math.ceil((z0 - z1) / stp) + 1, cols = xs.length;
     const pos = new Float32Array(rows * cols * 3), col = new Float32Array(rows * cols * 3);
-    const cT = new THREE.Color('#f3f8fd'), cB = new THREE.Color('#dde9f4'), cO = new THREE.Color('#c4d5e6'), cV = new THREE.Color('#a9d3f2'), cGroove = new THREE.Color('#c9dcec'), tmpC = new THREE.Color();
+    const cT = new THREE.Color('#f3f8fd'), cB = new THREE.Color('#dde9f4'), cO = new THREE.Color('#d3e0ee'), cV = new THREE.Color('#a9d3f2'), cGroove = new THREE.Color('#c9dcec'), tmpC = new THREE.Color();
     for (let r = 0; r < rows; r++) {
       const z = z0 - r * stp;
       for (let c = 0; c < cols; c++) {
-        const x = xs[c], i = (r * cols + c) * 3, ax = Math.abs(x), h = Hb(x, z), hy = Hg(x, z);
+        const k = curv(z), x = k * xs[c] < 0 ? Math.sign(xs[c]) * Math.min(Math.abs(xs[c]), 0.92 / Math.abs(k)) : xs[c], i = (r * cols + c) * 3, ax = Math.abs(x), h = Hb(x, z), hy = Hg(x, z);
         tmpC.copy(ax <= HW + 0.01 ? cT : ax <= HW + 2.4 ? cB : cO);
         if (ax <= HW + 0.01 && (c === 13 || c === 15 || c === 17 || c === 19)) tmpC.lerp(cGroove, 0.55); // 썰매 자국
         { const nz = Math.sin(x * 0.37 + z * 0.11) * Math.sin(z * 0.053 - x * 0.21) + Math.sin(z * 0.9 + x * 1.3) * 0.25; tmpC.offsetHSL(0, 0, nz * (ax <= HW ? 0.012 : 0.03)); }
@@ -689,32 +687,73 @@ function startHost(V) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     geo.setIndex(idx); geo.computeVertexNormals();
-    groundMesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({vertexColors:true}));
+    groundMesh = new THREE.Mesh(geo, SNOW_M);
     groundMesh.receiveShadow = true; world.add(groundMesh);
     buildTerrain();
   }
+  // 산맥 만들기 도구: 울퉁불퉁 노이즈 (능선은 뾰족하게)
+  const hsh = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
+  const vn = (x, y) => { const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), a = hsh(ix, iy), b = hsh(ix, iy + 1); return a + (hsh(ix + 1, iy) - a) * u + (b + (hsh(ix + 1, iy + 1) - b) * u - a - (hsh(ix + 1, iy) - a) * u) * v; };
+  const ridge = (x, y) => { let t = 0, a = 0.5, w = 1; for (let i = 0; i < 5; i++) { let n = 1 - Math.abs(2 * vn(x + i * 7.3, y - i * 3.1) - 1); n *= n; t += a * n * w; w = Math.min(1, n * 1.6); a *= 0.5; [x, y] = [x * 1.7 - y * 1.2, x * 1.2 + y * 1.7]; } return t; };
+  // 길에서 멀어질수록 높아지는 산. 길 바로 옆은 낮은 언덕이에요
+  const mtnH = (wx, wz, d) => {
+    const e = clamp((d - HW - 20) / 190, 0, 1), s = courseSeed % 997;
+    return e <= 0 ? 0 : e * e * (3 - 2 * e) * (25 + 235 * ridge(wx / 150 + s, wz / 150)) * (0.55 + 0.9 * vn(wx / 210 - s, wz / 210)) + Math.min(1, e * 8) * 3 * vn(wx / 14, wz / 14);
+  };
+  // 눈과 바위 재질: 가파른 곳은 바위, 완만한 곳은 눈. 잔결은 이어 붙는 얼룩 그림 한 장으로 만들어요
+  const noiseTex = (() => {
+    const N = 256, d = new Uint8Array(N * N * 4), wr = (x, y, n) => { const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), h = (a, b) => hsh(a % n + n * 3, b % n); return (h(ix, iy) * (1 - u) + h(ix + 1, iy) * u) * (1 - v) + (h(ix, iy + 1) * (1 - u) + h(ix + 1, iy + 1) * u) * v; };
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let t = 0, a = 0.5; for (let n = 8; n <= 128; n *= 2) { t += a * wr(x / N * n, y / N * n, n); a *= 0.55; } const i = (y * N + x) * 4; d[i] = d[i + 1] = d[i + 2] = clamp(t * 255 / 1.05, 0, 255); d[i + 3] = 255; }
+    const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+  })();
+  const snowMat = rock => {
+    const m = new THREE.MeshLambertMaterial({vertexColors:true});
+    m.customProgramCacheKey = () => 'snow' + rock;
+    m.onBeforeCompile = sh => {
+      sh.uniforms.nT = {value:noiseTex};
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP, vNm;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vNm = normal;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D nT; varying vec3 vP, vNm;').replace('#include <color_fragment>', `#include <color_fragment>
+        float n1 = texture2D(nT, vP.xz / 31.).r, n1b = texture2D(nT, vP.xz / 31. + vec2(.012, .004)).r;
+        ${rock ? `float n2 = texture2D(nT, vP.xz / 140.).r, n2b = texture2D(nT, vP.xz / 140. + vec2(.014, .004)).r, n3 = texture2D(nT, vec2((vP.x + vP.z) / 90., vP.y / 24.)).r;
+        float rk = smoothstep(.2, .31, 1. - normalize(vNm).y + (n2 - .5) * .42 + (n1 - .5) * .22);
+        diffuseColor.rgb *= 1. + (n2b - n2) * 2.2 + (n1b - n1) * 1.;
+        vec3 rc = mix(vec3(.33, .36, .43), vec3(.66, .63, .62), n3) * (1. + (n2b - n2) * 5. + (n1b - n1) * 3.);
+        diffuseColor.rgb = mix(diffuseColor.rgb, rc, rk);` : 'diffuseColor.rgb *= 1. + (n1b - n1) * .8 + (n1 - .5) * .07;'}`);
+    };
+    return m;
+  };
+  const SNOW_M = snowMat(0), ROCK_M = snowMat(1);
+  // 땅 높이 바둑판에서 바로 읽기 (길 가까이는 길가 높이)
+  let terr = null;
+  const landAt = (wx, wz) => {
+    const n = nearTrack(wx, wz); let h = farH(n.lat, n.z);
+    if (n.d > HW + 20) { const fx = clamp((wx - terr.x0) / terr.st, 0, terr.cols - 1.01), fz = clamp((wz - terr.z0) / terr.st, 0, terr.rows - 1.01), c = Math.floor(fx), r = Math.floor(fz), u = fx - c, v = fz - r, y = (a, b) => terr.pos[((r + b) * terr.cols + c + a) * 3 + 1];
+      h = (y(0, 0) * (1 - u) + y(1, 0) * u) * (1 - v) + (y(0, 1) * (1 - u) + y(1, 1) * u) * v; }
+    return {h, d:n.d};
+  };
   // 넓은 산비탈 (화면 위치로 만든 바둑판). 길 바로 밑은 낮게 숨겨요
   let terrainMesh = null;
   function buildTerrain() {
     if (terrainMesh) { world.remove(terrainMesh); terrainMesh.geometry.dispose(); }
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
     for (let i = 0; i < TK.N; i += 4) { x0 = Math.min(x0, TK.X[i]); x1 = Math.max(x1, TK.X[i]); z0 = Math.min(z0, TK.Z[i]); z1 = Math.max(z1, TK.Z[i]); }
-    const M = 330, st = 10; x0 -= M; x1 += M; z0 -= M; z1 += 60;
+    const M = 360, st = VIEW ? 11 : 9; x0 -= M; x1 += M; z0 -= M; z1 += 60;
     const cols = Math.ceil((x1 - x0) / st) + 1, rows = Math.ceil((z1 - z0) / st) + 1;
-    const pos = new Float32Array(rows * cols * 3), col = new Float32Array(rows * cols * 3), c0 = new THREE.Color('#c4d5e6'), t = new THREE.Color();
+    const pos = new Float32Array(rows * cols * 3), col = new Float32Array(rows * cols * 3), c0 = new THREE.Color('#d3e0ee'), t = new THREE.Color();
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       const wx = x0 + c * st, wz = z0 + r * st, n = nearTrack(wx, wz), i = (r * cols + c) * 3;
-      const h = Math.abs(n.lat) < HW + 14 && n.d < HW + 16 ? D(n.z) - 12 : farH(n.lat, n.z) - 0.4;
+      const h = Math.abs(n.lat) < HW + 14 && n.d < HW + 16 ? D(n.z) - 12 : farH(n.lat, n.z) - 0.4 + mtnH(wx, wz, n.d);
       pos[i] = wx; pos[i + 1] = h; pos[i + 2] = wz;
       t.copy(c0).offsetHSL(0, 0, (Math.sin(wx * 0.05 + wz * 0.031) * Math.sin(wz * 0.043 - wx * 0.02)) * 0.035);
       col[i] = t.r; col[i + 1] = t.g; col[i + 2] = t.b;
     }
+    terr = {x0, z0, st, cols, rows, pos};
     const idx = [];
     for (let r = 0; r < rows - 1; r++) for (let c = 0; c < cols - 1; c++) { const a = r * cols + c, b = a + 1, d = a + cols, e = d + 1; idx.push(a, d, b, b, d, e); }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     geo.setIndex(idx); geo.computeVertexNormals();
-    terrainMesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({vertexColors:true})); terrainMesh.receiveShadow = true; world.add(terrainMesh);
+    terrainMesh = new THREE.Mesh(geo, ROCK_M); terrainMesh.receiveShadow = true; world.add(terrainMesh);
   }
 
   // 고정 배경: 건물
@@ -725,48 +764,47 @@ function startHost(V) {
   const winTex = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => { const t = new THREE.CanvasTexture(winCanvas); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4, n); return t; });
   const bMats = {};
   const bMat = (c, ti) => bMats[c + ti] || (bMats[c + ti] = new THREE.MeshLambertMaterial({color:c, map:winTex[ti]}));
-  // 산: 숲(한 번에 그리는 나무), 멀리 눈 덮인 봉우리, 결승선 아래 마을
-  const TREE_T = new THREE.CylinderGeometry(0.3, 0.4, 2, 6), TIER = [new THREE.ConeGeometry(2.1, 2.8, 9), new THREE.ConeGeometry(1.6, 2.5, 9), new THREE.ConeGeometry(1.1, 2.2, 9)], TREE_S = new THREE.ConeGeometry(0.6, 1.1, 9);
-  const MTN = new THREE.ConeGeometry(1, 1, 11), MTN_CAP = new THREE.ConeGeometry(1, 1, 11);
-  function buildMountain(parent) {
-    const trees = [];
-    for (const s of [-1, 1]) for (let z = 70; z > -L - 220; z -= 4 + rnd() * 5) {
-      const x = s * (HW + 11 + rnd() * 60), k = 0.7 + rnd() * 0.9; if (z < -L + 40 && z > -L - 160 && Math.abs(x) < HW + 40) continue;
-      const w = W(x, z), g = groundAt(w[0], w[1]); if (g.d < HW + 8) continue;
-      trees.push([w[0], w[1], k, g.h]);
+  // 전나무: 층층이 늘어진 가지, 안쪽은 어둡고 끝에는 눈이 쌓여요. 가까운 나무 세 가지(0~2)와 먼 숲에 쓰는 가벼운 나무 세 가지(3~5)
+  const FIRS = [0, 1, 2, 3, 4, 5].map(id => {
+    const far = id > 2, seed = id % 3, r = mulberry(id * 77 + 5), pos = [], col = [], c = new THREE.Color(), N = far ? 6 : 9;
+    const tri = (...v) => { for (const [p, k] of v) { pos.push(...p); c.set(k); col.push(c.r, c.g, c.b); } };
+    for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283, b = (i + 1) / 6 * 6.283, q = (t, R, y) => [[Math.cos(t) * R, y, Math.sin(t) * R], y > 1 ? '#4a3a2e' : '#6b5646']; tri(q(a, 0.34, -1), q(a, 0.16, 3), q(b, 0.34, -1)); tri(q(b, 0.34, -1), q(a, 0.16, 3), q(b, 0.16, 3)); }
+    const T = far ? 5 : 8 + seed;
+    for (let t = 0; t < T; t++) {
+      const u = t / T, y = 1.1 + u * 6.2, R = (2.3 - seed * 0.25) * Math.pow(1 - u, 0.85) + 0.22, tw = r() * 6.3, hi = y + (far ? 1.9 : 1.25) - u * 0.3;
+      for (let i = 0; i < N; i++) {
+        const a = tw + i / N * 6.283, w = 6.283 / N, Ri = R * (0.78 + r() * 0.4), dy = y - 0.25 - r() * 0.3;
+        const at = (t, R, y) => [Math.cos(t) * R, y, Math.sin(t) * R];
+        const top = at(a, 0.06, hi), l = at(a - w * 0.56, Ri * 0.55, y + 0.12), e = at(a + w * 0.56, Ri * 0.55, y + 0.12), tip = at(a, Ri, dy), mid = at(a, Ri * 0.6, y + 0.52);
+        const G = ['#2a6446', '#37754f', '#20523b'][Math.floor(r() * 3)], sn = r() < 0.72 ? '#eef5fc' : '#7fa394';
+        tri([top, '#1d4836'], [mid, sn], [l, G]); tri([top, '#1d4836'], [e, G], [mid, sn]); tri([mid, sn], [tip, '#dfeaf4'], [l, G]); tri([mid, sn], [e, G], [tip, '#dfeaf4']);
+      }
     }
-    const n = trees.length, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3();
-    const parts = [[TREE_T, '#7d6b5d', 1, 0], [TIER[0], '#ffffff', 2.9, 1], [TIER[1], '#ffffff', 4.5, 1], [TIER[2], '#ffffff', 5.9, 1], [TREE_S, '#f7fbff', 6.75, 0]];
-    const GREENS = ['#1f6e47', '#2a7d52', '#1b5f40', '#2f8a5a', '#246f4b'].map(c => new THREE.Color(c)), tc = new THREE.Color();
-    const rot = trees.map(() => rnd() * 6.3), shade = trees.map(() => Math.floor(rnd() * GREENS.length));
-    for (const [geo, c, y, green] of parts) {
-      const im = new THREE.InstancedMesh(geo, green ? new THREE.MeshLambertMaterial({color:'#ffffff'}) : mat(c), n); im.castShadow = !VIEW;
-      trees.forEach(([x, z, k, gh], i) => {
-        q.setFromAxisAngle(v.set(0, 1, 0), rot[i]); v.set(x, gh + y * k, z); sc.set(k, k, k); m4.compose(v, q, sc); im.setMatrixAt(i, m4);
-        if (green) im.setColorAt(i, tc.copy(GREENS[shade[i]]).offsetHSL(0, 0, y > 5 ? 0.03 : 0));
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
+  });
+  const FIR_M = new THREE.MeshLambertMaterial({vertexColors:true, side:THREE.DoubleSide});
+  function buildMountain(parent) {
+    const r = mulberry(courseSeed + 1), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), tc = new THREE.Color(), CH = 110;
+    const bins = new Map();
+    for (const s of [-1, 1]) for (let z = 70; z > -L - 220; z -= (VIEW ? 1.3 : 0.8) * (0.5 + r())) {
+      // 숲은 군데군데 무리 지어 있고, 길 가까이에 더 많아요
+      const x = s * (HW + 10 + Math.pow(r(), 1.6) * 150), w = W(x, z), k = 0.75 + r() * r() * 1.3, a = r() * 6.3;
+      if (vn(w[0] / 30, w[1] / 30) < 0.24 || (z < -L + 40 && z > -L - 160 && Math.abs(x) < HW + 40)) continue;
+      const g = landAt(w[0], w[1]); if (g.d < HW + 8) continue;
+      const key = Math.round(z / CH) + '|' + (Math.floor(r() * 3) + (g.d > HW + (VIEW ? 24 : 38) ? 3 : 0)); if (!bins.has(key)) bins.set(key, []);
+      bins.get(key).push([w[0], g.h - 0.2, w[1], k, a]);
+    }
+    // 구간별로 묶어서, 화면 밖 숲은 그리지 않아요
+    for (const [key, list] of bins) {
+      const src = FIRS[+key.split('|')[1]], geo = new THREE.BufferGeometry(), [cx, cy, cz] = [0, 1, 2].map(i => list.reduce((t, a) => t + a[i], 0) / list.length);
+      geo.setAttribute('position', src.attributes.position); geo.setAttribute('color', src.attributes.color); geo.setAttribute('normal', src.attributes.normal);
+      geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Math.max(...list.map(a => Math.hypot(a[0] - cx, a[1] - cy, a[2] - cz))) + 18);
+      const im = new THREE.InstancedMesh(geo, FIR_M, list.length); im.position.set(cx, cy, cz); im.frustumCulled = true; im.castShadow = !VIEW && +key.split('|')[1] < 3; // 먼 숲은 그림자 없이 가볍게
+      list.forEach(([x, y, z, k, a], i) => {
+        q.setFromEuler(e.set(Math.sin(a * 5) * 0.05, a, Math.sin(a * 9) * 0.05)); m4.compose(v.set(x - cx, y - cy, z - cz), q, sc.set(k, k * (1 + Math.sin(a * 7) * 0.15), k)); im.setMatrixAt(i, m4);
+        im.setColorAt(i, tc.setScalar(0.86 + 0.14 * Math.sin(a * 3)));
       });
       parent.add(im);
-    }
-    // 층마다 얹힌 눈
-    const snowT = new THREE.InstancedMesh(new THREE.ConeGeometry(1.9, 0.5, 9), mat('#f4f9ff'), n * 2);
-    trees.forEach(([x, z, k, gh], i) => { for (let j = 0; j < 2; j++) { const yy = (j ? 4.1 : 2.6) * k + 0.9 * k; q.setFromAxisAngle(v.set(0, 1, 0), rot[i]); v.set(x, gh + yy, z); const s2 = (j ? 0.62 : 0.85) * k; sc.set(s2, k, s2); m4.compose(v, q, sc); snowT.setMatrixAt(i * 2 + j, m4); } });
-    parent.add(snowT);
-    // 멀리 보이는 큰 산들
-    for (const s of [-1, 1]) for (let z = 120; z > -L - 300; z -= 55 + rnd() * 40) {
-      const r = 45 + rnd() * 50, h = 70 + rnd() * 90, x = s * (130 + rnd() * 110), w = W(x, z), gd = groundAt(w[0], w[1]);
-      if (gd.d < r * 0.9 + HW + 10) continue;
-      const g = new THREE.Group(); g.position.set(w[0], gd.h - 25, w[1]); parent.add(g);
-      const b = new THREE.Mesh(MTN, mat(pick(['#8aa3bd', '#7f97b3', '#98afc6']))); b.scale.set(r, h, r); b.position.y = h / 2; g.add(b);
-      const c = new THREE.Mesh(MTN_CAP, mat('#f7fbff')); c.scale.set(r * 0.42, h * 0.42, r * 0.42); c.position.y = h - h * 0.21 + 0.3; g.add(c);
-      const sh = new THREE.Mesh(MTN, mat('#6e86a3')); sh.scale.set(r * 0.55, h * 0.75, r * 0.55); sh.position.set(r * 0.35, h * 0.375, r * 0.2); g.add(sh);
-      const c2 = new THREE.Mesh(MTN_CAP, mat('#eaf2fa')); c2.scale.set(r * 0.25, h * 0.3, r * 0.25); c2.position.set(r * 0.35, h * 0.6 + 0.3, r * 0.2); g.add(c2);
-    }
-    for (const s of [-1, 1]) for (let z = 150; z > -L - 360; z -= 90 + rnd() * 60) {
-      const r = 80 + rnd() * 60, h = 120 + rnd() * 110, x = s * (270 + rnd() * 60), w = W(x, z), gd = groundAt(w[0], w[1]);
-      if (gd.d < r * 0.9 + HW + 10) continue;
-      const g = new THREE.Group(); g.position.set(w[0], gd.h - 40, w[1]); parent.add(g);
-      const b = new THREE.Mesh(MTN, mat('#b7c9db')); b.scale.set(r, h, r); b.position.y = h / 2; g.add(b);
-      const c = new THREE.Mesh(MTN_CAP, mat('#f4f8fc')); c.scale.set(r * 0.45, h * 0.45, r * 0.45); c.position.y = h - h * 0.225 + 0.3; g.add(c);
     }
     // 결승선 아래 마을
     buildCity(parent, -L + 30, -L - 200);
@@ -779,7 +817,7 @@ function startHost(V) {
         const b = new THREE.Mesh(BOX, bMat(BCOL[Math.floor(rnd() * BCOL.length)], Math.min(9, Math.round(h / 4) - 1)));
         b.scale.set(d, h, w); b.position.y = h / 2; b.castShadow = b.receiveShadow = true; g.add(b);
         part(BOX, '#ffffff', 0, h + 0.3, 0, d + 0.4, 0.6, w + 0.4, g);
-        { const w = W(x, zc), gd = groundAt(w[0], w[1]); if (gd.d >= HW + 8 + d / 2) { g.position.set(w[0], gd.h - 1, w[1]); g.rotation.y = yawAt(zc); parent.add(g); } }
+        { const w = W(x, zc), gd = landAt(w[0], w[1]); if (gd.d >= HW + 8 + d / 2) { g.position.set(w[0], gd.h - 1, w[1]); g.rotation.y = yawAt(zc); parent.add(g); } }
         z -= w + 1 + rnd() * 3;
       }
     }
@@ -844,7 +882,7 @@ function startHost(V) {
     const c = document.createElement('canvas'); c.width = 512; c.height = 224; const x = c.getContext('2d');
     x.fillStyle = '#ffd23f'; x.fillRect(0, 0, 512, 224); x.strokeStyle = '#c98f00'; x.lineWidth = 14; x.strokeRect(7, 7, 498, 210);
     x.fillStyle = '#14456b'; x.font = '120px Jua, "Malgun Gothic", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(w, 256, 120, 470);
-    const m = new THREE.MeshLambertMaterial({map:new THREE.CanvasTexture(c), emissive:'#5a4200'});
+    const t = new THREE.CanvasTexture(c), m = new THREE.MeshLambertMaterial({map:t, emissive:'#808080', emissiveMap:t}); // 그늘에서도 글씨가 잘 보이게
     return wMats[w] = [WSIDE, WSIDE, WSIDE, WSIDE, m, m];
   }
   setTimeout(() => { for (const k in wMats) delete wMats[k]; }, 1500);
@@ -881,7 +919,7 @@ function startHost(V) {
       }
       if (st.kind === 'final') { const m = (st.z0 + st.z1) / 2; hillZones.push({z0:m + 50, z1:m - 50, amp:3.2, per:34}); }
     }
-    buildGround(); buildMountain(courseGroup);
+    buildTrack(); buildGround(); buildMountain(courseGroup);
     const free = (x, z, hw, hd, noRamp) => obstacles.every(o => Math.abs(o.x - x) > o.hw + hw + 3.2 || Math.abs(o.z - z) > o.hd + hd + 3)
       && pads.every(o => Math.abs(o.x - x) > o.hw + hw + 1 || Math.abs(o.z - z) > o.hd + hd + 1)
       && (noRamp || ramps.every(r => Math.abs(r.x - x) > r.hw + hw + 1 || z > r.z + r.len + 4 + hd || z < r.z - 48 - hd));
@@ -893,7 +931,7 @@ function startHost(V) {
       else if (kind === 'bus') { g = makeCar(pick(['#2e9e5b', '#f2994a', '#2f80ed']), true); g.rotation.y = Math.PI / 2; hw = 4.6; hd = 1.4; top = 3.6; }
       else if (kind === 'snowman') { g = new THREE.Group(); S(g, '#fff', 0, 0.9, 0, 0.95); S(g, '#fff', 0, 2.2, 0, 0.62); S(g, '#222', -0.2, 2.35, -0.55, 0.07); S(g, '#222', 0.2, 2.35, -0.55, 0.07);
         part(CONE, '#ff8a1f', 0, 2.2, -0.75, 0.1, 0.4, 0.1, g).rotation.x = -Math.PI / 2; part(CYL, '#333', 0, 2.85, 0, 0.45, 0.5, 0.45, g); hw = hd = 0.95; top = 3.1; }
-      else { g = new THREE.Group(); part(CYL, '#7d6b5d', 0, 0.8, 0, 0.3, 1.6, 0.3, g); part(CONE, '#2f8f5b', 0, 3, 0, 1.5, 3.2, 1.5, g); S(g, '#fff', 0, 4, 0, 0.6, 1.4, 0.5, 1.4); hw = hd = 0.6; top = 5; }
+      else { g = new THREE.Group(); const f = new THREE.Mesh(FIRS[0], FIR_M); f.scale.setScalar(0.65); f.castShadow = true; g.add(f); hw = hd = 0.6; top = 5; }
       if (x == null) x = rx(hw);
       if (!free(x, z, hw, hd, opt.force)) return null;
       const base = Hg(x, z); g.position.set(...P(x, z, base)); g.rotation.y += yawAt(z); courseGroup.add(g);
@@ -1387,7 +1425,7 @@ function startHost(V) {
       else if (Math.random() < 0.4 * dt) target = -HW + 3 + Math.random() * (HW * 2 - 6);
     }
     p.goal = target;
-    const drift = 0.3 * curv(p.z) * p.speed * p.speed / 15;
+    const drift = 0.2 * curv(p.z) * p.speed * p.speed / 15;
     return clamp(clamp((target - p.x) / 4, -1, 1) * (0.6 + p.skill * 0.4) + drift * (0.7 + p.skill * 0.3), -1, 1);
   }
 
@@ -1440,7 +1478,7 @@ function startHost(V) {
         if (!p.air && !p.fin && p.speed > 14 && Math.random() < 0.18 + Math.min(0.5, Math.abs(curv(p.z)) * 14)) puff(p.x + (Math.random() - 0.5) * 1.6, p.y, p.z + 1.4, '#ffffff', 1, 1.2, 0.55);
         // 커브에서는 바깥쪽으로 밀려요 (폰을 기울여 버텨야 해요)
         // 커브에서는 바깥 벽으로 밀려 올라가고, 비탈이 다시 가운데로 끌어내려요 (그네처럼 왔다 갔다)
-        const drift = p.air || p.fin ? 0 : 0.3 * curv(p.z) * p.speed * p.speed;
+        const drift = p.air || p.fin ? 0 : 0.2 * curv(p.z) * p.speed * p.speed;
         if (!p.air && !p.fin) p.sx = (p.sx || 0) + (-(pipe(p.x + 0.5) - pipe(p.x - 0.5)) * 26 - drift * 1.5) * dt;
         p.sx = (p.sx || 0) * (1 - Math.min(1, (p.air ? 0.3 : 0.9) * dt));
         const nx = p.x + (steer * (p.air ? 7 : 15) + p.sx) * dt;
@@ -1599,7 +1637,7 @@ function startHost(V) {
     camera.rotateZ(camRoll);
     const fov = (VIEW ? 60 : 50) + clamp(speedK - 0.6, 0, 0.8) * 14; if (Math.abs(fov - camFov) > 0.05) { camFov = fov; camera.fov = fov; camera.updateProjectionMatrix(); }
     drawSpeed();
-    const fw = W(0, focusZ), fy = D(focusZ); sun.position.set(fw[0] + 30, fy + 60, fw[1] + 20); sun.target.position.set(fw[0], fy, fw[1] - 10);
+    const fw = W(0, focusZ), fy = D(focusZ); sun.position.set(fw[0] + 44, fy + 54, fw[1] + 26); sun.target.position.set(fw[0], fy, fw[1] - 10);
     const sp = snowGeo.attributes.position.array;
     for (let i = 0; i < snowN; i++) { sp[i * 3 + 1] -= dt * (3 + (i % 5)); if (sp[i * 3 + 1] < 0) sp[i * 3 + 1] = 45; }
     snowGeo.attributes.position.needsUpdate = true; { const sw = W(0, focusZ - 30); snow.position.x = sw[0]; snow.position.z = sw[1]; } snow.position.y = D(focusZ - 30) - 5;
@@ -1621,12 +1659,14 @@ function startHost(V) {
   function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
   addEventListener('resize', resize); resize();
   const SIM = clamp(Math.round(+Q.get('sim') || 1), 1, 8); // 시험용: 빨리 돌리기
-  let last = performance.now();
+  let last = performance.now(), fN = 0, fT = last, lowQ = Q.has('hq') ? 3 : 0;
   function loop(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (VIEW && $('#host').hidden) { requestAnimationFrame(loop); return; }
     for (let i = 0; i < SIM; i++) step(dt, now / 1000 + i * dt);
     renderer.render(scene, camera); requestAnimationFrame(loop);
+    // 화면이 버벅이면 저절로 화질을 조금씩 낮춰요
+    fN++; if (now - fT > 2500) { if (fN * 1000 / (now - fT) < 35 && !document.hidden && lowQ < 3) { lowQ++; if (lowQ === 2) sun.castShadow = false; renderer.setPixelRatio(Math.min(devicePixelRatio, [0, 1, 0.85, 0.7][lowQ])); resize(); } fN = 0; fT = now; }
   }
   requestAnimationFrame(loop);
   if (!VIEW) { buildCourse(); openRoom(); drawLobby(); return; }
