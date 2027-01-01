@@ -12,6 +12,11 @@ function stage(box,draw,most=2){
  const go=n=>{if(!on)return;fit();if(w&&h)draw(x,w,h,Math.min(.05,(n-t)/1000));t=n;requestAnimationFrame(go)};requestAnimationFrame(go);
  c.at=e=>{const r=c.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
  return[c,()=>on=false]}
+// 어디를 문지르는지 보여 주는 손. (a,b)가 손가락 끝이에요
+const HAND=new Path2D('M18.84 15.87l-4.54-2.26c-.17-.07-.35-.11-.54-.11H13v-6c0-.83-.67-1.5-1.5-1.5S10 6.67 10 7.5v10.74l-3.43-.72c-.08-.01-.15-.03-.24-.03-.31 0-.59.13-.79.33l-.79.8 4.94 4.94c.27.27.65.44 1.06.44h6.79c.75 0 1.33-.55 1.44-1.28l.75-5.27c.01-.07.02-.14.02-.2 0-.62-.38-1.16-.91-1.38z');
+function hand(x,a,b,z,say,w){
+ x.save();x.translate(a-11.5*z/24,b-6*z/24);x.scale(z/24,z/24);x.shadowColor='rgba(30,8,0,.6)';x.shadowBlur=14;x.fillStyle='#fff';x.fill(HAND);x.shadowBlur=0;x.strokeStyle='#4a2012';x.lineWidth=.7;x.stroke(HAND);x.restore();
+ const f=Math.min(Math.max(17,z*.3),w*.07);x.font=f+'px Jua,sans-serif';x.textAlign='center';x.textBaseline='middle';const q=x.measureText(say).width+f*1.4;x.fillStyle='#ff9a4a';x.beginPath();x.roundRect?x.roundRect(w/2-q/2,f*.5,q,f*1.8,f*.6):x.rect(w/2-q/2,f*.5,q,f*1.8);x.fill();x.fillStyle='#4a2012';x.fillText(say,w/2,f*1.45);x.textBaseline='alphabetic'}
 // 문제 하나: 틀리면 까닭을 보여 주고 다시 골라요. end(처음에 맞혔는지)
 function ask(box,q,api,end){
  let first=true;const why=el('p.why'),os=el('.opts',...mixUp([q.a,...q.x]).map(t=>{const b=btn(t,()=>{
@@ -33,9 +38,10 @@ G.chant=(R,api)=>{
 
 /* 2. 물을 찾아라 */
 G.dig=(R,api)=>{
- const tip=el('p.tip','다 같이 문질러 먼지를 털어요'),bar=el('i'),box=el('.fill');R.replaceChildren(el('.game',tip,el('.meter',bar),box));
+ const tip=el('p.tip','손가락으로 쓱쓱! 갈색 먼지를 문질러요'),bar=el('i'),box=el('.fill');R.replaceChildren(el('.game',tip,el('.meter',bar),box));
  const rock=img('rock'),pics={};LAYERS.forEach(l=>l.f.forEach(f=>pics[f]=pics[f]||img(f)));
- let wall=null,dust=null,W=0,H=0,step=0,order=[],bits=[],shake=0,sh=-1,water=0,drops=[],grid=new Set(),ending=false;const N=LAYERS.length,GX=16,GY=12,fin=new Map();
+ let wall=null,dust=null,W=0,H=0,step=0,order=[],bits=[],shake=0,sh=-1,water=0,drops=[],grid=new Set(),ending=false,still=9,tt=0;for(const u of[3,4,5,6])for(const v of[5,6])grid.add(u+','+v);   // 처음부터 조금 벗겨져 있어 속이 보여요
+ const N=LAYERS.length,GX=16,GY=12,fin=new Map();
  const edge=(i,x)=>i<=0?0:i>=N?H:H*i/N+Math.sin(x/W*7+i*2.3)*H*.014+Math.sin(x/W*23+i)*H*.005;
  const rnd=s=>()=>(s=Math.imul(s^s>>>15,2246822519)+0x9e3779b9|0,(s>>>0)/2**32);
  function paint(){
@@ -63,11 +69,11 @@ G.dig=(R,api)=>{
   const n=Math.ceil(Math.hypot(a-a0,b-b0)/12)||1,z=Math.max(34,W*.055)*.8;
   for(let i=1;i<=n;i++){const p=a0+(a-a0)*i/n,q=b0+(b-b0)*i/n;hole(p,q);for(let u=0;u<GX;u++)for(let v=0;v<GY;v++)if(Math.hypot((u+.5)*W/GX-p,(v+.5)*H/GY-q)<z)grid.add(u+','+v)}
   for(let i=0;i<3;i++)bits.push({x:a,y:b,u:(Math.random()-.5)*160,v:-Math.random()*130,z:2+Math.random()*6,l:1});
-  SFX.rub();api.busy();const k=grid.size/GX/GY;bar.style.width=Math.min(100,k/.9*100)+'%';
+  still=0;SFX.rub();api.busy();const k=grid.size/GX/GY;bar.style.width=Math.min(100,k/.9*100)+'%';
   if(k>.9){step=1;bar.parentNode.hidden=true;tip.textContent='오래된 지층부터 차례로 눌러요';api.hints=['bh1'];SFX.good();api.say('bq1','hi')}}
  const[c,stop]=stage(box,(x,w,h,dt)=>{
   if(!wall)return;x.save();shake=Math.max(0,shake-dt*3);if(shake)x.translate(Math.sin(shake*40)*shake*10,0);x.drawImage(wall,0,0,W,H);
-  if(step==0)x.drawImage(dust,0,0,W,H);
+  tt+=dt;still+=dt;if(step==0){x.drawImage(dust,0,0,W,H);if(still>5&&!fin.size)hand(x,W*(.5+Math.sin(tt*2.6)*.24),H*(.5+Math.sin(tt*5.2)*.07),Math.min(130,H*.5),'여기를 쓱쓱 문질러요!',W)}
   order.forEach((i,k)=>{const y=H*(i+.5)/N;x.fillStyle='rgba(255,246,230,.2)';x.fillRect(0,H*i/N,W,H/N);x.beginPath();x.arc(40,y,23,0,7);x.fillStyle='#fff4e3';x.fill();x.fillStyle='#4a2012';x.font='26px Jua,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(k+1,40,y+1)});
   if(sh>=0&&shake>0){x.fillStyle='rgba(150,20,10,.3)';x.fillRect(0,H*sh/N,W,H/N)}
   if(water){water+=dt;const y=H*2.5/N,q=Math.min(1,water/1.3),z=H*.085;
@@ -139,7 +145,7 @@ G.relay=(R,api)=>{
 
 /* 5. 식물 영양액 */
 G.mix=(R,api)=>{
- let T=10,left=10,stir=0,ang=0,end=false,part=1,sp=2,wa=4,rd=0,ty=null,ok=0;const fin=new Map(),grains=Array.from({length:150},()=>({a:Math.random()*6.28,r:Math.sqrt(Math.random()),z:1.5+Math.random()*2.6,h:Math.random(),s:.6+Math.random()*.8}));
+ let T=10,left=10,stir=0,ang=0,end=false,part=1,sp=2,wa=4,rd=0,ty=null,ok=0,still=9;const fin=new Map(),grains=Array.from({length:150},()=>({a:Math.random()*6.28,r:Math.sqrt(Math.random()),z:1.5+Math.random()*2.6,h:Math.random(),s:.6+Math.random()*.8}));
  const tip=el('p.tip','비커 속을 손가락으로 저어요'),box=el('.fill'),r=el('input'),tv=el('b','10 ℃');r.type='range';r.min=10;r.max=60;r.value=10;r.setAttribute('aria-label','물의 온도');r.oninput=()=>{T=+r.value;tv.textContent=T+' ℃';api.busy()};
  const ctl=el('.ctl',el('label.sl','물의 온도',r,tv));R.replaceChildren(el('.game',tip,box,ctl));api.hints=['eh1','eh2'];
  const say=()=>tip.textContent=rd?'이번에는 너무 진해요. 토마토를 가운데 선에 맞춰요':'너무 묽어요. 토마토를 가운데 선에 맞춰요';
@@ -160,13 +166,14 @@ G.mix=(R,api)=>{
    const t=x.createRadialGradient(cx-z*.35,y-z*.4,z*.1,cx,y,z*1.1);t.addColorStop(0,'#ffb59c');t.addColorStop(.3,'#e8402a');t.addColorStop(1,'#8f1410');x.fillStyle=t;x.beginPath();x.arc(cx,y,z,0,7);x.fill();x.strokeStyle='#3f7a2e';x.lineWidth=3.5;for(let i=0;i<5;i++){const a=-1.57+(i-2)*.55;x.beginPath();x.moveTo(cx,y-z*.9);x.lineTo(cx+Math.cos(a)*z*.55,y-z*.85+Math.sin(a)*z*.3+6);x.stroke()}
    ok=Math.abs(con-1)<.06&&Math.abs(want-ty)<5?ok+dt:0;if(ok>(api.fast?.1:.8)&&!end){end=true;SFX.good();if(rd){tip.textContent='딱 알맞은 진하기예요!';setTimeout(api.done,api.fast?50:1700)}else{tip.textContent='성공! 진할수록 토마토가 높이 떠요. 한 번 더!';setTimeout(()=>{rd=1;[sp,wa]=[6,3];end=false;ok=0;say()},api.fast?50:2800)}}
    x.fillStyle='#fff4e3';x.font=`${Math.max(17,h*.045)}px Jua,sans-serif`;x.textAlign='center';x.fillText(`가루 ${sp}숟가락, 물 ${wa}컵`,w/2,h*.055)}
+  still+=dt;if(part==1&&!end&&still>5&&!fin.size&&left>9){const a=performance.now()/450;hand(x,w/2+Math.cos(a)*bw*.26,top+(bot-top)*.4+Math.sin(a)*(bot-top)*.17,Math.min(120,h*.36),'여기를 빙글빙글 저어요!',w)}
   // 유리
   x.strokeStyle='rgba(235,248,255,.85)';x.lineWidth=4;x.beginPath();x.moveTo(bx-8,by);x.quadraticCurveTo(bx,by+4,bx,by+18);x.lineTo(bx,bot-10);x.quadraticCurveTo(bx,bot+6,bx+22,bot+6);x.lineTo(bx+bw-22,bot+6);x.quadraticCurveTo(bx+bw,bot+6,bx+bw,bot-10);x.lineTo(bx+bw,by+18);x.quadraticCurveTo(bx+bw,by+4,bx+bw+8,by);x.stroke();x.beginPath();x.ellipse(bx+bw/2,by+3,bw/2+6,h*.022,0,0,7);x.lineWidth=2;x.stroke();
   const s=x.createLinearGradient(bx,0,bx+bw*.2,0);s.addColorStop(0,'rgba(255,255,255,0)');s.addColorStop(.5,'rgba(255,255,255,.4)');s.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=s;x.fillRect(bx+bw*.04,by+22,bw*.1,bh*.84);
   x.strokeStyle='rgba(245,252,255,.75)';x.lineWidth=2;for(let i=1;i<6;i++){x.beginPath();x.moveTo(bx+bw-12-(i%2?14:26),by+bh*(1-i*.15));x.lineTo(bx+bw-8,by+bh*(1-i*.15));x.stroke()}
   // 따뜻하면 김이 나요
   if(part==1&&T>35){const q=performance.now()/1000;for(let i=0;i<6;i++){const u=(q*.35+i/6)%1;x.fillStyle=`rgba(255,255,255,${(1-u)*.16*(T-35)/25})`;x.beginPath();x.arc(bx+bw*(.25+.1*i)+Math.sin(q*2+i)*9,top-u*h*.3,10+u*24,0,7);x.fill()}}});
- c.onpointerdown=e=>{fin.set(e.pointerId,c.at(e));c.setPointerCapture(e.pointerId)};c.onpointermove=e=>{const p=fin.get(e.pointerId);if(!p||part==2)return;const q=c.at(e);stir=Math.min(2.4,stir+Math.hypot(q[0]-p[0],q[1]-p[1])/260);fin.set(e.pointerId,q);api.busy();SFX.stir()};c.onpointerup=c.onpointercancel=e=>fin.delete(e.pointerId);
+ c.onpointerdown=e=>{fin.set(e.pointerId,c.at(e));c.setPointerCapture(e.pointerId)};c.onpointermove=e=>{const p=fin.get(e.pointerId);if(!p||part==2)return;const q=c.at(e);still=0;stir=Math.min(2.4,stir+Math.hypot(q[0]-p[0],q[1]-p[1])/260);fin.set(e.pointerId,q);api.busy();SFX.stir()};c.onpointerup=c.onpointercancel=e=>fin.delete(e.pointerId);
  return stop};
 
 /* 6. 심장을 깨워라 */
