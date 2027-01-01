@@ -1,0 +1,46 @@
+// 규칙 확인: node test.js bots|0|1|2|3|etc [그림 저장할 폴더] (build.py를 먼저 돌려요. 0~3은 장소 번호. 폴더를 안 쓰면 3D를 안 그려서 빨라요)
+const {chromium} = require('playwright'), assert = require('assert'), path = require('path'), X = require('./puzzles.js');
+for (let seed = 1; seed < 300; seed++) {   // 문제가 언제나 풀리는지
+  const cm = new Set(); for (let g = 1; g < 7; g++) { const a = X.labData(seed, 0, g), b = X.labData(seed, 1, g), c = X.labData(seed, 2, g), d = X.labData(seed, 3, g); assert.equal(new Set(a.order).size, 3); assert(b.sum === b.w + b.s && b.sum < 1000); assert(X.alum(c.need, 20) > .2 && X.alum(c.need, c.need) === 0 && c.need < 90); assert.equal(new Set(d.hs).size, 4); cm.add(d.cm); }
+  assert.equal(cm.size, 6);
+}
+assert(X.residue('soda', 8) > X.residue('salt', 8) && X.residue('salt', 8) > 0 && X.residue('sugar', 8) === 0); assert.equal(X.partner(5, [1, 3, 5]), 1); assert.equal(X.partner(2, [2]), 2);
+(async () => {
+  const part = process.argv[2], dir = process.argv[3], b = await chromium.launch({args:['--enable-webgl', '--ignore-gpu-blocklist', '--use-gl=swiftshader']}), c = await b.newContext({viewport:{width:1280, height:720}}); if (!dir) await c.addInitScript(() => { let v; Object.defineProperty(window, 'THREE', {configurable:true, get:() => v, set(x) { v = x; } }); addEventListener('DOMContentLoaded', () => { const W = THREE.WebGLRenderer; THREE.WebGLRenderer = function (o) { const r = new W(o), f = r.render; let n = 0; r.render = function (...a) { if (a[0].fog) return; f.apply(r, a); }; return r; }; }); });
+  const errs = [], srv = require('http').createServer((q, s) => { s.setHeader('content-type', 'text/html'); s.end(require('fs').readFileSync(path.resolve(__dirname, '../../escape/index.html'))); }).listen(0), url = `http://localhost:${srv.address().port}/`;
+  const page = async (q, w, h) => { const p = await c.newPage(); p.setDefaultTimeout(60000); await p.setViewportSize({width:w, height:h}); p.on('pageerror', e => errs.push(e.stack)); await p.goto(url + q); return p; }, shot = async (p, n) => { if (dir) { await p.waitForTimeout(900); await p.screenshot({path:path.join(dir, n + '.png')}); } };
+  // 연습 모둠만으로 네 곳을 모두 빠져나가는지 (병 자리에 걸어갈 수 있는지)
+  if (part === 'bots') { const p = await page('?tv&local&test', 640, 360), r = await p.evaluate(() => { const H = T.H, out = []; T.addBots(); for (let k = 0; k < 3; k++) for (let i = 0; i < 4; i++) { if (!i) H.ph = 'lobby'; T.start(i); H.scare = 0; let t = 0; while (H.ph === 'play' && t < 240) { T.update(.05); t += .05; } out.push([i, Math.round(t), H.ph, Object.values(H.G).filter(q => q.step !== 'done').map(q => q.g + q.step + q.tgt).join()]); } return out; }); console.log(JSON.stringify(r)); assert(r.every(q => q[1] < 200 && q[2] === (q[0] < 3 ? 'clear' : 'end'))); await b.close(); console.log('ok bots'); process.exit(0); }
+  const tv = await page('?tv&local&test&code=4321', 1280, 720), p1 = await page('?room=4321&local&test', 1180, 820), p2 = await page('?room=4321&local&test&g=2', 390, 800);
+  // 같은 모둠은 두 번 못 들어와요
+  await p1.click('#pick [data-g="2"]:disabled', {timeout:1500, force:true}).catch(() => {}); await p1.click('#pick [data-g="1"]'); await tv.waitForFunction(() => T.live().length === 2); const c0 = await tv.evaluate(() => T.H.G[1].ch); await p1.click('[data-c="10"]'); await p1.click('[data-c="1"]'); await tv.waitForFunction(c => T.H.G[1].ch !== c, c0); await tv.waitForFunction(v => T.H.G[1].ch === v && T.W.kids[1].ch === v, await p1.evaluate(() => T.P.ch)); await shot(tv, '0lobby'); await shot(p1, '0pad'); 
+  const walk = async p => { await p.waitForFunction(() => T.P.s && T.P.s.ph === 'play' && T.P.s.step === 'find' && T.P.st === T.P.s.st && T.W.at === T.P.s.place); await p.evaluate(() => { const s = World.R.spots[T.P.s.tgt], m = T.P.me; m.x = s.ex; m.z = s.ez; }); await p.waitForFunction(() => !document.querySelector('#lab').hidden); };
+  const tap = (p, s) => p.locator(s).evaluate(e => e.click());
+  const solve = async (p, i) => {
+    const d = await p.evaluate(() => T.labData(T.P.s.seed, T.P.s.place, T.P.s.g));
+    if (i === 0) { for (let k = 0; k < 3; k++) for (let n = 0; n < 4; n++) await tap(p, `[data-add="${k}"]`); await tap(p, `[data-pick="${d.order.indexOf('sugar')}"]`); await shot(p, 'lab0'); for (const k of ['soda', 'salt', 'sugar']) await tap(p, `[data-pick="${d.order.indexOf(k)}"]`); }
+    if (i === 1) { await tap(p, '[data-k=in]'); await shot(p, 'lab1'); for (const k of String(d.sum)) await tap(p, `#lab [data-k="${k}"]`); await tap(p, '#lab [data-k=ok]'); }
+    if (i === 2) { const f = await p.locator('[data-do=fire]').boundingBox(); await p.bringToFront(); await p.mouse.move(f.x + 30, f.y + 20); await p.mouse.down(); await p.waitForSelector('[data-do=key]'); await p.mouse.up(); await shot(p, 'lab2'); await tap(p, '[data-do=key]'); }
+    if (i === 3) { await shot(p, 'lab3'); for (const h of [...d.hs].sort((a, b) => b - a)) await tap(p, `#lab [data-i="${d.hs.indexOf(h)}"]`); }
+  };
+  for (const i of [0, 1, 2, 3].filter(k => String(k) === part)) {
+    await tv.evaluate(i => T.start(i), i); await p1.waitForFunction(i => T.P.s && T.P.s.place === i && T.P.s.ph === 'play', i); await tv.evaluate(() => { T.H.rest = 999; });
+    if (dir) { await p1.bringToFront(); await p1.evaluate(() => { const s = World.R.spots[T.P.s.tgt], m = T.P.me; const w = World.way(m, T.P.s.tgt); m.a = Math.atan2(w.x - m.x, w.z - m.z); }); await shot(p1, i + 'pad'); await tv.bringToFront(); await shot(tv, i + 'tv'); await tv.evaluate(() => { T.H.cam.who = 1; T.H.cam.t = 9; }); await tv.waitForTimeout(2500); await shot(tv, i + 'follow');
+      await tv.evaluate(() => { T.H.rest = 999; const p = T.H.G[1], g = T.H.gh; g.on = true; g.x = p.x + Math.sin(p.a) * 2.6; g.z = p.z + Math.cos(p.a) * 2.6; }); await p1.bringToFront(); await p1.waitForTimeout(1500); await shot(p1, i + 'ghost'); await tv.evaluate(() => { T.H.gh.on = false; }); }
+    await walk(p1); await solve(p1, i); await tv.waitForFunction(() => T.H.G[1].step === 'done'); assert.equal(await tv.evaluate(() => T.H.co), null, '한 모둠만으로는 안 열려요'); await walk(p2); if (i === 0) { const o = await p2.evaluate(() => T.labData(T.P.s.seed, 0, 2).order); await shot(p2, 'phone-lab'); } await solve(p2, i);
+    for (const p of [p1, p2]) await p.waitForFunction(() => !document.querySelector('#coop').hidden); await shot(p1, 'co' + i); await shot(tv, 'cotv' + i);
+    if (i === 0) { await p1.dispatchEvent('#push', 'pointerdown', {pointerId:1}).catch(() => {}); await p1.evaluate(() => { const b = document.querySelector('#push'); b.setPointerCapture = () => {}; b.onpointerdown({preventDefault() {}, pointerId:1}); }); await tv.waitForTimeout(1500); assert.equal(await tv.evaluate(() => T.H.co.v), 0, '다 같이 눌러야 열려요'); await p2.evaluate(() => { const b = document.querySelector('#push'); b.setPointerCapture = () => {}; b.onpointerdown({preventDefault() {}, pointerId:1}); }); }
+    if (i === 1) for (const [p, g] of [[p1, 1], [p2, 2]]) { const v = await p.evaluate(g => T.labData(T.P.s.seed, 1, T.partner(g, T.P.s.live)).sum, g); await tap(p, '#coop [data-k="7"]'); await tap(p, '#coop [data-k=ok]'); await p.waitForFunction(g => T.P.s.co.bad === g, g); for (const k of String(v)) await tap(p, `#coop [data-k="${k}"]`); await tap(p, '#coop [data-k=ok]'); }
+    if (i === 2) { for (let n = 0; n < 200 && await tv.evaluate(() => T.H.ph === 'play'); n++) for (const p of [p1, p2]) await p.evaluate(() => { const e = document.querySelector('#push'); for (let k = 0; e && k < 8; k++) e.onpointerdown({preventDefault() {}}); }); }
+    if (i === 3) { const o = await tv.evaluate(() => T.shallow([1, 2], T.H.seed)), P = {1:p1, 2:p2}; await tap(P[o[1]], '#push'); await tv.waitForFunction(g => T.H.co.bad === g, o[1]); await tap(P[o[0]], '#push'); await tap(P[o[1]], '#push'); }
+    await tv.waitForFunction(i => T.H.ph === (i < 3 ? 'clear' : 'end'), i); await shot(tv, i + 'open'); if (i < 3) { await tap(tv, '#bar .main'); assert.equal(await tv.evaluate(() => T.H.place), i + 1); }
+  }
+  if (part !== 'etc') { assert.deepEqual(errs, []); await b.close(); console.log('ok', part); process.exit(0); }
+  // 놀래키기, 멈추기, 끊긴 모둠은 빼고 이어 가기
+  await tv.evaluate(() => { T.start(0); T.H.rest = 0; T.H.gh.on = true; }); await p1.waitForFunction(() => T.P.s.ph === 'play'); await tv.evaluate(() => { const p = T.H.G[1]; p.a = 0; T.H.gh.x = p.x; T.H.gh.z = p.z - .5; }); await p1.bringToFront(); await p1.waitForFunction(() => T.P.boo > 0); if (dir) { await p1.waitForTimeout(250); await p1.screenshot({path:path.join(dir, 'boo.png')}); }
+  await tap(tv, '#bar button:has-text("멈추기")'); const e0 = await tv.evaluate(() => T.H.el); await tv.waitForTimeout(600); assert.equal(await tv.evaluate(() => T.H.el), e0); await tap(tv, '#bar button:has-text("계속하기")');
+  await p2.close(); await tv.waitForFunction(() => T.live().length === 1); await walk(p1); await solve(p1, 0); await p1.waitForFunction(() => !document.querySelector('#coop').hidden);
+  // 혼자 해 보기
+  const so = await page('?solo&test', 1280, 800); await so.click('#sGo'); await so.waitForFunction(() => document.querySelector('#sGo').hidden); await shot(so, 'solo');
+  assert.deepEqual(errs, []); await b.close(); console.log('ok etc'); process.exit(0);
+})().catch(e => { console.error(e); process.exit(1); });
